@@ -46,6 +46,7 @@ module.exports = async function handler(req, res) {
       lastUpdate: new Date().toISOString(),
     });
   } catch (error) {
+    console.error("prices.js error:", error.message);
     res.status(500).json({ error: error.message });
   }
 };

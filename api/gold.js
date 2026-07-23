@@ -53,6 +53,7 @@ module.exports = async function handler(req, res) {
     res.setHeader("X-Cache", "MISS");
     res.status(200).json(response);
   } catch (error) {
+    console.error("gold.js error:", error.message);
     try {
       const result = await db.execute(
         "SELECT karat, name_ar, name_en, buy_price, sell_price, updated_at FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"

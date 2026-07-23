@@ -324,6 +324,9 @@
     try {
       showLoading();
       var res = await fetch("/api/prices");
+      if (!res.ok) {
+        throw new Error("Server returned " + res.status);
+      }
       var data = await res.json();
 
       if (data.prices && data.prices.length > 0) {
@@ -360,6 +363,9 @@
 
     try {
       var res = await fetch("/api/gold");
+      if (!res.ok) {
+        throw new Error("Server returned " + res.status);
+      }
       var data = await res.json();
 
       if (data.prices && data.prices.length > 0) {

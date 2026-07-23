@@ -22,6 +22,11 @@
         showLogin();
         throw new Error("Unauthorized");
       }
+      if (!res.ok) {
+        return res.json().then(function (data) {
+          throw new Error(data.error || "Request failed (" + res.status + ")");
+        });
+      }
       return res.json();
     });
   }
