@@ -1,0 +1,14 @@
+{
+  "name": "gold-prices-egypt",
+  "version": "1.0.0",
+  "description": "Live gold prices website for Egypt",
+  "scripts": {
+    "dev": "vercel dev",
+    "build": "echo \"No build step\"",
+    "start": "vercel dev"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.14.0",
+    "jsonwebtoken": "^9.0.2"
+  }
+}

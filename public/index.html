@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>اسعار الذهب في مصر | Gold Prices in Egypt</title>
+  <link rel="stylesheet" href="/style.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <nav class="navbar">
+    <div class="container nav-content">
+      <div class="logo">
+        <span class="logo-icon">&#9733;</span>
+        <span class="logo-text" data-ar="اسعار الذهب" data-en="Gold Prices">اسعار الذهب</span>
+      </div>
+      <div class="nav-actions">
+        <button id="darkModeToggle" class="nav-btn" title="Dark Mode">
+          <span class="icon-sun" data-ar="الوضع الداكن" data-en="Dark Mode">&#9728;</span>
+          <span class="icon-moon" style="display:none" data-ar="الوضع الفاتح" data-en="Light Mode">&#9790;</span>
+        </button>
+        <button id="langToggle" class="nav-btn" data-ar="EN" data-en="AR">EN</button>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container">
+    <section class="hero">
+      <h1 data-ar="اسعار الذهب في مصر اليوم" data-en="Gold Prices in Egypt Today">اسعار الذهب في مصر اليوم</h1>
+      <p class="subtitle" data-ar="متابعة مباشرة لاسعار الذهب بجميع العيارات" data-en="Live tracking of gold prices for all karats">متابعة مباشرة لاسعار الذهب بجميع العيارات</p>
+      <div class="last-update">
+        <span data-ar="آخر تحديث:" data-en="Last Update:">آخر تحديث:</span>
+        <span id="lastUpdate">--</span>
+      </div>
+    </section>
+
+    <section id="announcements" class="announcements"></section>
+
+    <section class="prices-section">
+      <div class="prices-grid" id="pricesGrid"></div>
+    </section>
+
+    <section class="chart-section">
+      <h2 data-ar="مخطط تغير الاسعار" data-en="Price Change Chart">مخطط تغير الاسعار</h2>
+      <div class="chart-container">
+        <canvas id="priceChart"></canvas>
+      </div>
+    </section>
+
+    <section id="sections-content"></section>
+  </main>
+
+  <footer class="footer">
+    <div class="container">
+      <p data-ar="جميع الاسعار تقريبية وقد تختلف عن الاسعار الفعلية" data-en="All prices are approximate and may differ from actual prices">جميع الاسعار تقريبية وقد تختلف عن الاسعار الفعلية</p>
+      <p>&copy; <span data-ar="اسعار الذهب في مصر" data-en="Gold Prices Egypt">اسعار الذهب في مصر</span> 2026</p>
+    </div>
+  </footer>
+
+  <script src="/app.js"></script>
+</body>
+</html>
