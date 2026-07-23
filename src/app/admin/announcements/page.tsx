@@ -1,0 +1,309 @@
+"use client";
+
+import { useState } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Plus,
+  Trash2,
+  Pencil,
+  Megaphone,
+  Loader2,
+  Calendar,
+  AlertCircle,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import { useAdminAnnouncements } from "@/hooks/use-gold";
+import type { Announcement } from "@/types";
+
+const EMPTY_FORM = {
+  title_ar: "",
+  title_en: "",
+  content_ar: "",
+  content_en: "",
+  is_active: 1,
+  priority: 0,
+  start_date: null as string | null,
+  end_date: null as string | null,
+};
+
+export default function AnnouncementsPage() {
+  const { data: announcements, isLoading, createAnnouncement, updateAnnouncement, deleteAnnouncement } =
+    useAdminAnnouncements();
+  const [showForm, setShowForm] = useState(false);
+  const [editing, setEditing] = useState<Announcement | null>(null);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [deleteId, setDeleteId] = useState<number | null>(null);
+
+  const openAdd = () => {
+    setEditing(null);
+    setForm(EMPTY_FORM);
+    setShowForm(true);
+  };
+
+  const openEdit = (a: Announcement) => {
+    setEditing(a);
+    setForm({
+      title_ar: a.title_ar,
+      title_en: a.title_en,
+      content_ar: a.content_ar,
+      content_en: a.content_en,
+      is_active: a.is_active,
+      priority: a.priority,
+      start_date: a.start_date,
+      end_date: a.end_date,
+    });
+    setShowForm(true);
+  };
+
+  const handleSubmit = () => {
+    if (editing) {
+      updateAnnouncement.mutate(
+        { id: editing.id, updates: form },
+        { onSuccess: () => setShowForm(false) }
+      );
+    } else {
+      createAnnouncement.mutate(form as Omit<Announcement, "id" | "created_at" | "updated_at">, {
+        onSuccess: () => setShowForm(false),
+      });
+    }
+  };
+
+  const handleDelete = () => {
+    if (!deleteId) return;
+    deleteAnnouncement.mutate(deleteId, { onSuccess: () => setDeleteId(null) });
+  };
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+      </div>
+    );
+  }
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-foreground">Announcements</h1>
+          <p className="text-sm text-muted-foreground">Manage announcements and notifications</p>
+        </div>
+        <Button
+          size="sm"
+          onClick={openAdd}
+          className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+        >
+          <Plus className="size-3.5" />
+          Add Announcement
+        </Button>
+      </div>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        <AnimatePresence>
+          {announcements?.map((a) => (
+            <motion.div
+              key={a.id}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              layout
+            >
+              <Card className="border-border/50 bg-card/50 backdrop-blur-sm transition-colors hover:border-border">
+                <CardHeader>
+                  <div className="flex items-start justify-between gap-2">
+                    <CardTitle className="text-sm">{a.title_en}</CardTitle>
+                    <Badge
+                      variant={a.is_active ? "default" : "secondary"}
+                      className={a.is_active ? "bg-emerald-500/15 text-emerald-400" : ""}
+                    >
+                      {a.is_active ? "Active" : "Inactive"}
+                    </Badge>
+                  </div>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-3">
+                  <p className="text-xs text-muted-foreground line-clamp-2">{a.content_en}</p>
+                  <div className="flex items-center gap-3 text-xs text-muted-foreground">
+                    <span className="flex items-center gap-1">
+                      <AlertCircle className="size-3" />
+                      Priority: {a.priority}
+                    </span>
+                    {a.start_date && (
+                      <span className="flex items-center gap-1">
+                        <Calendar className="size-3" />
+                        {new Date(a.start_date).toLocaleDateString()}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex gap-2 pt-1">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => openEdit(a)}
+                      className="gap-1 text-xs"
+                    >
+                      <Pencil className="size-3" />
+                      Edit
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDeleteId(a.id)}
+                      className="gap-1 text-xs text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="size-3" />
+                      Delete
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+
+      {(!announcements || announcements.length === 0) && (
+        <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+          <Megaphone className="mb-2 size-8 opacity-50" />
+          <p className="text-sm">No announcements yet</p>
+        </div>
+      )}
+
+      <Dialog open={showForm} onOpenChange={setShowForm}>
+        <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editing ? "Edit Announcement" : "New Announcement"}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Title (AR)</label>
+                <Input
+                  value={form.title_ar}
+                  onChange={(e) => setForm((f) => ({ ...f, title_ar: e.target.value }))}
+                  className="h-9"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Title (EN)</label>
+                <Input
+                  value={form.title_en}
+                  onChange={(e) => setForm((f) => ({ ...f, title_en: e.target.value }))}
+                  className="h-9"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Content (AR)</label>
+                <textarea
+                  value={form.content_ar}
+                  onChange={(e) => setForm((f) => ({ ...f, content_ar: e.target.value }))}
+                  rows={4}
+                  className="flex w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Content (EN)</label>
+                <textarea
+                  value={form.content_en}
+                  onChange={(e) => setForm((f) => ({ ...f, content_en: e.target.value }))}
+                  rows={4}
+                  className="flex w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Priority</label>
+                <Input
+                  type="number"
+                  value={form.priority}
+                  onChange={(e) => setForm((f) => ({ ...f, priority: Number(e.target.value) }))}
+                  className="h-9"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Start Date</label>
+                <Input
+                  type="date"
+                  value={form.start_date ?? ""}
+                  onChange={(e) => setForm((f) => ({ ...f, start_date: e.target.value || null }))}
+                  className="h-9"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">End Date</label>
+                <Input
+                  type="date"
+                  value={form.end_date ?? ""}
+                  onChange={(e) => setForm((f) => ({ ...f, end_date: e.target.value || null }))}
+                  className="h-9"
+                />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">Status</label>
+                <select
+                  value={form.is_active}
+                  onChange={(e) => setForm((f) => ({ ...f, is_active: Number(e.target.value) }))}
+                  className="flex h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                >
+                  <option value={1}>Active</option>
+                  <option value={0}>Inactive</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setShowForm(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={handleSubmit}
+              disabled={createAnnouncement.isPending || updateAnnouncement.isPending || !form.title_en}
+              className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+            >
+              {createAnnouncement.isPending || updateAnnouncement.isPending ? (
+                <Loader2 className="size-4 animate-spin" />
+              ) : editing ? (
+                "Save Changes"
+              ) : (
+                "Create"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
+        <DialogContent className="sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Delete Announcement</DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            Are you sure you want to delete this announcement? This action cannot be undone.
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteId(null)}>
+              Cancel
+            </Button>
+            <Button variant="destructive" onClick={handleDelete} disabled={deleteAnnouncement.isPending}>
+              {deleteAnnouncement.isPending ? <Loader2 className="size-4 animate-spin" /> : "Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </motion.div>
+  );
+}

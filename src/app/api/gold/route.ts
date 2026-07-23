@@ -1,0 +1,56 @@
+import { NextResponse } from "next/server";
+import { getDb, initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
+import { getCache, setCache } from "@/lib/cache";
+
+export const dynamic = "force-dynamic";
+
+const CACHE_KEY = "gold-prices";
+
+let initialized = false;
+
+export async function GET() {
+  if (!initialized) {
+    await initDb();
+    await seedDefaultData();
+    initialized = true;
+  }
+
+  const cached = getCache(CACHE_KEY);
+  if (cached) {
+    return NextResponse.json(cached, { headers: { "X-Cache": "HIT" } });
+  }
+
+  try {
+    await fetchLivePrices();
+
+    const db = getDb();
+    const result = await db.execute(
+      "SELECT karat, name_ar, name_en, buy_price, sell_price, updated_at FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
+    );
+
+    const response = {
+      prices: result.rows,
+      lastUpdate: new Date().toISOString(),
+    };
+
+    setCache(CACHE_KEY, response, 10);
+    return NextResponse.json(response, { headers: { "X-Cache": "MISS" } });
+  } catch (error) {
+    console.error("gold route error:", error);
+    try {
+      const db = getDb();
+      const result = await db.execute(
+        "SELECT karat, name_ar, name_en, buy_price, sell_price, updated_at FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
+      );
+      const fallback = {
+        prices: result.rows,
+        lastUpdate: new Date().toISOString(),
+        error: "Service temporarily unavailable",
+      };
+      setCache(CACHE_KEY, fallback, 10);
+      return NextResponse.json(fallback);
+    } catch {
+      return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
+    }
+  }
+}

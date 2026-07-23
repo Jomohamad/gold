@@ -1,0 +1,151 @@
+"use client";
+
+import { useState, useMemo } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Input } from "@/components/ui/input";
+import { KARATS } from "@/types";
+
+interface ManufacturingCalculatorProps {
+  sellPrice: number;
+}
+
+export default function ManufacturingCalculator({
+  sellPrice,
+}: ManufacturingCalculatorProps) {
+  const [goldWeight, setGoldWeight] = useState<number>(10);
+  const [karatValue, setKaratValue] = useState<string>("21K");
+  const [manufacturingCost, setManufacturingCost] = useState<number>(500);
+  const [vatPercent, setVatPercent] = useState<number>(14);
+
+  const selectedKarat = useMemo(
+    () => KARATS.find((k) => k.karat === karatValue) ?? KARATS[2],
+    [karatValue]
+  );
+
+  const breakdown = useMemo(() => {
+    const goldValue = goldWeight * (selectedKarat.purity / 100) * sellPrice;
+    const subtotal = goldValue + manufacturingCost;
+    const vatAmount = subtotal * (vatPercent / 100);
+    const finalPrice = subtotal + vatAmount;
+    return { goldValue, subtotal, vatAmount, finalPrice };
+  }, [goldWeight, selectedKarat, sellPrice, manufacturingCost, vatPercent]);
+
+  return (
+    <div className="space-y-6">
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-foreground">
+            وزن الذهب (جرام)
+          </label>
+          <Input
+            type="number"
+            min="0"
+            step="0.1"
+            value={goldWeight}
+            onChange={(e) => setGoldWeight(Number(e.target.value) || 0)}
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-foreground">العيار</label>
+          <div className="flex gap-2">
+            {KARATS.filter((k) =>
+              ["24K", "22K", "21K", "18K"].includes(k.karat)
+            ).map((k) => (
+              <button
+                key={k.karat}
+                onClick={() => setKaratValue(k.karat)}
+                className={`flex-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-all ${
+                  karatValue === k.karat
+                    ? "border-gold/60 bg-gold/15 text-gold"
+                    : "border-border/50 bg-transparent text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {k.karat}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-foreground">
+            تكلفة التصنيع (ج.م)
+          </label>
+          <Input
+            type="number"
+            min="0"
+            value={manufacturingCost}
+            onChange={(e) =>
+              setManufacturingCost(Number(e.target.value) || 0)
+            }
+          />
+        </div>
+
+        <div className="space-y-2">
+          <label className="text-sm font-medium text-foreground">
+            ضريبة القيمة المضافة (%)
+          </label>
+          <Input
+            type="number"
+            min="0"
+            max="100"
+            value={vatPercent}
+            onChange={(e) => setVatPercent(Number(e.target.value) || 0)}
+          />
+        </div>
+      </div>
+
+      <div className="space-y-3 rounded-xl border border-border/50 bg-muted/30 p-4">
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">قيمة الذهب</span>
+          <span className="text-foreground">
+            {breakdown.goldValue.toLocaleString("ar-EG", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}{" "}
+            ج.م
+          </span>
+        </div>
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">تكلفة التصنيع</span>
+          <span className="text-foreground">
+            {manufacturingCost.toLocaleString("ar-EG")} ج.م
+          </span>
+        </div>
+        <div className="flex items-center justify-between text-sm">
+          <span className="text-muted-foreground">
+            الضريبة ({vatPercent}%)
+          </span>
+          <span className="text-foreground">
+            {breakdown.vatAmount.toLocaleString("ar-EG", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })}{" "}
+            ج.م
+          </span>
+        </div>
+        <div className="border-t border-border/50" />
+        <div className="flex items-center justify-between">
+          <span className="text-sm font-medium text-foreground">
+            السعر النهائي
+          </span>
+          <AnimatePresence mode="wait">
+            <motion.span
+              key={breakdown.finalPrice.toFixed(2)}
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 10 }}
+              className="font-mono text-lg font-bold text-gold"
+            >
+              {breakdown.finalPrice.toLocaleString("ar-EG", {
+                minimumFractionDigits: 2,
+                maximumFractionDigits: 2,
+              })}{" "}
+              ج.م
+            </motion.span>
+          </AnimatePresence>
+        </div>
+      </div>
+    </div>
+  );
+}

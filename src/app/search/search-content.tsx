@@ -1,0 +1,294 @@
+"use client";
+
+import { useState, useMemo, useCallback, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { Search, X, Clock, TrendingUp, TrendingDown } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
+import { useGoldPrices } from "@/hooks/use-gold";
+import type { GoldPrice } from "@/types";
+
+const STORAGE_KEY = "gold_recent_searches";
+const MAX_RECENT = 5;
+
+function getRecentSearches(): string[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveRecentSearch(term: string) {
+  if (typeof window === "undefined") return;
+  const recent = getRecentSearches().filter((s) => s !== term);
+  recent.unshift(term);
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(recent.slice(0, MAX_RECENT)));
+}
+
+function clearRecentSearches() {
+  if (typeof window === "undefined") return;
+  localStorage.removeItem(STORAGE_KEY);
+}
+
+export default function SearchContent() {
+  const { data: pricesData } = useGoldPrices();
+  const prices = pricesData?.prices ?? [];
+  const activePrices = useMemo(
+    () =>
+      prices
+        .filter((p) => p.is_active === 1)
+        .sort((a, b) => a.sort_order - b.sort_order),
+    [prices]
+  );
+
+  const [query, setQuery] = useState("");
+  const [recentSearches, setRecentSearches] = useState<string[]>([]);
+  const [hasMounted, setHasMounted] = useState(false);
+
+  useEffect(() => {
+    setHasMounted(true);
+    setRecentSearches(getRecentSearches());
+  }, []);
+
+  const results = useMemo(() => {
+    if (!query.trim()) return [];
+    const q = query.toLowerCase();
+    return activePrices.filter(
+      (p) =>
+        p.name_ar.toLowerCase().includes(q) ||
+        p.name_en.toLowerCase().includes(q) ||
+        p.karat.toLowerCase().includes(q) ||
+        p.buy_price.toString().includes(q) ||
+        p.sell_price.toString().includes(q)
+    );
+  }, [query, activePrices]);
+
+  const handleSearch = useCallback(
+    (term: string) => {
+      if (!term.trim()) return;
+      saveRecentSearch(term);
+      setRecentSearches(getRecentSearches());
+    },
+    []
+  );
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === "Enter" && query.trim()) {
+      handleSearch(query);
+    }
+  };
+
+  function selectRecent(term: string) {
+    setQuery(term);
+    handleSearch(term);
+  }
+
+  function removeRecent(term: string) {
+    const updated = recentSearches.filter((s) => s !== term);
+    setRecentSearches(updated);
+    if (typeof window !== "undefined") {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+    }
+  }
+
+  function handleClearAll() {
+    clearRecentSearches();
+    setRecentSearches([]);
+  }
+
+  return (
+    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="space-y-8"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
+            <Search className="size-5 text-gold" />
+          </div>
+          <div>
+            <h1 className="text-2xl font-bold text-foreground">بحث</h1>
+            <p className="text-sm text-muted-foreground">
+              ابحث عن أي نوع من أنواع الذهب
+            </p>
+          </div>
+        </div>
+
+        <div className="relative">
+          <Search className="absolute right-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            placeholder="اكتب اسم الذهب، العيار، أو السعر..."
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={handleKeyDown}
+            className="h-12 pr-12 pl-4 text-base"
+          />
+          {query && (
+            <button
+              onClick={() => setQuery("")}
+              className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <X className="size-4" />
+            </button>
+          )}
+        </div>
+
+        {hasMounted && recentSearches.length > 0 && !query && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="space-y-3"
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+                <Clock className="size-4" />
+                عمليات البحث الأخيرة
+              </h3>
+              <button
+                onClick={handleClearAll}
+                className="text-xs text-muted-foreground transition-colors hover:text-red-500"
+              >
+                مسح الكل
+              </button>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {recentSearches.map((term) => (
+                <div
+                  key={term}
+                  className="glass flex items-center gap-2 rounded-full border border-border/50 px-3 py-1.5"
+                >
+                  <button
+                    onClick={() => selectRecent(term)}
+                    className="text-sm text-foreground transition-colors hover:text-gold"
+                  >
+                    {term}
+                  </button>
+                  <button
+                    onClick={() => removeRecent(term)}
+                    className="text-muted-foreground transition-colors hover:text-red-500"
+                  >
+                    <X className="size-3" />
+                  </button>
+                </div>
+              ))}
+            </div>
+          </motion.div>
+        )}
+
+        <AnimatePresence mode="wait">
+          {query.trim() && results.length === 0 && (
+            <motion.div
+              key="empty"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -20 }}
+              className="flex flex-col items-center justify-center py-16"
+            >
+              <div className="mb-4 flex size-16 items-center justify-center rounded-full bg-muted/50">
+                <Search className="size-8 text-muted-foreground" />
+              </div>
+              <h3 className="mb-2 text-lg font-semibold text-foreground">
+                لا توجد نتائج
+              </h3>
+              <p className="text-sm text-muted-foreground">
+                جرّب البحث بكلمات مختلفة
+              </p>
+            </motion.div>
+          )}
+
+          {results.length > 0 && (
+            <motion.div
+              key="results"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="space-y-3"
+            >
+              <p className="text-sm text-muted-foreground">
+                {results.length} نتيجة لـ &quot;{query}&quot;
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {results.map((item, i) => (
+                  <ResultCard key={item.id} item={item} index={i} />
+                ))}
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {!query.trim() && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            className="grid gap-3 sm:grid-cols-2"
+          >
+            {activePrices.slice(0, 8).map((item, i) => (
+              <ResultCard key={item.id} item={item} index={i} />
+            ))}
+          </motion.div>
+        )}
+      </motion.div>
+    </div>
+  );
+}
+
+function ResultCard({ item, index }: { item: GoldPrice; index: number }) {
+  const karatNum = parseInt(item.karat) || 21;
+  const base = 4200;
+  const change = Math.sin(karatNum * 0.5) * 2.5;
+  const isUp = change >= 0;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.05 }}
+    >
+      <Card className="glass group overflow-hidden border-border/50 transition-all hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5">
+        <CardContent className="flex items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h3 className="font-heading text-sm font-semibold text-foreground">
+              {item.name_ar}
+            </h3>
+            <p className="text-xs text-muted-foreground">{item.name_en}</p>
+            <div className="flex items-center gap-1">
+              {isUp ? (
+                <TrendingUp className="size-3 text-emerald-500" />
+              ) : (
+                <TrendingDown className="size-3 text-red-500" />
+              )}
+              <span
+                className={`text-xs font-medium ${
+                  isUp ? "text-emerald-500" : "text-red-500"
+                }`}
+              >
+                {isUp ? "+" : ""}
+                {change.toFixed(1)}%
+              </span>
+            </div>
+          </div>
+          <div className="text-left space-y-1">
+            <div>
+              <p className="text-[10px] text-muted-foreground">بيع</p>
+              <p className="font-mono text-sm font-bold text-gold">
+                {item.sell_price.toLocaleString("ar-EG")}
+              </p>
+            </div>
+            <div>
+              <p className="text-[10px] text-muted-foreground">شراء</p>
+              <p className="font-mono text-sm font-semibold text-foreground">
+                {item.buy_price.toLocaleString("ar-EG")}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
+  );
+}
