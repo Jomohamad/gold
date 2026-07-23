@@ -29,18 +29,28 @@ import {
 import { cn } from "@/lib/utils"
 
 const navLinks = [
-  { href: "/", label: "الرئيسية", icon: Home },
-  { href: "/charts", label: "الرسوم البيانية", icon: BarChart3 },
-  { href: "/calculators", label: "الحاسبات", icon: Calculator },
-  { href: "/news", label: "الأخبار", icon: Newspaper },
-  { href: "/compare", label: "المقارنة", icon: GitCompareArrows },
-  { href: "/search", label: "البحث", icon: Search },
+  { href: "/", labelAr: "الرئيسية", labelEn: "Home", icon: Home },
+  { href: "/charts", labelAr: "الرسوم البيانية", labelEn: "Charts", icon: BarChart3 },
+  { href: "/calculators", labelAr: "الحاسبات", labelEn: "Calculators", icon: Calculator },
+  { href: "/news", labelAr: "الأخبار", labelEn: "News", icon: Newspaper },
+  { href: "/compare", labelAr: "المقارنة", labelEn: "Compare", icon: GitCompareArrows },
+  { href: "/search", labelAr: "البحث", labelEn: "Search", icon: Search },
 ]
 
 export function Navbar() {
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
   const [dark, setDark] = useState(true)
+  const [lang, setLang] = useState<"ar" | "en">("ar")
+
+  useEffect(() => {
+    const saved = localStorage.getItem("lang") as "ar" | "en" | null
+    if (saved) {
+      setLang(saved)
+      document.documentElement.lang = saved
+      document.documentElement.dir = saved === "ar" ? "rtl" : "ltr"
+    }
+  }, [])
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10)
@@ -54,7 +64,13 @@ export function Navbar() {
     document.documentElement.classList.toggle("dark", next)
   }
 
-  const toggleLang = () => {}
+  const toggleLang = () => {
+    const next = lang === "ar" ? "en" : "ar"
+    setLang(next)
+    localStorage.setItem("lang", next)
+    document.documentElement.lang = next
+    document.documentElement.dir = next === "ar" ? "rtl" : "ltr"
+  }
 
   return (
     <motion.header
@@ -94,7 +110,7 @@ export function Navbar() {
                 )}
               >
                 <Icon className="size-4" />
-                {link.label}
+                {lang === "ar" ? link.labelAr : link.labelEn}
                 {isActive && (
                   <motion.div
                     layoutId="nav-indicator"
@@ -166,7 +182,7 @@ export function Navbar() {
                         }
                       >
                         <Icon className="size-4" />
-                        {link.label}
+                        {lang === "ar" ? link.labelAr : link.labelEn}
                       </SheetClose>
                     )
                   })}

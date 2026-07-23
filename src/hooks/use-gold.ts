@@ -4,6 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
 import type {
   GoldPrice,
+  PriceHistory,
   Announcement,
   Section,
   Translation,
@@ -15,7 +16,7 @@ export function usePrices() {
     queryKey: ["prices"],
     queryFn: async () => {
       const { data } = await api.get("/prices");
-      return data as { prices: GoldPrice[]; lastUpdated: string };
+      return data as { prices: GoldPrice[]; priceHistory: PriceHistory[]; lastUpdated: string };
     },
     staleTime: 30_000,
   });
@@ -26,7 +27,7 @@ export function useGoldPrices() {
     queryKey: ["gold-prices"],
     queryFn: async () => {
       const { data } = await api.get("/prices");
-      return data as { prices: GoldPrice[]; lastUpdated: string };
+      return data as { prices: GoldPrice[]; priceHistory: PriceHistory[]; lastUpdated: string };
     },
     refetchInterval: 60000,
     staleTime: 30_000,

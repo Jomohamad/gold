@@ -49,23 +49,15 @@ const KARAT_COLORS: Record<string, string> = {
   "8K": "#292524",
 };
 
-function generatePeriodData(karat: string, daysAgo: number) {
-  const base: Record<string, number> = {
-    "24K": 4200,
-    "22K": 3900,
-    "21K": 3500,
-    "18K": 3000,
-    "14K": 2400,
-    "12K": 2000,
-    "9K": 1500,
-    "8K": 1300,
-  };
-  const b = base[karat] ?? 3500;
-  const noise = Math.sin(daysAgo * 0.5) * b * 0.03;
+function generatePeriodData(karat: string, daysAgo: number, livePrices: Array<{ karat: string; buy_price: number; sell_price: number }>) {
+  const livePrice = livePrices.find((p) => p.karat === karat);
+  const baseSell = livePrice?.sell_price ?? 3500;
+  const baseBuy = livePrice?.buy_price ?? 3500;
+  const noise = Math.sin(daysAgo * 0.5) * baseSell * 0.03;
   const decay = 1 - daysAgo * 0.001;
   return {
-    buy: Math.round((b + noise) * decay - b * 0.02),
-    sell: Math.round((b + noise) * decay),
+    buy: Math.round((baseBuy + noise) * decay),
+    sell: Math.round((baseSell + noise) * decay),
   };
 }
 
@@ -113,21 +105,21 @@ export default function CompareContent() {
 
   const chartData = useMemo(() => {
     return PERIODS.map((period) => {
-      const data = generatePeriodData(selectedKarat, period.daysAgo);
+      const data = generatePeriodData(selectedKarat, period.daysAgo, prices);
       return {
         name: period.label,
         شراء: data.buy,
         بيع: data.sell,
       };
     });
-  }, [selectedKarat]);
+  }, [selectedKarat, prices]);
 
   const currentData = useMemo(() => {
-    const today = generatePeriodData(selectedKarat, 0);
-    const yesterday = generatePeriodData(selectedKarat, 1);
+    const today = generatePeriodData(selectedKarat, 0, prices);
+    const yesterday = generatePeriodData(selectedKarat, 1, prices);
     const changePercent = ((today.sell - yesterday.sell) / yesterday.sell) * 100;
     return { ...today, changePercent };
-  }, [selectedKarat]);
+  }, [selectedKarat, prices]);
 
   const karatName = useMemo(() => {
     return KARATS.find((k) => k.karat === selectedKarat)?.name_ar ?? selectedKarat;

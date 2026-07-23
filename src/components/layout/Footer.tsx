@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Coins, Phone, Mail, MapPin } from "lucide-react"
+import { Coins, ExternalLink, Mail, MapPin } from "lucide-react"
 
 const quickLinks = [
   { href: "/", label: "الرئيسية" },
@@ -80,16 +80,23 @@ export function Footer() {
             </h3>
             <ul className="space-y-3">
               <li className="flex items-center gap-2.5 text-sm text-muted-foreground">
-                <Phone className="size-4 shrink-0 text-gold" />
-                <span dir="ltr">+20 123 456 7890</span>
+                <ExternalLink className="size-4 shrink-0 text-gold" />
+                <a
+                  href="https://www.instagram.com/im_notxyter?igsh=azJmZXN0cnZ1YWdz"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="hover:text-gold transition-colors"
+                >
+                  im_notxyter
+                </a>
               </li>
               <li className="flex items-center gap-2.5 text-sm text-muted-foreground">
                 <Mail className="size-4 shrink-0 text-gold" />
-                <span>info@gold.com</span>
+                <span>abdoskn458@gmail.com</span>
               </li>
               <li className="flex items-start gap-2.5 text-sm text-muted-foreground">
                 <MapPin className="size-4 shrink-0 text-gold" />
-                <span>القاهرة، مصر</span>
+                <span>كفر الشيخ، مصر</span>
               </li>
             </ul>
           </div>

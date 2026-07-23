@@ -1,65 +1,202 @@
-import Image from "next/image";
+"use client"
+
+import { motion } from "framer-motion"
+import { TrendingUp, TrendingDown, Coins, RefreshCw } from "lucide-react"
+import { Card, CardContent } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { useGoldPrices } from "@/hooks/use-gold"
+import { KARATS } from "@/types"
 
 export default function Home() {
+  const { data, isLoading, refetch, isFetching } = useGoldPrices()
+  const prices = data?.prices ?? []
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="space-y-8"
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
+              <Coins className="size-5 text-gold" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-bold text-foreground">أسعار الذهب في مصر</h1>
+              <p className="text-sm text-muted-foreground">
+                أسعار الذهب الحية لجميع العيارات
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => refetch()}
+            disabled={isFetching}
+          >
+            <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
+            تحديث
+          </Button>
+        </div>
+
+        {isLoading ? (
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {Array.from({ length: 6 }).map((_, i) => (
+              <Card key={i} className="glass">
+                <CardContent className="p-6">
+                  <div className="space-y-3 animate-pulse">
+                    <div className="h-4 w-24 rounded bg-muted" />
+                    <div className="h-8 w-32 rounded bg-muted" />
+                    <div className="flex gap-4">
+                      <div className="h-4 w-20 rounded bg-muted" />
+                      <div className="h-4 w-20 rounded bg-muted" />
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+        ) : prices.length === 0 ? (
+          <Card className="glass">
+            <CardContent className="flex flex-col items-center justify-center py-16">
+              <Coins className="size-12 text-muted-foreground/40 mb-4" />
+              <p className="text-muted-foreground">لا توجد أسعار متاحة حالياً</p>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {prices.map((price, i) => {
+                const karatInfo = KARATS.find((k) => k.karat === price.karat)
+                const change = price.sell_price - price.buy_price
+                const changePercent = price.buy_price > 0 ? ((change / price.buy_price) * 100) : 0
+                return (
+                  <motion.div
+                    key={price.karat}
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: i * 0.05 }}
+                  >
+                    <Card className="glass hover:border-gold/30 transition-colors">
+                      <CardContent className="p-5">
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="flex items-center gap-2">
+                            <div className="flex size-8 items-center justify-center rounded-lg bg-gold/10">
+                              <Coins className="size-4 text-gold" />
+                            </div>
+                            <div>
+                              <p className="text-sm font-semibold text-foreground">
+                                {karatInfo?.name_ar ?? price.name_ar}
+                              </p>
+                              <p className="text-xs text-muted-foreground">
+                                {price.karat} • {karatInfo?.purity ?? "?"}% نقاء
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-muted-foreground">سعر الشراء</span>
+                            <span className="font-mono text-lg font-bold text-foreground">
+                              {price.buy_price.toLocaleString("ar-EG")}
+                              <span className="text-xs font-normal text-muted-foreground mr-1">ج.م</span>
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-muted-foreground">سعر البيع</span>
+                            <span className="font-mono text-lg font-bold text-gold">
+                              {price.sell_price.toLocaleString("ar-EG")}
+                              <span className="text-xs font-normal text-muted-foreground mr-1">ج.م</span>
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 border-t border-border/50 pt-3">
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-muted-foreground">الفرق</span>
+                            <div className="flex items-center gap-1">
+                              {change >= 0 ? (
+                                <TrendingUp className="size-3 text-emerald-500" />
+                              ) : (
+                                <TrendingDown className="size-3 text-red-500" />
+                              )}
+                              <span
+                                className={`font-mono text-xs font-semibold ${
+                                  change >= 0 ? "text-emerald-500" : "text-red-500"
+                                }`}
+                              >
+                                {change >= 0 ? "+" : ""}
+                                {changePercent.toFixed(2)}%
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                )
+              })}
+            </div>
+
+            <Card className="glass overflow-hidden">
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-border/50 bg-muted/30">
+                        <th className="px-4 py-3 text-start font-medium text-muted-foreground">العيار</th>
+                        <th className="px-4 py-3 text-start font-medium text-muted-foreground">النقاء</th>
+                        <th className="px-4 py-3 text-start font-medium text-muted-foreground">سعر الشراء (ج.م)</th>
+                        <th className="px-4 py-3 text-start font-medium text-muted-foreground">سعر البيع (ج.م)</th>
+                        <th className="px-4 py-3 text-start font-medium text-muted-foreground">الفرق</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {prices.map((price) => {
+                        const karatInfo = KARATS.find((k) => k.karat === price.karat)
+                        const spread = price.sell_price - price.buy_price
+                        return (
+                          <tr
+                            key={price.karat}
+                            className="border-b border-border/30 last:border-b-0 hover:bg-muted/20 transition-colors"
+                          >
+                            <td className="px-4 py-3 font-medium text-foreground">
+                              {price.name_ar}
+                              <span className="text-xs text-muted-foreground mr-2">({price.karat})</span>
+                            </td>
+                            <td className="px-4 py-3 text-muted-foreground">
+                              {karatInfo?.purity ?? "?"}%
+                            </td>
+                            <td className="px-4 py-3 font-mono font-semibold text-foreground">
+                              {price.buy_price.toLocaleString("ar-EG")}
+                            </td>
+                            <td className="px-4 py-3 font-mono font-semibold text-gold">
+                              {price.sell_price.toLocaleString("ar-EG")}
+                            </td>
+                            <td className="px-4 py-3 font-mono text-muted-foreground">
+                              {spread.toLocaleString("ar-EG")}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </CardContent>
+            </Card>
+          </>
+        )}
+
+        {data?.lastUpdated && (
+          <p className="text-center text-xs text-muted-foreground/60">
+            آخر تحديث: {new Date(data.lastUpdated).toLocaleString("ar-EG")}
           </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
+        )}
+      </motion.div>
     </div>
-  );
+  )
 }

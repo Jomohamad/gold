@@ -12,7 +12,6 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PriceChart from "@/components/charts/PriceChart";
 import { useGoldPrices } from "@/hooks/use-gold";
-import type { PriceHistory } from "@/types";
 
 const TIME_FILTERS = [
   { label: "24 ساعة", value: "24h", hours: 24 },
@@ -24,37 +23,6 @@ const TIME_FILTERS = [
   { label: "الكل", value: "all", hours: 0 },
 ] as const;
 
-function generateMockHistory(): PriceHistory[] {
-  const karats = ["21K", "24K", "22K", "18K"];
-  const basePrices: Record<string, number> = {
-    "21K": 3500,
-    "24K": 4200,
-    "22K": 3900,
-    "18K": 3000,
-  };
-
-  const data: PriceHistory[] = [];
-  const now = Date.now();
-
-  for (let i = 365; i >= 0; i--) {
-    const date = new Date(now - i * 86400000);
-    for (const karat of karats) {
-      const base = basePrices[karat];
-      const noise = Math.sin(i * 0.1) * base * 0.05 + Math.random() * base * 0.02;
-      data.push({
-        id: i,
-        karat,
-        buy_price: Math.round(base + noise - base * 0.01),
-        sell_price: Math.round(base + noise),
-        unit: "gram",
-        recorded_at: date.toISOString(),
-      });
-    }
-  }
-
-  return data;
-}
-
 export default function ChartsPageClient() {
   const { data: pricesData } = useGoldPrices();
   const [activeFilter, setActiveFilter] = useState<string>("30d");
@@ -62,7 +30,7 @@ export default function ChartsPageClient() {
   const [now] = useState(() => Date.now());
   const chartRef = useRef<HTMLDivElement>(null);
 
-  const allHistory = generateMockHistory();
+  const allHistory = pricesData?.priceHistory ?? [];
 
   const filteredHistory = allHistory.filter((item) => {
     if (activeFilter === "all") return true;

@@ -20,16 +20,31 @@ async function getPrices() {
     await seedDefaultData();
     const db = getDb();
     const result = await db.execute(
-      "SELECT karat, buy_price, sell_price FROM gold_prices WHERE karat IN ('21K', '24K')"
+      "SELECT karat, buy_price, sell_price FROM gold_prices WHERE is_active = 1"
     );
 
-    const karat21 = result.rows.find((r: Record<string, unknown>) => r.karat === "21K");
+    const allPrices: Record<string, { buy: number; sell: number }> = {};
+    for (const row of result.rows) {
+      allPrices[row.karat as string] = {
+        buy: row.buy_price as number,
+        sell: row.sell_price as number,
+      };
+    }
+
+    const karat24 = allPrices["24K"] ?? { buy: 4150, sell: 4200 };
+    const karat21 = allPrices["21K"] ?? { buy: 3500, sell: 3580 };
+
     return {
-      buy: (karat21?.buy_price as number) ?? 3500,
-      sell: (karat21?.sell_price as number) ?? 3580,
+      karat24,
+      karat21,
+      allPrices,
     };
   } catch {
-    return { buy: 3500, sell: 3580 };
+    return {
+      karat24: { buy: 4150, sell: 4200 },
+      karat21: { buy: 3500, sell: 3580 },
+      allPrices: {} as Record<string, { buy: number; sell: number }>,
+    };
   }
 }
 
@@ -64,7 +79,7 @@ export default async function CalculatorsPage() {
               <CardTitle>حاسبة سعر الذهب</CardTitle>
             </CardHeader>
             <CardContent>
-              <GoldCalculator sellPrice={prices.sell} />
+              <GoldCalculator sellPrice={prices.karat24.sell} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -75,7 +90,7 @@ export default async function CalculatorsPage() {
               <CardTitle>حاسبة تكلفة التصنيع</CardTitle>
             </CardHeader>
             <CardContent>
-              <ManufacturingCalculator sellPrice={prices.sell} />
+              <ManufacturingCalculator sellPrice={prices.karat24.sell} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -86,7 +101,7 @@ export default async function CalculatorsPage() {
               <CardTitle>حاسبة الذهب المستعمل</CardTitle>
             </CardHeader>
             <CardContent>
-              <UsedGoldCalculator prices={{ buy: prices.buy, sell: prices.sell }} />
+              <UsedGoldCalculator prices={{ buy: prices.karat21.buy, sell: prices.karat21.sell }} />
             </CardContent>
           </Card>
         </TabsContent>
