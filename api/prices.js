@@ -1,4 +1,4 @@
-const { getDb, initDb } = require("../lib/db");
+const { getDb, initDb, fetchLivePrices } = require("../lib/db");
 
 let initialized = false;
 
@@ -22,6 +22,8 @@ module.exports = async function handler(req, res) {
   const db = getDb();
 
   try {
+    await fetchLivePrices(db);
+
     const result = await db.execute(
       "SELECT * FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
     );
@@ -36,10 +38,25 @@ module.exports = async function handler(req, res) {
       "SELECT * FROM announcements WHERE is_active = 1 ORDER BY priority DESC, created_at DESC"
     );
 
+    const sections = await db.execute(
+      "SELECT * FROM sections WHERE is_active = 1 ORDER BY sort_order ASC"
+    );
+
+    const blocks = await db.execute(
+      "SELECT * FROM homepage_blocks WHERE is_active = 1 ORDER BY sort_order ASC"
+    );
+
+    const historyResult = await db.execute(
+      "SELECT karat, buy_price, sell_price, recorded_at FROM price_history ORDER BY recorded_at DESC LIMIT 120"
+    );
+
     res.status(200).json({
       prices: result.rows,
       settings,
       announcements: announcements.rows,
+      sections: sections.rows,
+      blocks: blocks.rows,
+      priceHistory: historyResult.rows,
       lastUpdate: new Date().toISOString(),
     });
   } catch (error) {

@@ -24,8 +24,12 @@ module.exports = async function handler(req, res) {
     return res.status(400).json({ error: "Current and new password required" });
   }
 
-  const adminUser = process.env.ADMIN_USERNAME || "admin";
-  const adminPass = process.env.ADMIN_PASSWORD || "admin123";
+  const adminUser = process.env.ADMIN_USERNAME;
+  const adminPass = process.env.ADMIN_PASSWORD;
+
+  if (!adminUser || !adminPass) {
+    return res.status(500).json({ error: "Admin credentials not configured" });
+  }
 
   if (currentPassword !== adminPass || user.username !== adminUser) {
     return res.status(401).json({ error: "Invalid current password" });

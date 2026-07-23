@@ -1,9 +1,9 @@
 (function () {
-  let currentLang = localStorage.getItem("lang") || "ar";
-  let priceChart = null;
-  let priceHistory = JSON.parse(localStorage.getItem("priceHistory") || "[]");
+  var currentLang = localStorage.getItem("lang") || "ar";
+  var priceChart = null;
+  var priceHistory = JSON.parse(localStorage.getItem("priceHistory") || "[]");
 
-  const translations = {
+  var staticTranslations = {
     ar: {
       buy_price: "سعر الشراء",
       sell_price: "سعر البيع",
@@ -31,7 +31,7 @@
   };
 
   function t(key) {
-    return (translations[currentLang] && translations[currentLang][key]) || key;
+    return (staticTranslations[currentLang] && staticTranslations[currentLang][key]) || key;
   }
 
   function setDirection() {
@@ -88,7 +88,7 @@
       if (historyEntry) {
         if (change > 0) {
           changeClass = "change-up";
-          changeText = (currentLang === "ar" ? "+" : "+") + formatPrice(change);
+          changeText = "+" + formatPrice(change);
         } else if (change < 0) {
           changeClass = "change-down";
           changeText = formatPrice(change);
@@ -138,19 +138,13 @@
       grid.appendChild(card);
     });
 
-    var historyEntry = {};
-    prices.forEach(function (p) {
-      historyEntry[p.karat] = p.sell_price;
-    });
     priceHistory = prices.map(function (p) {
       return { karat: p.karat, sell_price: p.sell_price, time: new Date().toLocaleTimeString() };
     });
     localStorage.setItem("priceHistory", JSON.stringify(priceHistory.slice(-20)));
-
-    renderChart(prices);
   }
 
-  function renderChart(prices) {
+  function renderChart(prices, dbHistory) {
     var ctx = document.getElementById("priceChart");
     if (!ctx) return;
 
@@ -161,14 +155,21 @@
     var colors = ["#d4af37", "#c0c0c0", "#cd7f32", "#b87333", "#ffd700", "#daa520"];
 
     var datasets = prices.slice(0, 6).map(function (p, i) {
-      var historyEntries = JSON.parse(localStorage.getItem("priceHistory") || "[]");
-      var dataPoints = historyEntries
-        .filter(function (h) {
+      var dataPoints = [];
+
+      if (dbHistory && dbHistory.length > 0) {
+        var karatHistory = dbHistory
+          .filter(function (h) { return h.karat === p.karat; })
+          .reverse();
+        dataPoints = karatHistory.map(function (h) { return h.sell_price; });
+      }
+
+      if (dataPoints.length === 0) {
+        var localHistory = priceHistory.filter(function (h) {
           return h.karat === p.karat;
-        })
-        .map(function (h) {
-          return h.sell_price;
         });
+        dataPoints = localHistory.map(function (h) { return h.sell_price; });
+      }
 
       if (dataPoints.length === 0) {
         dataPoints = [p.sell_price];
@@ -271,6 +272,24 @@
     });
   }
 
+  function renderBlocks(blocks) {
+    var container = document.getElementById("blocks-content");
+    if (!container) return;
+    container.innerHTML = "";
+
+    if (!blocks || blocks.length === 0) return;
+
+    blocks.forEach(function (b) {
+      if (!b.is_active) return;
+      var block = document.createElement("div");
+      block.className = "section-block";
+      var title = currentLang === "ar" ? b.title_ar : b.title_en;
+      var content = currentLang === "ar" ? b.content_ar : b.content_en;
+      block.innerHTML = "<h3>" + title + "</h3>" + (content ? "<p>" + content + "</p>" : "");
+      container.appendChild(block);
+    });
+  }
+
   async function fetchPrices() {
     try {
       var res = await fetch("/api/prices");
@@ -284,6 +303,14 @@
         renderAnnouncements(data.announcements);
       }
 
+      if (data.sections) {
+        renderSections(data.sections);
+      }
+
+      if (data.blocks) {
+        renderBlocks(data.blocks);
+      }
+
       if (data.lastUpdate) {
         var d = new Date(data.lastUpdate);
         document.getElementById("lastUpdate").textContent = d.toLocaleString(
@@ -291,16 +318,14 @@
         );
       }
 
-      var sectionsRes = await fetch("/api/prices");
-      if (sectionsRes.ok) {
-        var sectionsData = await sectionsRes.json();
-        if (sectionsData.settings) {
-          document.title =
-            (currentLang === "ar"
-              ? sectionsData.settings.site_title_ar || "اسعار الذهب في مصر"
-              : sectionsData.settings.site_title_en || "Gold Prices in Egypt") + " | " + new Date().toLocaleDateString();
-        }
+      if (data.settings) {
+        document.title =
+          (currentLang === "ar"
+            ? data.settings.site_title_ar || "اسعار الذهب في مصر"
+            : data.settings.site_title_en || "Gold Prices in Egypt") + " | " + new Date().toLocaleDateString();
       }
+
+      renderChart(data.prices || [], data.priceHistory || []);
     } catch (err) {
       console.error("Failed to fetch prices:", err);
     }
