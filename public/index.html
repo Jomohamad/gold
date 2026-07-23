@@ -31,13 +31,23 @@
       <div class="last-update">
         <span data-ar="آخر تحديث:" data-en="Last Update:">آخر تحديث:</span>
         <span id="lastUpdate">--</span>
+        <span id="loadingIndicator" class="loading-dot" style="display:none">
+          <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+        </span>
       </div>
     </section>
+
+    <div id="errorBanner" class="error-banner" style="display:none"></div>
 
     <section id="announcements" class="announcements"></section>
 
     <section class="prices-section">
-      <div class="prices-grid" id="pricesGrid"></div>
+      <div id="pricesGrid" class="prices-grid">
+        <div class="prices-loading">
+          <div class="spinner"></div>
+          <p data-ar="جاري تحميل الاسعار..." data-en="Loading prices...">جاري تحميل الاسعار...</p>
+        </div>
+      </div>
     </section>
 
     <section class="chart-section">

@@ -1,4 +1,5 @@
 const { getDb, initDb, fetchLivePrices } = require("../lib/db");
+const { invalidateCache } = require("../lib/cache");
 
 let initialized = false;
 
@@ -23,6 +24,7 @@ module.exports = async function handler(req, res) {
 
   try {
     const result = await fetchLivePrices(db);
+    invalidateCache();
 
     if (!result) {
       return res.status(200).json({
