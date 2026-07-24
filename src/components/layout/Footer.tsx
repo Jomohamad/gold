@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Coins, Mail, MapPin, Globe } from "lucide-react"
+import { Coins, Globe } from "lucide-react"
 import { X } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -103,16 +103,7 @@ export function Footer() {
                 )
               })}
             </ul>
-            <div className="mt-4 space-y-2">
-              <li className="flex items-center gap-2.5 text-sm text-muted-foreground list-none">
-                <Mail className="size-4 shrink-0 text-gold" />
-                <span>abdoskn458@gmail.com</span>
-              </li>
-              <li className="flex items-start gap-2.5 text-sm text-muted-foreground list-none">
-                <MapPin className="size-4 shrink-0 text-gold" />
-                <span>{t("contact.addressValue")}</span>
-              </li>
-            </div>
+
           </div>
         </div>
 

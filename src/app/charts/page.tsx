@@ -182,13 +182,13 @@ export default function ChartsPageClient() {
             <Card ref={chartRef} className="glass overflow-hidden">
               <CardContent>
                 {filteredHistory.length > 0 ? (
-                  <PriceChart data={filteredHistory} karats={["24K", "22K", "21K", "18K"]} />
+                  <PriceChart key={activeFilter} data={filteredHistory} karats={["24K", "22K", "21K", "18K"]} />
                 ) : allHistory.length > 0 ? (
                   <div>
                     <div className="mb-3 rounded-lg border border-gold/20 bg-gold/5 px-4 py-2 text-xs text-gold">
                       {t("charts.noDataFilter")}
                     </div>
-                    <PriceChart data={allHistory} karats={["24K", "22K", "21K", "18K"]} />
+                    <PriceChart key={`all-${activeFilter}`} data={allHistory} karats={["24K", "22K", "21K", "18K"]} />
                   </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center py-16">
