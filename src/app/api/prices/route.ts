@@ -4,23 +4,23 @@ import { getDb, initDb, seedDefaultData } from "@/lib/db";
 let initialized = false;
 
 export async function GET() {
-  if (!initialized) {
-    await initDb();
-    await seedDefaultData();
-    initialized = true;
-  }
-
-  const db = getDb();
-
   try {
+    if (!initialized) {
+      await initDb();
+      await seedDefaultData();
+      initialized = true;
+    }
+
+    const db = getDb();
+
     const [pricesResult, settingsResult, announcementsResult, sectionsResult, blocksResult, historyResult] =
       await Promise.all([
-        db.execute("SELECT karat, name_ar, name_en, buy_price, sell_price, updated_at FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"),
+        db.execute("SELECT id, karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, unit, updated_at FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"),
         db.execute("SELECT * FROM settings"),
         db.execute("SELECT * FROM announcements WHERE is_active = 1 ORDER BY priority DESC, created_at DESC"),
         db.execute("SELECT * FROM sections WHERE is_active = 1 ORDER BY sort_order ASC"),
         db.execute("SELECT * FROM homepage_blocks WHERE is_active = 1 ORDER BY sort_order ASC"),
-        db.execute("SELECT karat, buy_price, sell_price, recorded_at FROM price_history ORDER BY recorded_at DESC LIMIT 120"),
+        db.execute("SELECT id, karat, buy_price, sell_price, unit, recorded_at FROM price_history ORDER BY recorded_at DESC LIMIT 120"),
       ]);
 
     const settings: Record<string, string> = {};
@@ -38,7 +38,15 @@ export async function GET() {
       lastUpdate: new Date().toISOString(),
     });
   } catch (error) {
-    console.error("prices route error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    console.error("[API /prices] Error:", {
+      message: (error as Error).message,
+      stack: (error as Error).stack,
+      url: "/api/prices",
+      timestamp: new Date().toISOString(),
+    });
+    return NextResponse.json(
+      { error: "Failed to fetch prices", details: (error as Error).message },
+      { status: 500 }
+    );
   }
 }

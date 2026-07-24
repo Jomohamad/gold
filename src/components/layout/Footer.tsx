@@ -1,7 +1,15 @@
 "use client"
 
 import Link from "next/link"
-import { Coins, ExternalLink, Mail, MapPin } from "lucide-react"
+import { Coins, Mail, MapPin, Globe, Share, Play } from "lucide-react"
+import { X } from "lucide-react"
+
+const socialLinks = [
+  { platform: "Instagram", href: "https://www.instagram.com/im_notxyter?igsh=azJmZXN0cnZ1YWdz", icon: Globe },
+  { platform: "Facebook", href: "#", icon: Share },
+  { platform: "YouTube", href: "#", icon: Play },
+  { platform: "X", href: "#", icon: X },
+]
 
 const quickLinks = [
   { href: "/", label: "الرئيسية" },
@@ -76,29 +84,36 @@ export function Footer() {
 
           <div>
             <h3 className="mb-4 text-sm font-semibold text-foreground">
-              تواصل معنا
+              تابعنا
             </h3>
             <ul className="space-y-3">
-              <li className="flex items-center gap-2.5 text-sm text-muted-foreground">
-                <ExternalLink className="size-4 shrink-0 text-gold" />
-                <a
-                  href="https://www.instagram.com/im_notxyter?igsh=azJmZXN0cnZ1YWdz"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="hover:text-gold transition-colors"
-                >
-                  im_notxyter
-                </a>
-              </li>
-              <li className="flex items-center gap-2.5 text-sm text-muted-foreground">
+              {socialLinks.map((social) => {
+                const Icon = social.icon
+                return (
+                  <li key={social.platform}>
+                    <a
+                      href={social.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-2.5 text-sm text-muted-foreground transition-colors hover:text-gold"
+                    >
+                      <Icon className="size-4 shrink-0 text-gold" />
+                      <span>{social.platform}</span>
+                    </a>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="mt-4 space-y-2">
+              <li className="flex items-center gap-2.5 text-sm text-muted-foreground list-none">
                 <Mail className="size-4 shrink-0 text-gold" />
                 <span>abdoskn458@gmail.com</span>
               </li>
-              <li className="flex items-start gap-2.5 text-sm text-muted-foreground">
+              <li className="flex items-start gap-2.5 text-sm text-muted-foreground list-none">
                 <MapPin className="size-4 shrink-0 text-gold" />
                 <span>كفر الشيخ، مصر</span>
               </li>
-            </ul>
+            </div>
           </div>
         </div>
 

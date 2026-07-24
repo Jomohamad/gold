@@ -46,9 +46,10 @@ export function Navbar() {
   useEffect(() => {
     const saved = localStorage.getItem("lang") as "ar" | "en" | null
     if (saved) {
-      setLang(saved)
       document.documentElement.lang = saved
       document.documentElement.dir = saved === "ar" ? "rtl" : "ltr"
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydration from localStorage
+      setLang(saved)
     }
   }, [])
 

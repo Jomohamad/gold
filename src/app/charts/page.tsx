@@ -7,6 +7,7 @@ import {
   Maximize2,
   Minimize2,
   TrendingUp,
+  AlertTriangle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -24,7 +25,7 @@ const TIME_FILTERS = [
 ] as const;
 
 export default function ChartsPageClient() {
-  const { data: pricesData } = useGoldPrices();
+  const { data: pricesData, error, refetch, isFetching } = useGoldPrices();
   const [activeFilter, setActiveFilter] = useState<string>("30d");
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [now] = useState(() => Date.now());
@@ -150,49 +151,78 @@ export default function ChartsPageClient() {
           ))}
         </div>
 
-        <Card ref={chartRef} className="glass overflow-hidden">
-          <CardContent>
-            <PriceChart data={filteredHistory} karats={["24K", "22K", "21K", "18K"]} />
-          </CardContent>
-        </Card>
+        {error ? (
+          <Card className="glass">
+            <CardContent className="flex flex-col items-center justify-center py-16">
+              <AlertTriangle className="size-12 text-red-400 mb-4" />
+              <p className="text-red-400 font-medium mb-2">فشل في تحميل البيانات</p>
+              <p className="text-sm text-muted-foreground text-center">
+                يرجى المحاولة مرة أخرى
+              </p>
+              <Button variant="outline" size="sm" className="mt-4" onClick={() => refetch()}>
+                إعادة المحاولة
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <>
+            <Card ref={chartRef} className="glass overflow-hidden">
+              <CardContent>
+                {filteredHistory.length > 0 ? (
+                  <PriceChart data={filteredHistory} karats={["24K", "22K", "21K", "18K"]} />
+                ) : (
+                  <div className="flex flex-col items-center justify-center py-16">
+                    <TrendingUp className="size-12 text-muted-foreground/40 mb-4" />
+                    <p className="text-muted-foreground">
+                      {isFetching ? "جاري تحميل البيانات..." : "لا توجد بيانات تاريخية متاحة لهذا الفلتر"}
+                    </p>
+                    <p className="text-xs text-muted-foreground/60 mt-2">
+                      البيانات تتراكم تلقائياً مع مرور الوقت
+                    </p>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
 
-        {pricesData?.prices && (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {pricesData.prices
-              .filter((p) => ["24K", "22K", "21K", "18K"].includes(p.karat))
-              .map((price, i) => (
-                <motion.div
-                  key={price.karat}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: i * 0.1 }}
-                >
-                  <Card className="glass">
-                    <CardHeader>
-                      <CardTitle className="text-sm text-muted-foreground">
-                        {price.name_ar}
-                      </CardTitle>
-                    </CardHeader>
-                    <CardContent>
-                      <div className="space-y-1">
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">شراء</span>
-                          <span className="font-mono font-semibold text-foreground">
-                            {price.buy_price.toLocaleString("ar-EG")} ج.م
-                          </span>
-                        </div>
-                        <div className="flex justify-between text-sm">
-                          <span className="text-muted-foreground">بيع</span>
-                          <span className="font-mono font-semibold text-gold">
-                            {price.sell_price.toLocaleString("ar-EG")} ج.م
-                          </span>
-                        </div>
-                      </div>
-                    </CardContent>
-                  </Card>
-                </motion.div>
-              ))}
-          </div>
+            {pricesData?.prices && pricesData.prices.length > 0 && (
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {pricesData.prices
+                  .filter((p) => ["24K", "22K", "21K", "18K"].includes(p.karat))
+                  .map((price, i) => (
+                    <motion.div
+                      key={price.karat}
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: i * 0.1 }}
+                    >
+                      <Card className="glass">
+                        <CardHeader>
+                          <CardTitle className="text-sm text-muted-foreground">
+                            {price.name_ar}
+                          </CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                          <div className="space-y-1">
+                            <div className="flex justify-between text-sm">
+                              <span className="text-muted-foreground">شراء</span>
+                              <span className="font-mono font-semibold text-foreground">
+                                {price.buy_price.toLocaleString("ar-EG")} ج.م
+                              </span>
+                            </div>
+                            <div className="flex justify-between text-sm">
+                              <span className="text-muted-foreground">بيع</span>
+                              <span className="font-mono font-semibold text-gold">
+                                {price.sell_price.toLocaleString("ar-EG")} ج.م
+                              </span>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  ))}
+              </div>
+            )}
+          </>
         )}
       </motion.div>
     </div>

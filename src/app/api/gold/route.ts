@@ -9,23 +9,23 @@ const CACHE_KEY = "gold-prices";
 let initialized = false;
 
 export async function GET() {
-  if (!initialized) {
-    await initDb();
-    await seedDefaultData();
-    initialized = true;
-  }
-
-  const cached = getCache(CACHE_KEY);
-  if (cached) {
-    return NextResponse.json(cached, { headers: { "X-Cache": "HIT" } });
-  }
-
   try {
+    if (!initialized) {
+      await initDb();
+      await seedDefaultData();
+      initialized = true;
+    }
+
+    const cached = getCache(CACHE_KEY);
+    if (cached) {
+      return NextResponse.json(cached, { headers: { "X-Cache": "HIT" } });
+    }
+
     await fetchLivePrices();
 
     const db = getDb();
     const result = await db.execute(
-      "SELECT karat, name_ar, name_en, buy_price, sell_price, updated_at FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
+      "SELECT id, karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, unit, updated_at FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
     );
 
     const response = {
@@ -36,11 +36,16 @@ export async function GET() {
     setCache(CACHE_KEY, response, 10);
     return NextResponse.json(response, { headers: { "X-Cache": "MISS" } });
   } catch (error) {
-    console.error("gold route error:", error);
+    console.error("[API /gold] Error:", {
+      message: (error as Error).message,
+      stack: (error as Error).stack,
+      url: "/api/gold",
+      timestamp: new Date().toISOString(),
+    });
     try {
       const db = getDb();
       const result = await db.execute(
-        "SELECT karat, name_ar, name_en, buy_price, sell_price, updated_at FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
+        "SELECT id, karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, unit, updated_at FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
       );
       const fallback = {
         prices: result.rows,

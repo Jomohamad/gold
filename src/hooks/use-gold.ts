@@ -11,14 +11,29 @@ import type {
   HomepageBlock,
 } from "@/types";
 
+interface PricesApiResponse {
+  prices: GoldPrice[];
+  priceHistory: PriceHistory[];
+  lastUpdate: string;
+}
+
 export function usePrices() {
   return useQuery({
     queryKey: ["prices"],
     queryFn: async () => {
-      const { data } = await api.get("/prices");
-      return data as { prices: GoldPrice[]; priceHistory: PriceHistory[]; lastUpdated: string };
+      try {
+        const { data } = await api.get("/prices");
+        return data as PricesApiResponse;
+      } catch (error) {
+        console.error("[usePrices] Failed to fetch prices:", {
+          message: (error as Error).message,
+          timestamp: new Date().toISOString(),
+        });
+        throw error;
+      }
     },
-    staleTime: 30_000,
+    staleTime: 5_000,
+    refetchInterval: 10_000,
   });
 }
 
@@ -26,11 +41,19 @@ export function useGoldPrices() {
   return useQuery({
     queryKey: ["gold-prices"],
     queryFn: async () => {
-      const { data } = await api.get("/prices");
-      return data as { prices: GoldPrice[]; priceHistory: PriceHistory[]; lastUpdated: string };
+      try {
+        const { data } = await api.get("/prices");
+        return data as PricesApiResponse;
+      } catch (error) {
+        console.error("[useGoldPrices] Failed to fetch prices:", {
+          message: (error as Error).message,
+          timestamp: new Date().toISOString(),
+        });
+        throw error;
+      }
     },
-    refetchInterval: 60000,
-    staleTime: 30_000,
+    refetchInterval: 10_000,
+    staleTime: 5_000,
   });
 }
 

@@ -1,10 +1,13 @@
-import { createClient, type Client } from "@libsql/client";
+import { createClient, type Client as LibsqlClient, type InArgs, type InStatement } from "@libsql/client";
 
-let db: any = null;
+type AnyRecord = Record<string, unknown>;
+type RowData = Record<string, unknown>;
 
-function normalizeRows(rows: any[]): any[] {
+let db: LibsqlClient | null = null;
+
+function normalizeRows(rows: RowData[]): AnyRecord[] {
   return rows.map((row) => {
-    const normalized: Record<string, any> = {};
+    const normalized: AnyRecord = {};
     for (const [key, value] of Object.entries(row)) {
       normalized[key] = typeof value === "bigint" ? Number(value) : value;
     }
@@ -12,7 +15,7 @@ function normalizeRows(rows: any[]): any[] {
   });
 }
 
-export function getDb(): any {
+export function getDb(): LibsqlClient {
   if (!db) {
     const client = createClient({
       url: process.env.TURSO_DATABASE_URL!,
@@ -20,21 +23,23 @@ export function getDb(): any {
     });
 
     const originalExecute = client.execute.bind(client);
-    (client as any).execute = async function (
-      stmtOrSql: string | any,
-      args?: any[]
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(client as any).execute = async function (
+      stmtOrSql: string | object,
+      args?: InArgs
     ) {
-      const result = await originalExecute(stmtOrSql, args);
+      const result = await originalExecute(stmtOrSql as string, args);
       return { ...result, rows: normalizeRows(result.rows) };
     };
 
     const originalBatch = client.batch.bind(client);
-    (client as any).batch = async function (
-      stmts: any[],
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    ;(client as any).batch = async function (
+      stmts: InStatement[],
       mode?: "write" | "read" | "deferred"
     ) {
       const result = await originalBatch(stmts, mode);
-      return result.map((r: any) => ({
+      return result.map((r) => ({
         ...r,
         rows: normalizeRows(r.rows),
       }));
@@ -62,6 +67,8 @@ export async function initDb(): Promise<void> {
     name_en TEXT NOT NULL DEFAULT '',
     buy_price REAL NOT NULL DEFAULT 0,
     sell_price REAL NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0,
     unit TEXT NOT NULL DEFAULT 'gram',
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
@@ -155,6 +162,14 @@ export async function initDb(): Promise<void> {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
+
+  // Migration: add missing columns to gold_prices for databases created before is_active/sort_order were added
+  try {
+    await db.execute("ALTER TABLE gold_prices ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1");
+  } catch {}
+  try {
+    await db.execute("ALTER TABLE gold_prices ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0");
+  } catch {}
 }
 
 export async function seedDefaultData(): Promise<void> {
@@ -163,29 +178,31 @@ export async function seedDefaultData(): Promise<void> {
   const existing = await db.execute(
     "SELECT COUNT(*) as count FROM gold_prices"
   );
-  if (existing.rows[0].count > 0) return;
+  const count = (existing.rows[0] as AnyRecord | undefined)?.count ?? 0;
+  if (Number(count) > 0) return;
 
   const now = new Date().toISOString();
   const prices = [
-    { karat: "24K", name_ar: "عيار 24", name_en: "24K Gold", buy: 4500, sell: 4550 },
-    { karat: "22K", name_ar: "عيار 22", name_en: "22K Gold", buy: 4125, sell: 4170.83 },
-    { karat: "21K", name_ar: "عيار 21", name_en: "21K Gold", buy: 3937.5, sell: 3981.25 },
-    { karat: "18K", name_ar: "عيار 18", name_en: "18K Gold", buy: 3375, sell: 3412.5 },
-    { karat: "14K", name_ar: "عيار 14", name_en: "14K Gold", buy: 2625, sell: 2654.17 },
-    { karat: "12K", name_ar: "عيار 12", name_en: "12K Gold", buy: 2250, sell: 2275 },
-    { karat: "9K", name_ar: "عيار 9", name_en: "9K Gold", buy: 1687.5, sell: 1706.25 },
-    { karat: "8K", name_ar: "عيار 8", name_en: "8K Gold", buy: 1500, sell: 1516.67 },
-    { karat: "pound", name_ar: "جنيه ذهب", name_en: "Gold Pound", buy: 36000, sell: 36400 },
-    { karat: "half_pound", name_ar: "نصف جنيه", name_en: "Half Pound", buy: 18000, sell: 18200 },
-    { karat: "quarter_pound", name_ar: "ربع جنيه", name_en: "Quarter Pound", buy: 9000, sell: 9100 },
-    { karat: "ounce", name_ar: "أونصة", name_en: "Ounce", buy: 140000, sell: 141500 },
-    { karat: "silver", name_ar: "فضة", name_en: "Silver", buy: 80, sell: 82 },
+    { karat: "24K", name_ar: "عيار 24", name_en: "24K Gold", buy: 4500, sell: 4550, sort: 1 },
+    { karat: "22K", name_ar: "عيار 22", name_en: "22K Gold", buy: 4125, sell: 4170.83, sort: 2 },
+    { karat: "21K", name_ar: "عيار 21", name_en: "21K Gold", buy: 3937.5, sell: 3981.25, sort: 3 },
+    { karat: "18K", name_ar: "عيار 18", name_en: "18K Gold", buy: 3375, sell: 3412.5, sort: 4 },
+    { karat: "14K", name_ar: "عيار 14", name_en: "14K Gold", buy: 2625, sell: 2654.17, sort: 5 },
+    { karat: "12K", name_ar: "عيار 12", name_en: "12K Gold", buy: 2250, sell: 2275, sort: 6 },
+    { karat: "10K", name_ar: "عيار 10", name_en: "10K Gold", buy: 1875, sell: 1895.83, sort: 7 },
+    { karat: "9K", name_ar: "عيار 9", name_en: "9K Gold", buy: 1687.5, sell: 1706.25, sort: 8 },
+    { karat: "8K", name_ar: "عيار 8", name_en: "8K Gold", buy: 1500, sell: 1516.67, sort: 9 },
+    { karat: "pound", name_ar: "جنيه ذهب", name_en: "Gold Coin", buy: 36000, sell: 36400, sort: 10 },
+    { karat: "half_pound", name_ar: "نصف جنيه", name_en: "Half Coin", buy: 18000, sell: 18200, sort: 11 },
+    { karat: "quarter_pound", name_ar: "ربع جنيه", name_en: "Quarter Coin", buy: 9000, sell: 9100, sort: 12 },
+    { karat: "ounce", name_ar: "أونصة ذهب", name_en: "Gold Ounce", buy: 140000, sell: 141500, sort: 13 },
+    { karat: "silver", name_ar: "فضة", name_en: "Silver", buy: 80, sell: 82, sort: 14 },
   ];
 
   for (const p of prices) {
     await db.execute(
-      "INSERT INTO gold_prices (karat, name_ar, name_en, buy_price, sell_price, unit, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 'gram', ?, ?)",
-      [p.karat, p.name_ar, p.name_en, p.buy, p.sell, now, now]
+      "INSERT INTO gold_prices (karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, unit, created_at, updated_at) VALUES (?, ?, ?, ?, ?, 1, ?, 'gram', ?, ?)",
+      [p.karat, p.name_ar, p.name_en, p.buy, p.sell, p.sort, now, now]
     );
   }
 }
@@ -197,7 +214,7 @@ export async function fetchLivePrices(): Promise<boolean> {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 8000);
 
-    let goldData: any = null;
+    let goldData: { price?: number; price_24k?: number } | null = null;
     try {
       const res = await fetch(
         "https://goldapi.io/api/XAU/EGP",
@@ -209,7 +226,7 @@ export async function fetchLivePrices(): Promise<boolean> {
       if (res.ok) goldData = await res.json();
     } catch {}
 
-    let goldApiData: any = null;
+    let goldApiData: { price?: number; price_24k?: number } | null = null;
     try {
       const res = await fetch(
         "https://www.goldapi.io/api/XAU/EGP",
@@ -221,7 +238,7 @@ export async function fetchLivePrices(): Promise<boolean> {
       if (res.ok) goldApiData = await res.json();
     } catch {}
 
-    let erData: any = null;
+    let erData: { rates?: { EGP?: number; XAG?: number } } | null = null;
     try {
       const res = await fetch(
         "https://api.exchangerate-api.com/v4/latest/USD",
@@ -253,6 +270,7 @@ export async function fetchLivePrices(): Promise<boolean> {
       "18K": 0.75,
       "14K": 0.5833,
       "12K": 0.5,
+      "10K": 0.4167,
       "9K": 0.375,
       "8K": 0.3333,
     };

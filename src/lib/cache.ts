@@ -3,6 +3,7 @@ interface CacheEntry<T> {
   expiry: number;
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
 const cache = new Map<string, CacheEntry<any>>();
 
 export function getCache<T>(key: string): T | null {

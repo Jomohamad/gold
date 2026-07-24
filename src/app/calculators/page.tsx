@@ -20,7 +20,7 @@ async function getPrices() {
     await seedDefaultData();
     const db = getDb();
     const result = await db.execute(
-      "SELECT karat, buy_price, sell_price FROM gold_prices WHERE is_active = 1"
+      "SELECT karat, buy_price, sell_price FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
     );
 
     const allPrices: Record<string, { buy: number; sell: number }> = {};
@@ -39,7 +39,8 @@ async function getPrices() {
       karat21,
       allPrices,
     };
-  } catch {
+  } catch (error) {
+    console.error("[calculators/getPrices] Error:", (error as Error).message);
     return {
       karat24: { buy: 4150, sell: 4200 },
       karat21: { buy: 3500, sell: 3580 },
@@ -101,7 +102,9 @@ export default async function CalculatorsPage() {
               <CardTitle>حاسبة الذهب المستعمل</CardTitle>
             </CardHeader>
             <CardContent>
-              <UsedGoldCalculator prices={{ buy: prices.karat21.buy, sell: prices.karat21.sell }} />
+              <UsedGoldCalculator
+                prices={{ buy: prices.karat21.buy, sell: prices.karat21.sell }}
+              />
             </CardContent>
           </Card>
         </TabsContent>

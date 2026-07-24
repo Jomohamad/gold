@@ -1,14 +1,14 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { TrendingUp, TrendingDown, Coins, RefreshCw } from "lucide-react"
+import { TrendingUp, TrendingDown, Coins, RefreshCw, AlertTriangle } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { useGoldPrices } from "@/hooks/use-gold"
 import { KARATS } from "@/types"
 
 export default function Home() {
-  const { data, isLoading, refetch, isFetching } = useGoldPrices()
+  const { data, isLoading, error, refetch, isFetching } = useGoldPrices()
   const prices = data?.prices ?? []
 
   return (
@@ -42,7 +42,21 @@ export default function Home() {
           </Button>
         </div>
 
-        {isLoading ? (
+        {error ? (
+          <Card className="glass">
+            <CardContent className="flex flex-col items-center justify-center py-16">
+              <AlertTriangle className="size-12 text-red-400 mb-4" />
+              <p className="text-red-400 font-medium mb-2">فشل في تحميل الأسعار</p>
+              <p className="text-sm text-muted-foreground text-center max-w-md">
+                حدث خطأ أثناء الاتصال بالخادم. يرجى المحاولة مرة أخرى.
+              </p>
+              <Button variant="outline" size="sm" className="mt-4" onClick={() => refetch()}>
+                <RefreshCw className="size-4" />
+                إعادة المحاولة
+              </Button>
+            </CardContent>
+          </Card>
+        ) : isLoading ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 6 }).map((_, i) => (
               <Card key={i} className="glass">
@@ -64,6 +78,10 @@ export default function Home() {
             <CardContent className="flex flex-col items-center justify-center py-16">
               <Coins className="size-12 text-muted-foreground/40 mb-4" />
               <p className="text-muted-foreground">لا توجد أسعار متاحة حالياً</p>
+              <Button variant="outline" size="sm" className="mt-4" onClick={() => refetch()}>
+                <RefreshCw className="size-4" />
+                تحديث
+              </Button>
             </CardContent>
           </Card>
         ) : (
@@ -191,9 +209,9 @@ export default function Home() {
           </>
         )}
 
-        {data?.lastUpdated && (
+        {data?.lastUpdate && (
           <p className="text-center text-xs text-muted-foreground/60">
-            آخر تحديث: {new Date(data.lastUpdated).toLocaleString("ar-EG")}
+            آخر تحديث: {new Date(data.lastUpdate).toLocaleString("ar-EG")}
           </p>
         )}
       </motion.div>
