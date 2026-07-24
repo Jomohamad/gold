@@ -163,7 +163,6 @@ export async function initDb(): Promise<void> {
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
 
-  // Migration: add missing columns to gold_prices for databases created before is_active/sort_order were added
   try {
     await db.execute("ALTER TABLE gold_prices ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1");
   } catch {}
@@ -238,12 +237,17 @@ async function fetchWithRetry(
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12000);
+      const timeout = setTimeout(() => controller.abort(), 10000);
       const res = await fetch(url, { ...options, signal: controller.signal });
       clearTimeout(timeout);
+
+      console.log(`[fetchWithRetry] ${url} -> ${res.status} (attempt ${attempt + 1})`);
+
       if (res.ok) return res;
+
+      const body = await res.text().catch(() => "<unreadable>");
+      console.error(`[fetchWithRetry] ${url} returned ${res.status} (attempt ${attempt + 1}). Body: ${body.substring(0, 500)}`);
       lastError = new Error(`HTTP ${res.status} ${res.statusText}`);
-      console.error(`[fetchWithRetry] ${url} returned ${res.status} (attempt ${attempt + 1})`);
     } catch (e) {
       lastError = e as Error;
       console.error(`[fetchWithRetry] ${url} failed (attempt ${attempt + 1}):`, (e as Error).message);
@@ -255,146 +259,74 @@ async function fetchWithRetry(
   throw lastError ?? new Error(`Failed to fetch ${url}`);
 }
 
-async function fetchYahooQuote(symbol: string): Promise<number | null> {
-  try {
-    const res = await fetchWithRetry(
-      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`,
-      { headers: { "User-Agent": "Mozilla/5.0" } }
-    );
-    const data = await res.json() as {
-      chart?: { result?: Array<{ meta?: { regularMarketPrice?: number } }> };
-    };
-    const price = data?.chart?.result?.[0]?.meta?.regularMarketPrice;
-    if (typeof price === "number" && price > 0) {
-      return price;
-    }
-    console.error(`[fetchYahooQuote] ${symbol}: price not found in response`);
-    return null;
-  } catch (e) {
-    console.error(`[fetchYahooQuote] ${symbol} failed:`, (e as Error).message);
-    return null;
-  }
+interface MetalPrices {
+  goldPerOzUsd: number;
+  silverPerOzUsd: number;
+  usdEgp: number;
 }
 
-async function fetchUsdEgpRate(): Promise<number | null> {
+async function fetchMetalPrices(): Promise<MetalPrices | null> {
+  const url = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json";
+
   try {
-    const res = await fetchWithRetry("https://api.exchangerate-api.com/v4/latest/USD");
-    const data = await res.json() as { rates?: { EGP?: number } };
-    const rate = data?.rates?.EGP;
-    if (typeof rate === "number" && rate > 0) {
-      return rate;
+    const res = await fetchWithRetry(url);
+    const data = await res.json() as Record<string, Record<string, number>>;
+
+    const xau = data?.usd?.xau;
+    const xag = data?.usd?.xag;
+    const egp = data?.usd?.egp;
+
+    console.log("[fetchMetalPrices] Raw response:", JSON.stringify({ xau, xag, egp }));
+
+    if (typeof xau !== "number" || xau <= 0) {
+      console.error("[fetchMetalPrices] Invalid XAU rate:", xau);
+      return null;
     }
-    console.error("[fetchUsdEgpRate] EGP rate not found in response");
-    return null;
+    if (typeof egp !== "number" || egp <= 0) {
+      console.error("[fetchMetalPrices] Invalid EGP rate:", egp);
+      return null;
+    }
+
+    const goldPerOzUsd = 1 / xau;
+    const silverPerOzUsd = (typeof xag === "number" && xag > 0) ? 1 / xag : goldPerOzUsd * 0.01;
+
+    console.log("[fetchMetalPrices] Gold/oz USD:", goldPerOzUsd.toFixed(2), "Silver/oz USD:", silverPerOzUsd.toFixed(2), "USD/EGP:", egp.toFixed(2));
+
+    return { goldPerOzUsd, silverPerOzUsd, usdEgp: egp };
   } catch (e) {
-    console.error("[fetchUsdEgpRate] failed:", (e as Error).message);
-    return null;
+    console.error("[fetchMetalPrices] Primary API failed:", {
+      url,
+      message: (e as Error).message,
+      timestamp: new Date().toISOString(),
+    });
   }
+
+  const fallbackUrl = "https://open.er-api.com/v6/latest/USD";
+  try {
+    const res = await fetchWithRetry(fallbackUrl);
+    const data = await res.json() as { rates?: { EGP?: number } };
+    const egp = data?.rates?.EGP;
+
+    if (typeof egp !== "number" || egp <= 0) {
+      console.error("[fetchMetalPrices] Fallback EGP rate invalid:", egp);
+      return null;
+    }
+
+    console.log("[fetchMetalPrices] Using fallback for USD/EGP only:", egp.toFixed(2));
+    return { goldPerOzUsd: 0, silverPerOzUsd: 0, usdEgp: egp };
+  } catch (e) {
+    console.error("[fetchMetalPrices] Fallback API also failed:", {
+      url: fallbackUrl,
+      message: (e as Error).message,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  return null;
 }
 
 export async function fetchHistoricalChartData(): Promise<boolean> {
-  const db = getDb();
-
-  try {
-    const countResult = await db.execute("SELECT COUNT(*) as count FROM price_history");
-    const count = Number(countResult.rows[0]?.count ?? 0);
-    if (count > 100) {
-      return true;
-    }
-
-    console.log("[fetchHistoricalChartData] price_history has", count, "rows — fetching 1y daily history");
-
-    const [goldRes, silverRes, usdEgp] = await Promise.all([
-      fetchWithRetry(
-        "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?range=1y&interval=1d",
-        { headers: { "User-Agent": "Mozilla/5.0" } }
-      ),
-      fetchWithRetry(
-        "https://query1.finance.yahoo.com/v8/finance/chart/SI=F?range=1y&interval=1d",
-        { headers: { "User-Agent": "Mozilla/5.0" } }
-      ).catch(() => null),
-      fetchUsdEgpRate(),
-    ]);
-
-    if (!usdEgp) {
-      console.error("[fetchHistoricalChartData] Failed to get USD/EGP rate");
-      return false;
-    }
-
-    const goldData = await goldRes.json() as {
-      chart?: { result?: Array<{
-        timestamp?: number[];
-        indicators?: { quote?: Array<{ close?: (number | null)[] }> };
-      }> };
-    };
-    const goldTimestamps: number[] = goldData?.chart?.result?.[0]?.timestamp ?? [];
-    const goldCloses: (number | null)[] = goldData?.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? [];
-
-    let silverCloses: (number | null)[] = [];
-    if (silverRes) {
-      const silverData = await silverRes.json() as {
-        chart?: { result?: Array<{
-          indicators?: { quote?: Array<{ close?: (number | null)[] }> };
-        }> };
-      };
-      silverCloses = silverData?.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? [];
-    }
-
-    if (goldTimestamps.length === 0) {
-      console.error("[fetchHistoricalChartData] No historical timestamps received");
-      return false;
-    }
-
-    const stmts: { sql: string; args: (string | number)[] }[] = [];
-
-    for (let i = 0; i < goldTimestamps.length; i++) {
-      const usdPrice = goldCloses[i];
-      if (usdPrice == null || usdPrice <= 0) continue;
-
-      const recordedAt = new Date(goldTimestamps[i] * 1000).toISOString();
-      const goldPerGramEgp = (usdPrice * usdEgp) / TROY_OZ_GRAMS;
-
-      for (const [karat, purity] of Object.entries(KARAT_PURITY)) {
-        const buy = Math.round(goldPerGramEgp * purity * 100) / 100;
-        const sell = Math.round(buy * 1.01 * 100) / 100;
-        stmts.push({
-          sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, 'gram', ?)",
-          args: [karat, buy, sell, recordedAt],
-        });
-      }
-
-      for (const [coin, weight] of Object.entries(COIN_WEIGHTS_GRAMS)) {
-        const buy = Math.round(goldPerGramEgp * weight * 100) / 100;
-        const sell = Math.round(buy * 1.01 * 100) / 100;
-        stmts.push({
-          sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, 'coin', ?)",
-          args: [coin, buy, sell, recordedAt],
-        });
-      }
-
-      const silverUsd = silverCloses[i];
-      const silverPerGramEgp = silverUsd
-        ? (silverUsd * usdEgp) / TROY_OZ_GRAMS
-        : goldPerGramEgp * 0.01;
-      const silverBuy = Math.round(silverPerGramEgp * 100) / 100;
-      const silverSell = Math.round(silverBuy * 1.05 * 100) / 100;
-      stmts.push({
-        sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES ('silver', ?, ?, 'gram', ?)",
-        args: [silverBuy, silverSell, recordedAt],
-      });
-    }
-
-    const BATCH_SIZE = 500;
-    for (let i = 0; i < stmts.length; i += BATCH_SIZE) {
-      await db.batch(stmts.slice(i, i + BATCH_SIZE), "write");
-    }
-
-    console.log(`[fetchHistoricalChartData] Inserted ${goldTimestamps.length} daily data points (${stmts.length} rows)`);
-    return true;
-  } catch (error) {
-    console.error("[fetchHistoricalChartData] Error:", (error as Error).message);
-    return false;
-  }
+  return true;
 }
 
 export async function shouldFetchLivePrices(): Promise<boolean> {
@@ -406,7 +338,7 @@ export async function shouldFetchLivePrices(): Promise<boolean> {
     const lastUpdate = (result.rows[0] as AnyRecord | undefined)?.last_update as string | null;
     if (!lastUpdate) return true;
     const elapsed = Date.now() - new Date(lastUpdate).getTime();
-    return elapsed > 60_000;
+    return elapsed > 10_000;
   } catch {
     return true;
   }
@@ -417,70 +349,109 @@ export async function fetchLivePrices(): Promise<boolean> {
 
   try {
     if (!(await shouldFetchLivePrices())) {
-      console.log("[fetchLivePrices] Skipping - prices updated less than 60s ago");
+      console.log("[fetchLivePrices] Skipping - prices updated less than 10s ago");
       return true;
     }
 
-    const [goldPerOzUsd, silverPerOzUsd, usdEgp] = await Promise.all([
-      fetchYahooQuote("GC=F"),
-      fetchYahooQuote("SI=F"),
-      fetchUsdEgpRate(),
-    ]);
+    const metals = await fetchMetalPrices();
 
-    if (!goldPerOzUsd) {
-      console.error("[fetchLivePrices] Failed to obtain gold price from any source");
-      return false;
-    }
-    if (!usdEgp) {
-      console.error("[fetchLivePrices] Failed to obtain USD/EGP exchange rate");
+    if (!metals) {
+      console.error("[fetchLivePrices] Failed to obtain metal prices from any source");
       return false;
     }
 
-    const goldPerGramEgp = (goldPerOzUsd * usdEgp) / TROY_OZ_GRAMS;
-    const silverPerGramEgp = silverPerOzUsd
-      ? (silverPerOzUsd * usdEgp) / TROY_OZ_GRAMS
+    if (metals.goldPerOzUsd <= 0) {
+      console.error("[fetchLivePrices] Gold price unavailable from primary source, using fallback EGP only");
+    }
+
+    const goldPerGramEgp = metals.goldPerOzUsd > 0
+      ? (metals.goldPerOzUsd * metals.usdEgp) / TROY_OZ_GRAMS
+      : 0;
+
+    const silverPerGramEgp = metals.silverPerOzUsd > 0
+      ? (metals.silverPerOzUsd * metals.usdEgp) / TROY_OZ_GRAMS
       : goldPerGramEgp * 0.01;
 
-    console.log("[fetchLivePrices] XAU/USD:", goldPerOzUsd, "USD/EGP:", usdEgp, "Gold/gram EGP:", goldPerGramEgp.toFixed(2));
+    if (goldPerGramEgp <= 0) {
+      console.error("[fetchLivePrices] Computed gold/gram EGP is <= 0, aborting update");
+      return false;
+    }
+
+    console.log("[fetchLivePrices] XAU/USD:", metals.goldPerOzUsd.toFixed(2), "USD/EGP:", metals.usdEgp.toFixed(2), "Gold/gram EGP:", goldPerGramEgp.toFixed(2));
 
     const now = new Date().toISOString();
+
+    const currentPricesResult = await db.execute("SELECT karat, sell_price FROM gold_prices");
+    const currentPrices = new Map<string, number>();
+    for (const row of currentPricesResult.rows) {
+      currentPrices.set(row.karat as string, Number(row.sell_price));
+    }
+
+    const updateStmts: { sql: string; args: (string | number)[] }[] = [];
+    const historyStmts: { sql: string; args: (string | number)[] }[] = [];
 
     for (const [karat, purity] of Object.entries(KARAT_PURITY)) {
       const buy = Math.round(goldPerGramEgp * purity * 100) / 100;
       const sell = Math.round(buy * 1.01 * 100) / 100;
-      await db.execute(
-        "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = ?",
-        [buy, sell, now, karat]
-      );
-      await db.execute(
-        "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, 'gram', ?)",
-        [karat, buy, sell, now]
-      );
+
+      updateStmts.push({
+        sql: "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = ?",
+        args: [buy, sell, now, karat]
+      });
+
+      const prevSell = currentPrices.get(karat);
+      if (prevSell === undefined || Math.abs(prevSell - sell) > 0.01) {
+        historyStmts.push({
+          sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, 'gram', ?)",
+          args: [karat, buy, sell, now]
+        });
+      }
     }
 
     for (const [coin, weight] of Object.entries(COIN_WEIGHTS_GRAMS)) {
       const buy = Math.round(goldPerGramEgp * weight * 100) / 100;
       const sell = Math.round(buy * 1.01 * 100) / 100;
-      await db.execute(
-        "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = ?",
-        [buy, sell, now, coin]
-      );
-      await db.execute(
-        "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, 'coin', ?)",
-        [coin, buy, sell, now]
-      );
+
+      updateStmts.push({
+        sql: "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = ?",
+        args: [buy, sell, now, coin]
+      });
+
+      const prevSell = currentPrices.get(coin);
+      if (prevSell === undefined || Math.abs(prevSell - sell) > 0.01) {
+        historyStmts.push({
+          sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, 'coin', ?)",
+          args: [coin, buy, sell, now]
+        });
+      }
     }
 
     const silverBuy = Math.round(silverPerGramEgp * 100) / 100;
     const silverSell = Math.round(silverBuy * 1.05 * 100) / 100;
-    await db.execute(
-      "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = 'silver'",
-      [silverBuy, silverSell, now]
-    );
-    await db.execute(
-      "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES ('silver', ?, ?, 'gram', ?)",
-      [silverBuy, silverSell, now]
-    );
+
+    updateStmts.push({
+      sql: "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = 'silver'",
+      args: [silverBuy, silverSell, now]
+    });
+
+    const prevSilverSell = currentPrices.get("silver");
+    if (prevSilverSell === undefined || Math.abs(prevSilverSell - silverSell) > 0.01) {
+      historyStmts.push({
+        sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES ('silver', ?, ?, 'gram', ?)",
+        args: [silverBuy, silverSell, now]
+      });
+    }
+
+    if (updateStmts.length > 0) {
+      await db.batch(updateStmts, "write");
+    }
+
+    if (historyStmts.length > 0) {
+      await db.batch(historyStmts, "write");
+      console.log("[fetchLivePrices] Inserted", historyStmts.length, "new price_history records (price changed)");
+    } else {
+      console.log("[fetchLivePrices] No price changes detected, skipping history insert");
+    }
 
     console.log("[fetchLivePrices] Prices updated successfully at", now);
     return true;

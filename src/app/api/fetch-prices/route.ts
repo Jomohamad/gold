@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { initDb, seedDefaultData, fetchLivePrices, fetchHistoricalChartData } from "@/lib/db";
+import { initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
 import { invalidateCache } from "@/lib/cache";
 
 let initialized = false;
@@ -12,10 +12,6 @@ export async function GET() {
   }
 
   try {
-    await fetchHistoricalChartData().catch((err) => {
-      console.error("[fetch-prices] fetchHistoricalChartData failed:", (err as Error).message);
-    });
-
     const result = await fetchLivePrices();
     invalidateCache();
 

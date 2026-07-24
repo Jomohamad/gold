@@ -87,10 +87,19 @@ export default function PriceChart({ data, karats }: PriceChartProps) {
   const activeKarats = karats ?? ["21K", "24K", "22K", "18K"];
 
   const chartData = useMemo(() => {
+    if (data.length === 0) return [];
+
     const grouped = new Map<string, Record<string, number | string>>();
 
+    const timestamps = data.map((item) => new Date(item.recorded_at).getTime());
+    const minTs = Math.min(...timestamps);
+    const maxTs = Math.max(...timestamps);
+    const spanHours = (maxTs - minTs) / (1000 * 60 * 60);
+
+    const fmt = spanHours < 48 ? "dd MMM HH:mm" : "dd MMM";
+
     for (const item of data) {
-      const date = format(new Date(item.recorded_at), "dd MMM", { locale: ar });
+      const date = format(new Date(item.recorded_at), fmt, { locale: ar });
       if (!grouped.has(date)) {
         grouped.set(date, { date });
       }
