@@ -207,6 +207,91 @@ export async function seedDefaultData(): Promise<void> {
   }
 }
 
+const TROY_OZ_GRAMS = 31.1035;
+
+const KARAT_PURITY: Record<string, number> = {
+  "24K": 1,
+  "22K": 0.9167,
+  "21K": 0.875,
+  "18K": 0.75,
+  "14K": 0.5833,
+  "12K": 0.5,
+  "10K": 0.4167,
+  "9K": 0.375,
+  "8K": 0.3333,
+};
+
+const COIN_WEIGHTS_GRAMS: Record<string, number> = {
+  pound: 8,
+  half_pound: 4,
+  quarter_pound: 2,
+  ounce: 31.1035,
+};
+
+async function fetchWithRetry(
+  url: string,
+  options: RequestInit = {},
+  retries = 2,
+  backoffMs = 1000
+): Promise<Response> {
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12000);
+      const res = await fetch(url, { ...options, signal: controller.signal });
+      clearTimeout(timeout);
+      if (res.ok) return res;
+      lastError = new Error(`HTTP ${res.status} ${res.statusText}`);
+      console.error(`[fetchWithRetry] ${url} returned ${res.status} (attempt ${attempt + 1})`);
+    } catch (e) {
+      lastError = e as Error;
+      console.error(`[fetchWithRetry] ${url} failed (attempt ${attempt + 1}):`, (e as Error).message);
+    }
+    if (attempt < retries) {
+      await new Promise((r) => setTimeout(r, backoffMs * Math.pow(2, attempt)));
+    }
+  }
+  throw lastError ?? new Error(`Failed to fetch ${url}`);
+}
+
+async function fetchYahooQuote(symbol: string): Promise<number | null> {
+  try {
+    const res = await fetchWithRetry(
+      `https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(symbol)}?interval=1d&range=1d`,
+      { headers: { "User-Agent": "Mozilla/5.0" } }
+    );
+    const data = await res.json() as {
+      chart?: { result?: Array<{ meta?: { regularMarketPrice?: number } }> };
+    };
+    const price = data?.chart?.result?.[0]?.meta?.regularMarketPrice;
+    if (typeof price === "number" && price > 0) {
+      return price;
+    }
+    console.error(`[fetchYahooQuote] ${symbol}: price not found in response`);
+    return null;
+  } catch (e) {
+    console.error(`[fetchYahooQuote] ${symbol} failed:`, (e as Error).message);
+    return null;
+  }
+}
+
+async function fetchUsdEgpRate(): Promise<number | null> {
+  try {
+    const res = await fetchWithRetry("https://api.exchangerate-api.com/v4/latest/USD");
+    const data = await res.json() as { rates?: { EGP?: number } };
+    const rate = data?.rates?.EGP;
+    if (typeof rate === "number" && rate > 0) {
+      return rate;
+    }
+    console.error("[fetchUsdEgpRate] EGP rate not found in response");
+    return null;
+  } catch (e) {
+    console.error("[fetchUsdEgpRate] failed:", (e as Error).message);
+    return null;
+  }
+}
+
 export async function shouldFetchLivePrices(): Promise<boolean> {
   const db = getDb();
   try {
@@ -231,74 +316,32 @@ export async function fetchLivePrices(): Promise<boolean> {
       return true;
     }
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const [goldPerOzUsd, silverPerOzUsd, usdEgp] = await Promise.all([
+      fetchYahooQuote("GC=F"),
+      fetchYahooQuote("SI=F"),
+      fetchUsdEgpRate(),
+    ]);
 
-    let goldPrice24k: number | null = null;
-
-    try {
-      const res = await fetch("https://goldapi.io/api/XAU/EGP", {
-        headers: { "x-access-token": "goldapi-demo" },
-        signal: controller.signal,
-      });
-      if (res.ok) {
-        const data: { price?: number } = await res.json();
-        if (data.price && data.price > 0) {
-          goldPrice24k = data.price;
-          console.log("[fetchLivePrices] goldapi.io price:", goldPrice24k);
-        }
-      } else {
-        console.error("[fetchLivePrices] goldapi.io status:", res.status, res.statusText);
-      }
-    } catch (e) {
-      console.error("[fetchLivePrices] goldapi.io error:", (e as Error).message);
+    if (!goldPerOzUsd) {
+      console.error("[fetchLivePrices] Failed to obtain gold price from any source");
+      return false;
     }
-
-    let usdEgp = 0;
-    try {
-      const res = await fetch("https://api.exchangerate-api.com/v4/latest/USD", {
-        signal: controller.signal,
-      });
-      if (res.ok) {
-        const data: { rates?: { EGP?: number; XAG?: number } } = await res.json();
-        usdEgp = data?.rates?.EGP ?? 0;
-        console.log("[fetchLivePrices] USD/EGP rate:", usdEgp);
-      } else {
-        console.error("[fetchLivePrices] exchangerate-api status:", res.status);
-      }
-    } catch (e) {
-      console.error("[fetchLivePrices] exchangerate-api error:", (e as Error).message);
-    }
-
-    clearTimeout(timeout);
-
-    if (!goldPrice24k) {
-      console.error("[fetchLivePrices] No gold price obtained from any source");
+    if (!usdEgp) {
+      console.error("[fetchLivePrices] Failed to obtain USD/EGP exchange rate");
       return false;
     }
 
+    const goldPerGramEgp = (goldPerOzUsd * usdEgp) / TROY_OZ_GRAMS;
+    const silverPerGramEgp = silverPerOzUsd
+      ? (silverPerOzUsd * usdEgp) / TROY_OZ_GRAMS
+      : goldPerGramEgp * 0.01;
+
+    console.log("[fetchLivePrices] XAU/USD:", goldPerOzUsd, "USD/EGP:", usdEgp, "Gold/gram EGP:", goldPerGramEgp.toFixed(2));
+
     const now = new Date().toISOString();
-    const karatMap: Record<string, number> = {
-      "24K": 1,
-      "22K": 0.9167,
-      "21K": 0.875,
-      "18K": 0.75,
-      "14K": 0.5833,
-      "12K": 0.5,
-      "10K": 0.4167,
-      "9K": 0.375,
-      "8K": 0.3333,
-    };
 
-    const coinWeights: Record<string, number> = {
-      pound: 8,
-      half_pound: 4,
-      quarter_pound: 2,
-      ounce: 31.1035,
-    };
-
-    for (const [karat, purity] of Object.entries(karatMap)) {
-      const buy = Math.round(goldPrice24k * purity * 100) / 100;
+    for (const [karat, purity] of Object.entries(KARAT_PURITY)) {
+      const buy = Math.round(goldPerGramEgp * purity * 100) / 100;
       const sell = Math.round(buy * 1.01 * 100) / 100;
       await db.execute(
         "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = ?",
@@ -310,8 +353,8 @@ export async function fetchLivePrices(): Promise<boolean> {
       );
     }
 
-    for (const [coin, weight] of Object.entries(coinWeights)) {
-      const buy = Math.round(goldPrice24k * (weight / 31.1035) * 100) / 100;
+    for (const [coin, weight] of Object.entries(COIN_WEIGHTS_GRAMS)) {
+      const buy = Math.round(goldPerGramEgp * weight * 100) / 100;
       const sell = Math.round(buy * 1.01 * 100) / 100;
       await db.execute(
         "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = ?",
@@ -323,17 +366,15 @@ export async function fetchLivePrices(): Promise<boolean> {
       );
     }
 
-    const silverOzUsd = 32.5;
-    const silverPrice = usdEgp > 0
-      ? Math.round(silverOzUsd * usdEgp / 31.1035 * 100) / 100
-      : Math.round(goldPrice24k * 0.01 * 100) / 100;
+    const silverBuy = Math.round(silverPerGramEgp * 100) / 100;
+    const silverSell = Math.round(silverBuy * 1.05 * 100) / 100;
     await db.execute(
       "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = 'silver'",
-      [silverPrice, Math.round(silverPrice * 1.05 * 100) / 100, now]
+      [silverBuy, silverSell, now]
     );
     await db.execute(
       "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES ('silver', ?, ?, 'gram', ?)",
-      [silverPrice, Math.round(silverPrice * 1.05 * 100) / 100, now]
+      [silverBuy, silverSell, now]
     );
 
     console.log("[fetchLivePrices] Prices updated successfully at", now);
