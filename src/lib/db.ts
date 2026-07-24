@@ -292,6 +292,111 @@ async function fetchUsdEgpRate(): Promise<number | null> {
   }
 }
 
+export async function fetchHistoricalChartData(): Promise<boolean> {
+  const db = getDb();
+
+  try {
+    const countResult = await db.execute("SELECT COUNT(*) as count FROM price_history");
+    const count = Number(countResult.rows[0]?.count ?? 0);
+    if (count > 100) {
+      return true;
+    }
+
+    console.log("[fetchHistoricalChartData] price_history has", count, "rows — fetching 1y daily history");
+
+    const [goldRes, silverRes, usdEgp] = await Promise.all([
+      fetchWithRetry(
+        "https://query1.finance.yahoo.com/v8/finance/chart/GC=F?range=1y&interval=1d",
+        { headers: { "User-Agent": "Mozilla/5.0" } }
+      ),
+      fetchWithRetry(
+        "https://query1.finance.yahoo.com/v8/finance/chart/SI=F?range=1y&interval=1d",
+        { headers: { "User-Agent": "Mozilla/5.0" } }
+      ).catch(() => null),
+      fetchUsdEgpRate(),
+    ]);
+
+    if (!usdEgp) {
+      console.error("[fetchHistoricalChartData] Failed to get USD/EGP rate");
+      return false;
+    }
+
+    const goldData = await goldRes.json() as {
+      chart?: { result?: Array<{
+        timestamp?: number[];
+        indicators?: { quote?: Array<{ close?: (number | null)[] }> };
+      }> };
+    };
+    const goldTimestamps: number[] = goldData?.chart?.result?.[0]?.timestamp ?? [];
+    const goldCloses: (number | null)[] = goldData?.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? [];
+
+    let silverCloses: (number | null)[] = [];
+    if (silverRes) {
+      const silverData = await silverRes.json() as {
+        chart?: { result?: Array<{
+          indicators?: { quote?: Array<{ close?: (number | null)[] }> };
+        }> };
+      };
+      silverCloses = silverData?.chart?.result?.[0]?.indicators?.quote?.[0]?.close ?? [];
+    }
+
+    if (goldTimestamps.length === 0) {
+      console.error("[fetchHistoricalChartData] No historical timestamps received");
+      return false;
+    }
+
+    const stmts: { sql: string; args: (string | number)[] }[] = [];
+
+    for (let i = 0; i < goldTimestamps.length; i++) {
+      const usdPrice = goldCloses[i];
+      if (usdPrice == null || usdPrice <= 0) continue;
+
+      const recordedAt = new Date(goldTimestamps[i] * 1000).toISOString();
+      const goldPerGramEgp = (usdPrice * usdEgp) / TROY_OZ_GRAMS;
+
+      for (const [karat, purity] of Object.entries(KARAT_PURITY)) {
+        const buy = Math.round(goldPerGramEgp * purity * 100) / 100;
+        const sell = Math.round(buy * 1.01 * 100) / 100;
+        stmts.push({
+          sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, 'gram', ?)",
+          args: [karat, buy, sell, recordedAt],
+        });
+      }
+
+      for (const [coin, weight] of Object.entries(COIN_WEIGHTS_GRAMS)) {
+        const buy = Math.round(goldPerGramEgp * weight * 100) / 100;
+        const sell = Math.round(buy * 1.01 * 100) / 100;
+        stmts.push({
+          sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, 'coin', ?)",
+          args: [coin, buy, sell, recordedAt],
+        });
+      }
+
+      const silverUsd = silverCloses[i];
+      const silverPerGramEgp = silverUsd
+        ? (silverUsd * usdEgp) / TROY_OZ_GRAMS
+        : goldPerGramEgp * 0.01;
+      const silverBuy = Math.round(silverPerGramEgp * 100) / 100;
+      const silverSell = Math.round(silverBuy * 1.05 * 100) / 100;
+      stmts.push({
+        sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES ('silver', ?, ?, 'gram', ?)",
+        args: [silverBuy, silverSell, recordedAt],
+      });
+    }
+
+    const BATCH_SIZE = 500;
+    for (let i = 0; i < stmts.length; i += BATCH_SIZE) {
+      await db.batch(stmts.slice(i, i + BATCH_SIZE), "write");
+    }
+
+    console.log(`[fetchHistoricalChartData] Inserted ${goldTimestamps.length} daily data points (${stmts.length} rows)`);
+    return true;
+  } catch (error) {
+    console.error("[fetchHistoricalChartData] Error:", (error as Error).message);
+    return false;
+  }
+}
+
 export async function shouldFetchLivePrices(): Promise<boolean> {
   const db = getDb();
   try {
