@@ -1,71 +1,74 @@
 "use client"
 
 import { motion } from "framer-motion"
+import { useLanguage } from "@/contexts/language-context"
 
 const sections = [
   {
     titleEn: "Acceptance of Terms",
     titleAr: "قبول الشروط",
-    content:
-      "باستخدامك لموقع ذهب، فإنك توافق على هذه الشروط والأحكام. إذا كنت لا توافق على أي من هذه الشروط، يرجى عدم استخدام الموقع.",
+    contentAr: "باستخدامك لموقع ذهب، فإنك توافق على هذه الشروط والأحكام. إذا كنت لا توافق على أي من هذه الشروط، يرجى عدم استخدام الموقع.",
+    contentEn: "By using the Dhahab website, you agree to these terms and conditions. If you do not agree to any of these terms, please do not use the website.",
   },
   {
     titleEn: "Service Description",
     titleAr: "وصف الخدمة",
-    content:
-      "يوفر موقع ذهب معلومات عن أسعار الذهب في مصر بشكل لحظي وتحليلات وبيانات إحصائية. هذه المعلومات تُقدم لأغراض إعلامية فقط ولا تُعتبر نصيحة مالية أو استثمارية.",
+    contentAr: "يوفر موقع ذهب معلومات عن أسعار الذهب في مصر بشكل لحظي وتحليلات وبيانات إحصائية. هذه المعلومات تُقدم لأغراض إعلامية فقط ولا تُعتبر نصيحة مالية أو استثمارية.",
+    contentEn: "The Dhahab website provides information about gold prices in Egypt in real-time, along with analytics and statistical data. This information is provided for informational purposes only and does not constitute financial or investment advice.",
   },
   {
     titleEn: "Accuracy of Information",
     titleAr: "دقة المعلومات",
-    content:
-      "نبذل قصارى جهدنا لضمان دقة المعلومات المقدمة على الموقع، إلا أنه لا ضمان لدقة أو اكتمال هذه المعلومات. الأسعار المعروضة تقريبية وقد تختلف عن الأسعار الفعلية في السوق.",
+    contentAr: "نبذل قصارى جهدنا لضمان دقة المعلومات المقدمة على الموقع، إلا أنه لا ضمان لدقة أو اكتمال هذه المعلومات. الأسعار المعروضة تقريبية وقد تختلف عن الأسعار الفعلية في السوق.",
+    contentEn: "We make every effort to ensure the accuracy of the information provided on the website, but there is no guarantee of the accuracy or completeness of this information. Prices shown are approximate and may differ from actual market prices.",
   },
   {
     titleEn: "User Responsibilities",
     titleAr: "مسؤوليات المستخدم",
-    content:
-      "يتحمل المستخدم المسؤولية الكاملة عن استخدام الموقع والمعلومات المقدمة فيه. يجب على المستخدم التحقق من الأسعار والمعلومات من مصادر موثوقة قبل اتخاذ أي قرارات مالية.",
+    contentAr: "يتحمل المستخدم المسؤولية الكاملة عن استخدام الموقع والمعلومات المقدمة فيه. يجب على المستخدم التحقق من الأسعار والمعلومات من مصادر موثوقة قبل اتخاذ أي قرارات مالية.",
+    contentEn: "The user is fully responsible for using the website and the information provided therein. Users should verify prices and information from reliable sources before making any financial decisions.",
   },
   {
     titleEn: "Intellectual Property",
     titleAr: "الملكية الفكرية",
-    content:
-      "جميع المحتويات الموجودة على الموقع، بما في ذلك النصوص والصور والشعارات والبرامج، هي ملك لمنصة ذهب ومحمية بقوانين حقوق الملكية الفكرية. يُمنع أي نسخ أو إعادة إنتاج دون إذن مسبق.",
+    contentAr: "جميع المحتويات الموجودة على الموقع، بما في ذلك النصوص والصور والشعارات والبرامج، هي ملك لمنصة ذهب ومحمية بقوانين حقوق الملكية الفكرية. يُمنع أي نسخ أو إعادة إنتاج دون إذن مسبق.",
+    contentEn: "All content on the website, including text, images, logos, and software, is owned by Dhahab platform and protected by intellectual property laws. Any copying or reproduction without prior permission is prohibited.",
   },
   {
     titleEn: "Limitation of Liability",
     titleAr: "تحديد المسؤولية",
-    content:
-      "لا تتحمل منصة ذهب أي مسؤولية عن أي أضرار مباشرة أو غير مباشرة قد تنشأ عن استخدام الموقع أو الاعتماد على المعلومات المقدمة فيه.",
+    contentAr: "لا تتحمل منصة ذهب أي مسؤولية عن أي أضرار مباشرة أو غير مباشرة قد تنشأ عن استخدام الموقع أو الاعتماد على المعلومات المقدمة فيه.",
+    contentEn: "Dhahab platform assumes no liability for any direct or indirect damages that may arise from using the website or relying on the information provided therein.",
   },
   {
     titleEn: "Third-Party Links",
     titleAr: "روابط الأطراف الثالثة",
-    content:
-      "قد يحتوي الموقع على روابط لمواقع أطراف ثالثة. نحن لسنا مسؤولين عن محتوى أو سياسات خصوصية هذه المواقع.",
+    contentAr: "قد يحتوي الموقع على روابط لمواقع أطراف ثالثة. نحن لسنا مسؤولين عن محتوى أو سياسات خصوصية هذه المواقع.",
+    contentEn: "The website may contain links to third-party websites. We are not responsible for the content or privacy policies of these websites.",
   },
   {
     titleEn: "Modifications",
     titleAr: "التعديلات",
-    content:
-      "نحتفظ بحق تعديل هذه الشروط والأحكام في أي وقت دون إشعار مسبق. يُنصح بمراجعة هذه الصفحة بشكل دوري.",
+    contentAr: "نحتفظ بحق تعديل هذه الشروط والأحكام في أي وقت دون إشعار مسبق. يُنصح بمراجعة هذه الصفحة بشكل دوري.",
+    contentEn: "We reserve the right to modify these terms and conditions at any time without prior notice. It is recommended to review this page periodically.",
   },
   {
     titleEn: "Governing Law",
     titleAr: "القانون الحاكم",
-    content:
-      "تخضع هذه الشروط والأحكام لقوانين جمهورية مصر العربية. أي نزاعات تنشأ عن استخدام الموقع تخضع لاختصاص المحاكم المصرية.",
+    contentAr: "تخضع هذه الشروط والأحكام لقوانين جمهورية مصر العربية. أي نزاعات تنشأ عن استخدام الموقع تخضع لاختصاص المحاكم المصرية.",
+    contentEn: "These terms and conditions are governed by the laws of the Arab Republic of Egypt. Any disputes arising from the use of the website are subject to the jurisdiction of Egyptian courts.",
   },
   {
     titleEn: "Contact",
     titleAr: "التواصل",
-    content:
-      "لأي استفسارات حول هذه الشروط والأحكام، يرجى التواصل معنا عبر صفحة 'تواصل معنا' أو عبر البريد الإلكتروني info@dhahab.com.",
+    contentAr: "لأي استفسارات حول هذه الشروط والأحكام، يرجى التواصل معنا عبر صفحة 'تواصل معنا' أو عبر البريد الإلكتروني info@dhahab.com.",
+    contentEn: "For any inquiries about these terms and conditions, please contact us through the 'Contact Us' page or via email at info@dhahab.com.",
   },
 ]
 
 export function TermsContent() {
+  const { lang, t } = useLanguage()
+
   return (
     <div className="min-h-screen">
       <section className="relative overflow-hidden px-4 py-24 sm:px-6 lg:px-8">
@@ -77,16 +80,13 @@ export function TermsContent() {
             transition={{ duration: 0.6 }}
           >
             <span className="mb-4 inline-block rounded-full border border-gold/20 bg-gold/10 px-4 py-1.5 text-sm font-medium text-gold">
-              Terms of Service
+              {t("terms.badge")}
             </span>
             <h1 className="mt-6 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
-              الشروط{" "}
-              <span className="bg-gradient-to-l from-gold to-gold-dark bg-clip-text text-transparent">
-                والأحكام
-              </span>
+              {t("terms.title")}
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-              آخر تحديث: يوليو 2026
+              {t("terms.lastUpdated")}
             </p>
           </motion.div>
         </div>
@@ -110,7 +110,7 @@ export function TermsContent() {
                 {section.titleAr}
               </h2>
               <p className="leading-relaxed text-muted-foreground">
-                {section.content}
+                {lang === "ar" ? section.contentAr : section.contentEn}
               </p>
             </motion.div>
           ))}

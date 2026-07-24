@@ -13,10 +13,10 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useGoldPrices } from "@/hooks/use-gold";
+import { useLanguage } from "@/contexts/language-context";
 import type { PriceHistory } from "@/types";
 
 function generateMockHistory(): PriceHistory[] {
@@ -54,6 +54,8 @@ const PAGE_OPTIONS = [10, 25, 50];
 
 export default function HistoryContent() {
   const allHistory = useMemo(() => generateMockHistory(), []);
+  const { lang, t } = useLanguage();
+  const locale = lang === "ar" ? "ar-EG" : "en-US";
 
   const [search, setSearch] = useState("");
   const [sortField, setSortField] = useState<SortField>("recorded_at");
@@ -108,9 +110,9 @@ export default function HistoryContent() {
   }
 
   function exportCSV() {
-    const headers = ["التاريخ", "العيار", "شراء", "بيع", "الوحدة"];
+    const headers = [t("history.colDate"), t("history.colKarat"), t("history.colBuy"), t("history.colSell"), "Unit"];
     const rows = filtered.map((item) => [
-      new Date(item.recorded_at).toLocaleDateString("ar-EG"),
+      new Date(item.recorded_at).toLocaleDateString(locale),
       item.karat,
       item.buy_price,
       item.sell_price,
@@ -134,10 +136,10 @@ export default function HistoryContent() {
   }
 
   const columns: { key: SortField; label: string }[] = [
-    { key: "recorded_at", label: "التاريخ" },
-    { key: "karat", label: "العيار" },
-    { key: "buy_price", label: "شراء" },
-    { key: "sell_price", label: "بيع" },
+    { key: "recorded_at", label: t("history.colDate") },
+    { key: "karat", label: t("history.colKarat") },
+    { key: "buy_price", label: t("history.colBuy") },
+    { key: "sell_price", label: t("history.colSell") },
   ];
 
   return (
@@ -154,16 +156,16 @@ export default function HistoryContent() {
               <History className="size-5 text-gold" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">سجل الأسعار</h1>
+              <h1 className="text-2xl font-bold text-foreground">{t("history.title")}</h1>
               <p className="text-sm text-muted-foreground">
-                سجل تاريخي كامل لأسعار الذهب
+                {t("history.subtitle")}
               </p>
             </div>
           </div>
 
           <Button variant="outline" size="sm" onClick={exportCSV} className="gap-2">
             <Download className="size-4" />
-            تصدير CSV
+            {t("history.exportCsv")}
           </Button>
         </div>
 
@@ -171,7 +173,7 @@ export default function HistoryContent() {
           <div className="relative flex-1 sm:max-w-sm">
             <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="بحث بالعيار أو التاريخ أو السعر..."
+              placeholder={t("history.searchPlaceholder")}
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -181,7 +183,7 @@ export default function HistoryContent() {
             />
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-xs text-muted-foreground">عرض:</span>
+            <span className="text-xs text-muted-foreground">{t("history.display")}</span>
             {PAGE_OPTIONS.map((opt) => (
               <button
                 key={opt}
@@ -230,7 +232,7 @@ export default function HistoryContent() {
                     className="border-b border-border/20 transition-colors hover:bg-gold/5"
                   >
                     <td className="px-4 py-3 text-foreground">
-                      {new Date(item.recorded_at).toLocaleDateString("ar-EG", {
+                      {new Date(item.recorded_at).toLocaleDateString(locale, {
                         year: "numeric",
                         month: "short",
                         day: "numeric",
@@ -238,10 +240,10 @@ export default function HistoryContent() {
                     </td>
                     <td className="px-4 py-3 font-medium text-gold">{item.karat}</td>
                     <td className="font-mono px-4 py-3 text-foreground">
-                      {item.buy_price.toLocaleString("ar-EG")}
+                      {item.buy_price.toLocaleString(locale)}
                     </td>
                     <td className="font-mono px-4 py-3 font-semibold text-gold">
-                      {item.sell_price.toLocaleString("ar-EG")}
+                      {item.sell_price.toLocaleString(locale)}
                     </td>
                   </motion.tr>
                 ))}
@@ -251,7 +253,7 @@ export default function HistoryContent() {
                       colSpan={4}
                       className="px-4 py-12 text-center text-muted-foreground"
                     >
-                      لا توجد نتائج مطابقة
+                      {t("history.noResults")}
                     </td>
                   </tr>
                 )}
@@ -261,9 +263,9 @@ export default function HistoryContent() {
 
           <div className="flex items-center justify-between border-t border-border/30 px-4 py-3">
             <p className="text-xs text-muted-foreground">
-              عرض {page * perPage + 1}-
-              {Math.min((page + 1) * perPage, filtered.length)} من{" "}
-              {filtered.length} نتيجة
+              {t("history.showing")} {page * perPage + 1}-
+              {Math.min((page + 1) * perPage, filtered.length)} {t("history.of")}{" "}
+              {filtered.length} {t("history.results")}
             </p>
             <div className="flex items-center gap-1">
               <Button

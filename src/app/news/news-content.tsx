@@ -4,6 +4,7 @@ import { useState } from "react";
 import { motion } from "framer-motion";
 import { Newspaper, Clock, ExternalLink, ChevronLeft } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useLanguage } from "@/contexts/language-context";
 
 interface NewsArticle {
   id: number;
@@ -29,7 +30,7 @@ const ARTICLES: NewsArticle[] = [
     source: "بلومبرغ العربية",
     date: "2025-07-23",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.bloomberg.com/arabic",
+    source_url: "https://www.google.com/search?q=" + encodeURIComponent("ارتفاع أسعار الذهب عالمياً توقعات البنك المركزي 2025"),
   },
   {
     id: 2,
@@ -42,7 +43,7 @@ const ARTICLES: NewsArticle[] = [
     source: "الأهرام",
     date: "2025-07-22",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.ahram.org.eg",
+    source_url: "https://www.google.com/search?q=" + encodeURIComponent("Egypt gold price 21 karat rise morning trading 2025"),
   },
   {
     id: 3,
@@ -55,7 +56,7 @@ const ARTICLES: NewsArticle[] = [
     source: "رويترز",
     date: "2025-07-21",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.reuters.com/arabic",
+    source_url: "https://www.google.com/search?q=" + encodeURIComponent("gold price per ounce analysis 3000 dollars forecast"),
   },
   {
     id: 4,
@@ -68,7 +69,7 @@ const ARTICLES: NewsArticle[] = [
     source: "الجزيرة",
     date: "2025-07-20",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.aljazeera.net",
+    source_url: "https://www.google.com/search?q=" + encodeURIComponent("Central Bank Egypt gold reserves increase 2025"),
   },
   {
     id: 5,
@@ -81,7 +82,7 @@ const ARTICLES: NewsArticle[] = [
     source: "CNBC عربية",
     date: "2025-07-19",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.cnbcarabic.com",
+    source_url: "https://www.google.com/search?q=" + encodeURIComponent("gold market best time buy sell tips experts 2025"),
   },
   {
     id: 6,
@@ -94,7 +95,7 @@ const ARTICLES: NewsArticle[] = [
     source: "مدونة الذهب",
     date: "2025-07-18",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.investing.com/commodities/gold",
+    source_url: "https://www.google.com/search?q=" + encodeURIComponent("global conflicts impact precious metals gold prices"),
   },
 ];
 
@@ -115,6 +116,8 @@ const itemVariants = {
 
 export default function NewsContent() {
   const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
+  const { lang, t } = useLanguage();
+  const locale = lang === "ar" ? "ar-EG" : "en-US";
   const visibleArticles = ARTICLES.slice(0, visibleCount);
   const hasMore = visibleCount < ARTICLES.length;
 
@@ -135,9 +138,9 @@ export default function NewsContent() {
             <Newspaper className="size-5 text-gold" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">أخبار الذهب</h1>
+            <h1 className="text-2xl font-bold text-foreground">{t("news.title")}</h1>
             <p className="text-sm text-muted-foreground">
-              أحدث أخبار وتحليلات سوق الذهب
+              {t("news.subtitle")}
             </p>
           </div>
         </div>
@@ -163,7 +166,7 @@ export default function NewsContent() {
                 <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
                 <div className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white/80 backdrop-blur-sm">
                   <Clock className="size-3" />
-                  {new Date(article.date).toLocaleDateString("ar-EG", {
+                  {new Date(article.date).toLocaleDateString(locale, {
                     year: "numeric",
                     month: "long",
                     day: "numeric",
@@ -173,10 +176,10 @@ export default function NewsContent() {
 
               <div className="space-y-3 p-5">
                 <h2 className="font-heading text-base font-semibold leading-relaxed text-foreground line-clamp-2">
-                  {article.title_ar}
+                  {lang === "ar" ? article.title_ar : article.title_en}
                 </h2>
                 <p className="text-sm leading-relaxed text-muted-foreground line-clamp-3">
-                  {article.summary_ar}
+                  {lang === "ar" ? article.summary_ar : article.summary_en}
                 </p>
                 <div className="flex items-center justify-between pt-2 border-t border-border/30">
                   <span className="text-xs font-medium text-gold">
@@ -186,7 +189,7 @@ export default function NewsContent() {
                     onClick={() => window.open(article.source_url, "_blank", "noopener,noreferrer")}
                     className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-gold"
                   >
-                    قراءة المزيد
+                    {t("news.readMore")}
                     <ExternalLink className="size-3" />
                   </button>
                 </div>
@@ -208,7 +211,7 @@ export default function NewsContent() {
               className="gap-2 border-gold/30 text-gold hover:bg-gold/10 hover:text-gold"
             >
               <ChevronLeft className="size-4" />
-              تحميل المزيد
+              {t("news.loadMore")}
             </Button>
           </motion.div>
         )}

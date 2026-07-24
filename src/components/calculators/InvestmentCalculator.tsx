@@ -3,11 +3,14 @@
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Input } from "@/components/ui/input";
+import { useLanguage } from "@/contexts/language-context";
 
 export default function InvestmentCalculator() {
   const [monthlyInvestment, setMonthlyInvestment] = useState<number>(1000);
   const [growthRate, setGrowthRate] = useState<number>(12);
   const [duration, setDuration] = useState<number>(5);
+  const { lang, t } = useLanguage();
+  const locale = lang === "ar" ? "ar-EG" : "en-US";
 
   const breakdown = useMemo(() => {
     const rows: {
@@ -52,7 +55,7 @@ export default function InvestmentCalculator() {
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">
-            الاستثمار الشهري (ج.م)
+            {t("invest.monthly")}
           </label>
           <Input
             type="number"
@@ -66,7 +69,7 @@ export default function InvestmentCalculator() {
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">
-            معدل النمو السنوي (%)
+            {t("invest.growth")}
           </label>
           <Input
             type="number"
@@ -80,7 +83,7 @@ export default function InvestmentCalculator() {
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">
-            المدة (سنوات)
+            {t("invest.duration")}
           </label>
           <Input
             type="number"
@@ -94,21 +97,21 @@ export default function InvestmentCalculator() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         <div className="rounded-xl border border-border/50 bg-muted/30 p-4 text-center">
-          <p className="text-xs text-muted-foreground">إجمالي الاستثمار</p>
+          <p className="text-xs text-muted-foreground">{t("invest.totalInvested")}</p>
           <p className="mt-1 font-mono text-lg font-bold text-foreground">
-            {totalInvested.toLocaleString("ar-EG")} ج.م
+            {totalInvested.toLocaleString(locale)} {t("common.currency")}
           </p>
         </div>
         <div className="rounded-xl border border-gold/20 bg-gold/5 p-4 text-center">
-          <p className="text-xs text-muted-foreground">المجمع (المرابحة)</p>
+          <p className="text-xs text-muted-foreground">{t("invest.compound")}</p>
           <p className="mt-1 font-mono text-lg font-bold text-gold">
-            {finalRow?.compoundTotal.toLocaleString("ar-EG")} ج.م
+            {finalRow?.compoundTotal.toLocaleString(locale)} {t("common.currency")}
           </p>
         </div>
         <div className="rounded-xl border border-border/50 bg-muted/30 p-4 text-center">
-          <p className="text-xs text-muted-foreground">البسيط</p>
+          <p className="text-xs text-muted-foreground">{t("invest.simple")}</p>
           <p className="mt-1 font-mono text-lg font-bold text-foreground">
-            {finalRow?.simpleTotal.toLocaleString("ar-EG")} ج.م
+            {finalRow?.simpleTotal.toLocaleString(locale)} {t("common.currency")}
           </p>
         </div>
       </div>
@@ -118,19 +121,19 @@ export default function InvestmentCalculator() {
           <thead>
             <tr className="border-b border-border/50 bg-muted/30">
               <th className="px-4 py-3 text-start font-medium text-muted-foreground">
-                السنة
+                {t("invest.tableYear")}
               </th>
               <th className="px-4 py-3 text-start font-medium text-muted-foreground">
-                المجمع - الإجمالي
+                {t("invest.tableCompoundTotal")}
               </th>
               <th className="px-4 py-3 text-start font-medium text-muted-foreground">
-                المجمع - الربح
+                {t("invest.tableCompoundProfit")}
               </th>
               <th className="px-4 py-3 text-start font-medium text-muted-foreground">
-                البسيط - الإجمالي
+                {t("invest.tableSimpleTotal")}
               </th>
               <th className="px-4 py-3 text-start font-medium text-muted-foreground">
-                البسيط - الربح
+                {t("invest.tableSimpleProfit")}
               </th>
             </tr>
           </thead>
@@ -148,16 +151,16 @@ export default function InvestmentCalculator() {
                     {row.year}
                   </td>
                   <td className="px-4 py-3 font-mono text-gold">
-                    {row.compoundTotal.toLocaleString("ar-EG")} ج.م
+                    {row.compoundTotal.toLocaleString(locale)} {t("common.currency")}
                   </td>
                   <td className="px-4 py-3 font-mono text-emerald-400">
-                    +{row.compoundProfit.toLocaleString("ar-EG")} ج.م
+                    +{row.compoundProfit.toLocaleString(locale)} {t("common.currency")}
                   </td>
                   <td className="px-4 py-3 font-mono text-foreground">
-                    {row.simpleTotal.toLocaleString("ar-EG")} ج.م
+                    {row.simpleTotal.toLocaleString(locale)} {t("common.currency")}
                   </td>
                   <td className="px-4 py-3 font-mono text-emerald-400">
-                    +{row.simpleProfit.toLocaleString("ar-EG")} ج.م
+                    +{row.simpleProfit.toLocaleString(locale)} {t("common.currency")}
                   </td>
                 </motion.tr>
               ))}
@@ -169,11 +172,11 @@ export default function InvestmentCalculator() {
       {finalRow && (
         <div className="rounded-xl border border-gold/20 bg-gold/5 p-4 text-center">
           <p className="text-xs text-muted-foreground">
-            الفرق بين المجمع والبسيط بعد {duration} سنوات
+            {t("invest.diffTitle")} {duration} {t("invest.years")}
           </p>
           <p className="mt-1 font-mono text-lg font-bold text-gold">
-            +{(finalRow.compoundTotal - finalRow.simpleTotal).toLocaleString("ar-EG")}{" "}
-            ج.م
+            +{(finalRow.compoundTotal - finalRow.simpleTotal).toLocaleString(locale)}{" "}
+            {t("common.currency")}
           </p>
         </div>
       )}

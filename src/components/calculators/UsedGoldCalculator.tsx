@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { KARATS } from "@/types";
+import { useLanguage } from "@/contexts/language-context";
 
 interface UsedGoldCalculatorProps {
   prices: { buy: number; sell: number };
@@ -17,6 +18,8 @@ export default function UsedGoldCalculator({
   const [karatValue, setKaratValue] = useState<string>("21K");
   const [buyPrice, setBuyPrice] = useState<number>(prices.buy);
   const [sellPrice, setSellPrice] = useState<number>(prices.sell);
+  const { lang, t } = useLanguage();
+  const locale = lang === "ar" ? "ar-EG" : "en-US";
 
   const selectedKarat = useMemo(
     () => KARATS.find((k) => k.karat === karatValue) ?? KARATS[2],
@@ -37,7 +40,7 @@ export default function UsedGoldCalculator({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">
-            الوزن (جرام)
+            {t("used.weight")}
           </label>
           <Input
             type="number"
@@ -49,7 +52,7 @@ export default function UsedGoldCalculator({
         </div>
 
         <div className="space-y-2">
-          <label className="text-sm font-medium text-foreground">العيار</label>
+          <label className="text-sm font-medium text-foreground">{t("used.karat")}</label>
           <div className="flex gap-2">
             {KARATS.filter((k) =>
               ["24K", "22K", "21K", "18K"].includes(k.karat)
@@ -79,7 +82,7 @@ export default function UsedGoldCalculator({
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">
-            سعر الشراء للجرام (ج.م)
+            {t("used.buyPriceGram")}
           </label>
           <Input
             type="number"
@@ -91,7 +94,7 @@ export default function UsedGoldCalculator({
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">
-            سعر البيع للجرام (ج.م)
+            {t("used.sellPriceGram")}
           </label>
           <Input
             type="number"
@@ -104,29 +107,29 @@ export default function UsedGoldCalculator({
 
       <div className="space-y-3 rounded-xl border border-border/50 bg-muted/30 p-4">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">إجمالي الشراء</span>
+          <span className="text-muted-foreground">{t("used.totalBuy")}</span>
           <span className="text-foreground">
-            {result.totalBuy.toLocaleString("ar-EG", {
+            {result.totalBuy.toLocaleString(locale, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}{" "}
-            ج.م
+            {t("common.currency")}
           </span>
         </div>
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">إجمالي البيع</span>
+          <span className="text-muted-foreground">{t("used.totalSell")}</span>
           <span className="text-foreground">
-            {result.totalSell.toLocaleString("ar-EG", {
+            {result.totalSell.toLocaleString(locale, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}{" "}
-            ج.م
+            {t("common.currency")}
           </span>
         </div>
         <div className="border-t border-border/50" />
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-foreground">
-            الربح / الخسارة
+            {t("used.profitLoss")}
           </span>
           <div className="flex items-center gap-2">
             <AnimatePresence mode="wait">
@@ -145,11 +148,11 @@ export default function UsedGoldCalculator({
                   <TrendingDown className="size-4" />
                 )}
                 {result.profit >= 0 ? "+" : ""}
-                {result.profit.toLocaleString("ar-EG", {
+                {result.profit.toLocaleString(locale, {
                   minimumFractionDigits: 2,
                   maximumFractionDigits: 2,
                 })}{" "}
-                ج.م
+                {t("common.currency")}
               </motion.span>
             </AnimatePresence>
             <span

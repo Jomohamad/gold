@@ -22,23 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useGoldPrices } from "@/hooks/use-gold";
-
-const ALL_KARAT_NAMES: Record<string, string> = {
-  "24K": "عيار 24",
-  "22K": "عيار 22",
-  "21K": "عيار 21",
-  "18K": "عيار 18",
-  "14K": "عيار 14",
-  "12K": "عيار 12",
-  "10K": "عيار 10",
-  "9K": "عيار 9",
-  "8K": "عيار 8",
-  "pound": "جنيه ذهب",
-  "half_pound": "نصف جنيه",
-  "quarter_pound": "ربع جنيه",
-  "ounce": "أونصة ذهب",
-  "silver": "فضة",
-};
+import { useLanguage } from "@/contexts/language-context";
 
 interface PeriodData {
   label: string;
@@ -46,13 +30,13 @@ interface PeriodData {
   daysAgo: number;
 }
 
-const PERIODS: PeriodData[] = [
-  { label: "اليوم", value: "today", daysAgo: 0 },
-  { label: "أمس", value: "yesterday", daysAgo: 1 },
-  { label: "الأسبوع الماضي", value: "week", daysAgo: 7 },
-  { label: "الشهر الماضي", value: "month", daysAgo: 30 },
-  { label: "السنة الماضية", value: "year", daysAgo: 365 },
-];
+const PERIOD_KEYS = [
+  { key: "compare.periodToday", value: "today", daysAgo: 0 },
+  { key: "compare.periodYesterday", value: "yesterday", daysAgo: 1 },
+  { key: "compare.periodWeek", value: "week", daysAgo: 7 },
+  { key: "compare.periodMonth", value: "month", daysAgo: 30 },
+  { key: "compare.periodYear", value: "year", daysAgo: 365 },
+] as const;
 
 function generatePeriodData(
   karat: string,
@@ -77,10 +61,12 @@ function CustomTooltip({
   active,
   payload,
   label,
+  locale,
 }: {
   active?: boolean;
   payload?: Array<{ name: string; value: number; color: string }>;
   label?: string;
+  locale?: string;
 }) {
   if (!active || !payload?.length) return null;
   return (
@@ -100,7 +86,7 @@ function CustomTooltip({
               <span className="text-xs text-foreground/80">{entry.name}</span>
             </div>
             <span className="font-mono text-xs font-semibold text-gold">
-              {Number(entry.value).toLocaleString("ar-EG")} ج.م
+              {Number(entry.value).toLocaleString(locale)} ج.م
             </span>
           </div>
         ))}
@@ -112,15 +98,27 @@ function CustomTooltip({
 export default function CompareContent() {
   const { data: pricesData, error } = useGoldPrices();
   const prices = useMemo(() => pricesData?.prices ?? [], [pricesData]);
+  const { lang, t } = useLanguage();
+  const locale = lang === "ar" ? "ar-EG" : "en-US";
 
   const [selectedKarat, setSelectedKarat] = useState<string>("21K");
 
+  const periods: PeriodData[] = useMemo(
+    () =>
+      PERIOD_KEYS.map((p) => ({
+        label: t(p.key),
+        value: p.value,
+        daysAgo: p.daysAgo,
+      })),
+    [t]
+  );
+
   const displayName = useMemo(() => {
-    return ALL_KARAT_NAMES[selectedKarat] ?? selectedKarat;
-  }, [selectedKarat]);
+    return t(`karat.${selectedKarat}`);
+  }, [selectedKarat, t]);
 
   const chartData = useMemo(() => {
-    return PERIODS.map((period) => {
+    return periods.map((period) => {
       const data = generatePeriodData(selectedKarat, period.daysAgo, prices);
       return {
         name: period.label,
@@ -128,7 +126,7 @@ export default function CompareContent() {
         بيع: data.sell,
       };
     });
-  }, [selectedKarat, prices]);
+  }, [selectedKarat, prices, periods]);
 
   const currentData = useMemo(() => {
     const today = generatePeriodData(selectedKarat, 0, prices);
@@ -155,10 +153,10 @@ export default function CompareContent() {
             </div>
             <div>
               <h1 className="text-2xl font-bold text-foreground">
-                مقارنة الأسعار
+                {t("compare.title")}
               </h1>
               <p className="text-sm text-muted-foreground">
-                مقارنة أسعار الذهب عبر الفترات الزمنية
+                {t("compare.subtitle")}
               </p>
             </div>
           </div>
@@ -168,12 +166,12 @@ export default function CompareContent() {
             onValueChange={(v) => v && setSelectedKarat(v)}
           >
             <SelectTrigger className="w-40">
-              <SelectValue placeholder="اختر العيار" />
+              <SelectValue placeholder={t("goldCalc.karat")} />
             </SelectTrigger>
             <SelectContent>
               {prices.map((p) => (
                 <SelectItem key={p.karat} value={p.karat}>
-                  {ALL_KARAT_NAMES[p.karat] ?? p.name_ar}
+                  {t(`karat.${p.karat}`)}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -191,28 +189,28 @@ export default function CompareContent() {
                 <p className="text-sm text-muted-foreground">{displayName}</p>
                 <div className="flex items-baseline gap-2">
                   <span className="font-mono text-3xl font-bold text-foreground">
-                    {currentData.sell.toLocaleString("ar-EG")}
+                    {currentData.sell.toLocaleString(locale)}
                   </span>
                   <span className="text-sm text-muted-foreground">
-                    ج.م / جرام
+                    {t("compare.gramUnit")}
                   </span>
                 </div>
               </div>
               <div className="flex gap-6">
                 <div className="text-center">
-                  <p className="text-xs text-muted-foreground">شراء</p>
+                  <p className="text-xs text-muted-foreground">{t("compare.buy")}</p>
                   <p className="font-mono text-lg font-semibold text-foreground">
-                    {currentData.buy.toLocaleString("ar-EG")}
+                    {currentData.buy.toLocaleString(locale)}
                   </p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xs text-muted-foreground">بيع</p>
+                  <p className="text-xs text-muted-foreground">{t("compare.sell")}</p>
                   <p className="font-mono text-lg font-semibold text-gold">
-                    {currentData.sell.toLocaleString("ar-EG")}
+                    {currentData.sell.toLocaleString(locale)}
                   </p>
                 </div>
                 <div className="text-center">
-                  <p className="text-xs text-muted-foreground">التغيير</p>
+                  <p className="text-xs text-muted-foreground">{t("compare.change")}</p>
                   <p
                     className={`flex items-center gap-1 font-mono text-lg font-semibold ${
                       currentData.changePercent >= 0
@@ -243,12 +241,12 @@ export default function CompareContent() {
             <CardContent>
               {error ? (
                 <div className="flex flex-col items-center justify-center py-16">
-                  <p className="text-red-400 font-medium">فشل في تحميل البيانات</p>
-                  <p className="text-sm text-muted-foreground mt-2">يرجى المحاولة مرة أخرى</p>
+                  <p className="text-red-400 font-medium">{t("charts.loadError")}</p>
+                  <p className="text-sm text-muted-foreground mt-2">{t("charts.loadErrorDesc")}</p>
                 </div>
               ) : prices.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16">
-                  <p className="text-muted-foreground">لا توجد بيانات متاحة</p>
+                  <p className="text-muted-foreground">{t("common.noResults")}</p>
                 </div>
               ) : (
                 <div className="h-[400px] w-full">
@@ -282,10 +280,10 @@ export default function CompareContent() {
                       />
                       <Tooltip
                         formatter={(value, name) => [
-                          `${Number(value).toLocaleString("ar-EG")} ج.م`,
+                          `${Number(value).toLocaleString(locale)} ج.م`,
                           name,
                         ]}
-                        content={<CustomTooltip />}
+                        content={<CustomTooltip locale={locale} />}
                       />
                       <Legend
                         formatter={(value: string) => value}

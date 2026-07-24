@@ -1,53 +1,56 @@
 "use client"
 
 import { motion } from "framer-motion"
+import { useLanguage } from "@/contexts/language-context"
 
 const sections = [
   {
     titleEn: "Information We Collect",
     titleAr: "المعلومات التي نجمعها",
-    content:
-      "نقوم بجمع معلومات شخصية مثل اسمك وعنوان بريدك الإلكتروني ورقم هاتفك عند التواصل معنا. كما نجمع معلومات غير شخصية تلقائياً مثل نوع المتصفح ونظام التشغيل وعنوان IP لتحسين تجربتك.",
+    contentAr: "نقوم بجمع معلومات شخصية مثل اسمك وعنوان بريدك الإلكتروني ورقم هاتفك عند التواصل معنا. كما نجمع معلومات غير شخصية تلقائياً مثل نوع المتصفح ونظام التشغيل وعنوان IP لتحسين تجربتك.",
+    contentEn: "We collect personal information such as your name, email address, and phone number when you contact us. We also automatically collect non-personal information such as browser type, operating system, and IP address to improve your experience.",
   },
   {
     titleEn: "How We Use Your Information",
     titleAr: "كيف نستخدم معلوماتك",
-    content:
-      "نستخدم معلوماتك للتواصل معك والرد على استفساراتك، وتحسين محتوى الموقع وتجربة المستخدم، وإرسال تحديثات وتنبيهات الأسعار إذا طلبتها، vàتحليل استخدام الموقع لتطوير خدماتنا.",
+    contentAr: "نستخدم معلوماتك للتواصل معك والرد على استفساراتك، وتحسين محتوى الموقع وتجربة المستخدم، وإرسال تحديثات وتنبيهات الأسعار إذا طلبتها، وتحليل استخدام الموقع لتطوير خدماتنا.",
+    contentEn: "We use your information to communicate with you and respond to your inquiries, improve website content and user experience, send updates and price alerts if requested, and analyze website usage to develop our services.",
   },
   {
     titleEn: "Cookies and Tracking",
     titleAr: "ملفات تعريف الارتباط والتتبع",
-    content:
-      "نستخدم ملفات تعريف الارتباط لتحسين تجربتك على الموقع. هذه الملفات تساعدنا في تذكر تفضيلاتك وتحليل حركة المرور على الموقع. يمكنك التحكم في إعدادات ملفات تعريف الارتباط من متصفحك.",
+    contentAr: "نستخدم ملفات تعريف الارتباط لتحسين تجربتك على الموقع. هذه الملفات تساعدنا في تذكر تفضيلاتك وتحليل حركة المرور على الموقع. يمكنك التحكم في إعدادات ملفات تعريف الارتباط من متصفحك.",
+    contentEn: "We use cookies to improve your experience on the website. These files help us remember your preferences and analyze website traffic. You can control cookie settings from your browser.",
   },
   {
     titleEn: "Data Security",
     titleAr: "أمان البيانات",
-    content:
-      "نتخذ تدابير أمنية مناسبة لحماية معلوماتك الشخصية من الوصول غير المصرح به أو الاستخدام أو التغيير أو الإتلاف. ومع ذلك، لا يوجد طريقة نقل عبر الإنترنت آئة بالكامل.",
+    contentAr: "نتخذ تدابير أمنية مناسبة لحماية معلوماتك الشخصية من الوصول غير المصرح به أو الاستخدام أو التغيير أو الإتلاف. ومع ذلك، لا يوجد طريقة نقل عبر الإنترنت آمنة بالكامل.",
+    contentEn: "We take appropriate security measures to protect your personal information from unauthorized access, use, alteration, or destruction. However, no method of transmission over the Internet is 100% secure.",
   },
   {
     titleEn: "Third-Party Services",
     titleAr: "خدمات الأطراف الثالثة",
-    content:
-      "قد نستخدم خدمات أطراف ثالثة لتحليل البيانات وتحسين الموقع. هذه الخدمات لها سياسات خصوصية خاصة بها ولا نتحمل مسؤولية ممارساتها.",
+    contentAr: "قد نستخدم خدمات أطراف ثالثة لتحليل البيانات وتحسين الموقع. هذه الخدمات لها سياسات خصوصية خاصة بها ولا نتحمل مسؤولية ممارساتها.",
+    contentEn: "We may use third-party services to analyze data and improve the website. These services have their own privacy policies, and we are not responsible for their practices.",
   },
   {
     titleEn: "Your Rights",
     titleAr: "حقوقك",
-    content:
-      "لك الحق في الوصول إلى معلوماتك الشخصية وتعديلها أو حذفها. كما يمكنك отказ من استلام الاتصالات التسويقية في أي وقت. للتواصل بخصوص حقوقك، يرجى استخدام بيانات الاتصال المتوفرة.",
+    contentAr: "لك الحق في الوصول إلى معلوماتك الشخصية وتعديلها أو حذفها. كما يمكنك отказ من استلام الاتصالات التسويقية في أي وقت. للتواصل بخصوص حقوقك، يرجى استخدام بيانات الاتصال المتوفرة.",
+    contentEn: "You have the right to access, modify, or delete your personal information. You can also opt out of receiving marketing communications at any time. To contact us regarding your rights, please use the available contact information.",
   },
   {
     titleEn: "Changes to This Policy",
     titleAr: "التغييرات على هذه السياسة",
-    content:
-      "نحتفظ بحق تعديل سياسة الخصوصية هذه في أي وقت. سيتم نشر أي تغييرات على هذه الصفحة. ننصح بمراجعة هذه السياسة بشكل دوري للبقاء على اطلاع.",
+    contentAr: "نحتفظ بحق تعديل سياسة الخصوصية هذه في أي وقت. سيتم نشر أي تغييرات على هذه الصفحة. ننصح بمراجعة هذه السياسة بشكل دوري للبقاء على اطلاع.",
+    contentEn: "We reserve the right to modify this privacy policy at any time. Any changes will be posted on this page. We recommend reviewing this policy periodically to stay informed.",
   },
 ]
 
 export function PrivacyContent() {
+  const { lang, t } = useLanguage()
+
   return (
     <div className="min-h-screen">
       <section className="relative overflow-hidden px-4 py-24 sm:px-6 lg:px-8">
@@ -59,16 +62,13 @@ export function PrivacyContent() {
             transition={{ duration: 0.6 }}
           >
             <span className="mb-4 inline-block rounded-full border border-gold/20 bg-gold/10 px-4 py-1.5 text-sm font-medium text-gold">
-              Privacy Policy
+              {t("privacy.badge")}
             </span>
             <h1 className="mt-6 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
-              سياسة{" "}
-              <span className="bg-gradient-to-l from-gold to-gold-dark bg-clip-text text-transparent">
-                الخصوصية
-              </span>
+              {t("privacy.title")}
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-              آخر تحديث: يوليو 2026
+              {t("privacy.lastUpdated")}
             </p>
           </motion.div>
         </div>
@@ -92,7 +92,7 @@ export function PrivacyContent() {
                 {section.titleAr}
               </h2>
               <p className="leading-relaxed text-muted-foreground">
-                {section.content}
+                {lang === "ar" ? section.contentAr : section.contentEn}
               </p>
             </motion.div>
           ))}

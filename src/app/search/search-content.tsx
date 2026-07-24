@@ -5,8 +5,8 @@ import { motion, AnimatePresence } from "framer-motion";
 import { Search, X, Clock, TrendingUp, TrendingDown } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
 import { useGoldPrices } from "@/hooks/use-gold";
+import { useLanguage } from "@/contexts/language-context";
 import type { GoldPrice } from "@/types";
 
 const STORAGE_KEY = "gold_recent_searches";
@@ -37,6 +37,8 @@ function clearRecentSearches() {
 export default function SearchContent() {
   const { data: pricesData } = useGoldPrices();
   const prices = pricesData?.prices ?? [];
+  const { lang, t } = useLanguage();
+  const locale = lang === "ar" ? "ar-EG" : "en-US";
   const activePrices = useMemo(
     () =>
       prices
@@ -113,9 +115,9 @@ export default function SearchContent() {
             <Search className="size-5 text-gold" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">بحث</h1>
+            <h1 className="text-2xl font-bold text-foreground">{t("search.title")}</h1>
             <p className="text-sm text-muted-foreground">
-              ابحث عن أي نوع من أنواع الذهب
+              {t("search.subtitle")}
             </p>
           </div>
         </div>
@@ -123,7 +125,7 @@ export default function SearchContent() {
         <div className="relative">
           <Search className="absolute right-4 top-1/2 size-5 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="اكتب اسم الذهب، العيار، أو السعر..."
+            placeholder={t("search.placeholder")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
@@ -148,13 +150,13 @@ export default function SearchContent() {
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <Clock className="size-4" />
-                عمليات البحث الأخيرة
+                {t("search.recentTitle")}
               </h3>
               <button
                 onClick={handleClearAll}
                 className="text-xs text-muted-foreground transition-colors hover:text-red-500"
               >
-                مسح الكل
+                {t("search.clearAll")}
               </button>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -194,10 +196,10 @@ export default function SearchContent() {
                 <Search className="size-8 text-muted-foreground" />
               </div>
               <h3 className="mb-2 text-lg font-semibold text-foreground">
-                لا توجد نتائج
+                {t("search.noResults")}
               </h3>
               <p className="text-sm text-muted-foreground">
-                جرّب البحث بكلمات مختلفة
+                {t("search.noResultsDesc")}
               </p>
             </motion.div>
           )}
@@ -211,11 +213,11 @@ export default function SearchContent() {
               className="space-y-3"
             >
               <p className="text-sm text-muted-foreground">
-                {results.length} نتيجة لـ &quot;{query}&quot;
+                {results.length} {t("search.resultsFor")} &quot;{query}&quot;
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {results.map((item, i) => (
-                  <ResultCard key={item.id} item={item} index={i} />
+                  <ResultCard key={item.id} item={item} index={i} locale={locale} t={t} />
                 ))}
               </div>
             </motion.div>
@@ -229,7 +231,7 @@ export default function SearchContent() {
             className="grid gap-3 sm:grid-cols-2"
           >
             {activePrices.slice(0, 8).map((item, i) => (
-              <ResultCard key={item.id} item={item} index={i} />
+              <ResultCard key={item.id} item={item} index={i} locale={locale} t={t} />
             ))}
           </motion.div>
         )}
@@ -238,7 +240,7 @@ export default function SearchContent() {
   );
 }
 
-function ResultCard({ item, index }: { item: GoldPrice; index: number }) {
+function ResultCard({ item, index, locale, t }: { item: GoldPrice; index: number; locale: string; t: (key: string) => string }) {
   const karatNum = parseInt(item.karat) || 21;
   const base = 4200;
   const change = Math.sin(karatNum * 0.5) * 2.5;
@@ -275,15 +277,15 @@ function ResultCard({ item, index }: { item: GoldPrice; index: number }) {
           </div>
           <div className="text-left space-y-1">
             <div>
-              <p className="text-[10px] text-muted-foreground">بيع</p>
+              <p className="text-[10px] text-muted-foreground">{t("search.sell")}</p>
               <p className="font-mono text-sm font-bold text-gold">
-                {item.sell_price.toLocaleString("ar-EG")}
+                {item.sell_price.toLocaleString(locale)}
               </p>
             </div>
             <div>
-              <p className="text-[10px] text-muted-foreground">شراء</p>
+              <p className="text-[10px] text-muted-foreground">{t("search.buy")}</p>
               <p className="font-mono text-sm font-semibold text-foreground">
-                {item.buy_price.toLocaleString("ar-EG")}
+                {item.buy_price.toLocaleString(locale)}
               </p>
             </div>
           </div>

@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useGoldPrices } from "@/hooks/use-gold";
+import { useLanguage } from "@/contexts/language-context";
 import type { GoldPrice, PriceHistory } from "@/types";
 
 function generateMockHistory(prices: GoldPrice[]): PriceHistory[] {
@@ -82,6 +83,7 @@ function MiniSparkline({ data, color = "#FBBF24" }: { data: number[]; color?: st
 export default function AnalyticsContent() {
   const { data: pricesData } = useGoldPrices();
   const prices = pricesData?.prices ?? [];
+  const { t } = useLanguage();
 
   const activePrices = useMemo(
     () => prices.filter((p) => p.is_active === 1).sort((a, b) => a.sort_order - b.sort_order),
@@ -140,14 +142,14 @@ export default function AnalyticsContent() {
   if (!stats) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <p className="text-muted-foreground">جاري تحميل البيانات...</p>
+        <p className="text-muted-foreground">{t("common.loading")}</p>
       </div>
     );
   }
 
   const cards = [
     {
-      title: "أعلى سعر اليوم",
+      title: t("analytics.highest"),
       titleEn: "Highest Price Today",
       value: stats.highestToday,
       prefix: "",
@@ -158,7 +160,7 @@ export default function AnalyticsContent() {
       trend: "up" as const,
     },
     {
-      title: "أدنى سعر اليوم",
+      title: t("analytics.lowest"),
       titleEn: "Lowest Price Today",
       value: stats.lowestToday,
       prefix: "",
@@ -169,7 +171,7 @@ export default function AnalyticsContent() {
       trend: "down" as const,
     },
     {
-      title: "متوسط أسبوعي",
+      title: t("analytics.weeklyAvg"),
       titleEn: "Weekly Average",
       value: stats.weeklyAvg,
       prefix: "",
@@ -180,7 +182,7 @@ export default function AnalyticsContent() {
       trend: stats.weekChange >= 0 ? ("up" as const) : ("down" as const),
     },
     {
-      title: "متوسط شهري",
+      title: t("analytics.monthlyAvg"),
       titleEn: "Monthly Average",
       value: stats.monthlyAvg,
       prefix: "",
@@ -191,7 +193,7 @@ export default function AnalyticsContent() {
       trend: "up" as const,
     },
     {
-      title: "اتجاه السوق",
+      title: t("analytics.trend"),
       titleEn: "Market Trend",
       value: Math.abs(Math.round(stats.weekChange * 10) / 10),
       prefix: stats.weekChange >= 0 ? "+" : "-",
@@ -202,7 +204,7 @@ export default function AnalyticsContent() {
       trend: stats.weekChange >= 0 ? ("up" as const) : ("down" as const),
     },
     {
-      title: "تقلبات الأسعار",
+      title: t("analytics.volatility"),
       titleEn: "Price Volatility",
       value: stats.volatility,
       prefix: "±",
@@ -227,9 +229,9 @@ export default function AnalyticsContent() {
             <BarChart3 className="size-5 text-gold" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">تحليلات الأسعار</h1>
+            <h1 className="text-2xl font-bold text-foreground">{t("analytics.title")}</h1>
             <p className="text-sm text-muted-foreground">
-              إحصائيات شاملة لأسعار الذهب في السوق المصري
+              {t("analytics.subtitle")}
             </p>
           </div>
         </div>
@@ -276,7 +278,7 @@ export default function AnalyticsContent() {
                         ) : (
                           <TrendingDown className="size-3" />
                         )}
-                        {card.trend === "up" ? "صاعد" : "هابط"}
+                        {card.trend === "up" ? t("analytics.rising") : t("analytics.falling")}
                       </span>
                     </div>
                   </CardContent>

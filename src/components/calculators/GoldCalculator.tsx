@@ -3,6 +3,7 @@
 import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { KARATS } from "@/types";
+import { useLanguage } from "@/contexts/language-context";
 
 interface GoldCalculatorProps {
   sellPrice: number;
@@ -11,6 +12,8 @@ interface GoldCalculatorProps {
 export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
   const [weight, setWeight] = useState<number>(1);
   const [karatValue, setKaratValue] = useState<string>("21K");
+  const { lang, t } = useLanguage();
+  const locale = lang === "ar" ? "ar-EG" : "en-US";
 
   const selectedKarat = useMemo(
     () => KARATS.find((k) => k.karat === karatValue) ?? KARATS[2],
@@ -22,32 +25,59 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
     [weight, selectedKarat, sellPrice]
   );
 
+  function handleSliderChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const val = parseFloat(e.target.value);
+    if (!isNaN(val)) setWeight(Math.min(1000, Math.max(0.1, val)));
+  }
+
+  function handleInputChange(e: React.ChangeEvent<HTMLInputElement>) {
+    const val = parseFloat(e.target.value);
+    if (!isNaN(val)) setWeight(Math.min(1000, Math.max(0.1, val)));
+  }
+
+  function handleInputBlur() {
+    if (weight < 0.1) setWeight(0.1);
+    if (weight > 1000) setWeight(1000);
+  }
+
   return (
     <div className="space-y-6">
       <div className="space-y-3">
         <div className="flex items-center justify-between">
           <label className="text-sm font-medium text-foreground">
-            الوزن (جرام)
+            {t("goldCalc.weight")}
           </label>
-          <span className="font-mono text-sm text-gold">{weight} جرام</span>
+          <span className="font-mono text-sm text-gold">{weight} {t("common.gram")}</span>
         </div>
-        <input
-          type="range"
-          min="0.1"
-          max="500"
-          step="0.1"
-          value={weight}
-          onChange={(e) => setWeight(Number(e.target.value))}
-          className="w-full accent-gold"
-        />
+        <div className="flex items-center gap-3">
+          <input
+            type="range"
+            min="0.1"
+            max="1000"
+            step="0.1"
+            value={weight}
+            onChange={handleSliderChange}
+            className="flex-1 accent-gold"
+          />
+          <input
+            type="number"
+            min="0.1"
+            max="1000"
+            step="0.1"
+            value={weight}
+            onChange={handleInputChange}
+            onBlur={handleInputBlur}
+            className="w-24 rounded-lg border border-input bg-background/50 px-2 py-1.5 text-center text-sm font-mono text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          />
+        </div>
         <div className="flex justify-between text-xs text-muted-foreground">
-          <span>0.1 جرام</span>
-          <span>500 جرام</span>
+          <span>0.1 {t("common.gram")}</span>
+          <span>1000 {t("common.gram")}</span>
         </div>
       </div>
 
       <div className="space-y-3">
-        <label className="text-sm font-medium text-foreground">العيار</label>
+        <label className="text-sm font-medium text-foreground">{t("goldCalc.karat")}</label>
         <div className="grid grid-cols-4 gap-2">
           {KARATS.filter((k) => ["24K", "22K", "21K", "18K"].includes(k.karat)).map(
             (k) => (
@@ -69,7 +99,7 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
 
       <div className="rounded-xl border border-border/50 bg-muted/30 p-4">
         <div className="flex items-center justify-between">
-          <span className="text-sm text-muted-foreground">النقاء</span>
+          <span className="text-sm text-muted-foreground">{t("common.purity")}</span>
           <span className="text-sm font-semibold text-foreground">
             {selectedKarat.purity}%
           </span>
@@ -86,22 +116,22 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
 
       <div className="space-y-2 rounded-xl border border-border/50 bg-muted/30 p-4">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">سعر الغرام</span>
+          <span className="text-muted-foreground">{t("goldCalc.pricePerGram")}</span>
           <span className="text-foreground">
-            {sellPrice.toLocaleString("ar-EG")} ج.م
+            {sellPrice.toLocaleString(locale)} {t("common.currency")}
           </span>
         </div>
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">الوزن</span>
-          <span className="text-foreground">{weight} جرام</span>
+          <span className="text-muted-foreground">{t("goldCalc.weight")}</span>
+          <span className="text-foreground">{weight} {t("common.gram")}</span>
         </div>
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">النقاء</span>
+          <span className="text-muted-foreground">{t("common.purity")}</span>
           <span className="text-foreground">{selectedKarat.purity}%</span>
         </div>
         <div className="my-2 border-t border-border/50" />
         <div className="flex items-center justify-between">
-          <span className="text-sm font-medium text-foreground">الإجمالي</span>
+          <span className="text-sm font-medium text-foreground">{t("goldCalc.total")}</span>
           <AnimatePresence mode="wait">
             <motion.span
               key={total.toFixed(2)}
@@ -110,11 +140,11 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
               exit={{ opacity: 0, y: 10 }}
               className="font-mono text-lg font-bold text-gold"
             >
-              {total.toLocaleString("ar-EG", {
+              {total.toLocaleString(locale, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })}{" "}
-              ج.م
+              {t("common.currency")}
             </motion.span>
           </AnimatePresence>
         </div>

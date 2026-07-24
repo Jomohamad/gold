@@ -2,39 +2,60 @@
 
 import { useState } from "react"
 import { motion } from "framer-motion"
-import { Mail, Phone, MapPin, Send, Clock } from "lucide-react"
+import { Mail, MapPin, Send, Clock, ExternalLink } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { useLanguage } from "@/contexts/language-context"
 
-const infoCards = [
-  {
-    icon: Mail,
-    title: "البريد الإلكتروني",
-    value: "info@dhahab.com",
-    description: "راسلنا في أي وقت",
-  },
-  {
-    icon: Phone,
-    title: "الهاتف",
-    value: "+20 123 456 7890",
-    description: "متاحون من السبت إلى الخميس",
-  },
-  {
-    icon: MapPin,
-    title: "العنوان",
-    value: "القاهرة، مصر",
-    description: "شارع التحرير، وسط البلد",
-  },
-  {
-    icon: Clock,
-    title: "ساعات العمل",
-    value: "9 صباحاً - 5 مساءً",
-    description: "الأحد إلى الخميس",
-  },
-]
+function InstagramIcon({ className }: { className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={className}
+    >
+      <rect width="20" height="20" x="2" y="2" rx="5" ry="5" />
+      <path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z" />
+      <line x1="17.5" x2="17.51" y1="6.5" y2="6.5" />
+    </svg>
+  )
+}
 
 export function ContactContent() {
   const [submitted, setSubmitted] = useState(false)
+  const { t } = useLanguage()
+
+  const infoCards = [
+    {
+      icon: InstagramIcon,
+      title: t("contact.instagram"),
+      value: "im_notxyter",
+      description: t("contact.instagramDesc"),
+      href: "https://www.instagram.com/im_notxyter?igsh=azJmZXN0cnZ1YWdz",
+    },
+    {
+      icon: Mail,
+      title: t("contact.email"),
+      value: "abdoskn458@gmail.com",
+      description: t("contact.emailDesc"),
+    },
+    {
+      icon: MapPin,
+      title: t("contact.address"),
+      value: t("contact.addressValue"),
+      description: t("contact.addressStreet"),
+    },
+    {
+      icon: Clock,
+      title: t("contact.hours"),
+      value: t("contact.hoursValue"),
+      description: t("contact.hoursDesc"),
+    },
+  ]
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -52,16 +73,16 @@ export function ContactContent() {
             transition={{ duration: 0.6 }}
           >
             <span className="mb-4 inline-block rounded-full border border-gold/20 bg-gold/10 px-4 py-1.5 text-sm font-medium text-gold">
-              تواصل معنا
+              {t("contact.title")}
             </span>
             <h1 className="mt-6 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
-              نحن هنا{" "}
+              {t("contact.heroTitle")}{" "}
               <span className="bg-gradient-to-l from-gold to-gold-dark bg-clip-text text-transparent">
-                لمساعدتك
+                {t("contact.heroHighlight")}
               </span>
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-              لا تتردد في التواصل معنا لأي استفسار أو ملاحظة
+              {t("contact.heroSubtitle")}
             </p>
           </motion.div>
         </div>
@@ -70,29 +91,40 @@ export function ContactContent() {
       <section className="px-4 pb-12 sm:px-6 lg:px-8">
         <div className="mx-auto max-w-5xl">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {infoCards.map((card, index) => (
-              <motion.div
-                key={card.title}
-                initial={{ opacity: 0, y: 20 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ duration: 0.5, delay: index * 0.1 }}
-                className="glass group rounded-2xl border border-border/50 p-5 text-center transition-all duration-300 hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5"
-              >
-                <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-gold/10 text-gold transition-colors group-hover:bg-gold/20">
-                  <card.icon className="h-5 w-5" />
-                </div>
-                <h3 className="text-sm font-semibold text-foreground">
-                  {card.title}
-                </h3>
-                <p className="mt-1 text-sm font-medium text-gold">
-                  {card.value}
-                </p>
-                <p className="mt-0.5 text-xs text-muted-foreground">
-                  {card.description}
-                </p>
-              </motion.div>
-            ))}
+            {infoCards.map((card, index) => {
+              const CardWrapper = card.href ? "a" : "div"
+              const cardProps = card.href
+                ? { href: card.href, target: "_blank", rel: "noopener noreferrer" }
+                : {}
+              return (
+                <motion.div
+                  key={card.title}
+                  initial={{ opacity: 0, y: 20 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ duration: 0.5, delay: index * 0.1 }}
+                >
+                  <CardWrapper
+                    {...cardProps}
+                    className="glass group block rounded-2xl border border-border/50 p-5 text-center transition-all duration-300 hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5"
+                  >
+                    <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-gold/10 text-gold transition-colors group-hover:bg-gold/20">
+                      <card.icon className="h-5 w-5" />
+                    </div>
+                    <h3 className="text-sm font-semibold text-foreground">
+                      {card.title}
+                    </h3>
+                    <p className="mt-1 text-sm font-medium text-gold">
+                      {card.value}
+                      {card.href && <ExternalLink className="mr-1 inline h-3 w-3" />}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {card.description}
+                    </p>
+                  </CardWrapper>
+                </motion.div>
+              )
+            })}
           </div>
         </div>
       </section>
@@ -112,56 +144,42 @@ export function ContactContent() {
                   <Send className="h-6 w-6" />
                 </div>
                 <h3 className="text-xl font-bold text-foreground">
-                  تم إرسال رسالتك بنجاح
+                  {t("contact.successTitle")}
                 </h3>
                 <p className="mt-2 text-muted-foreground">
-                  سنتواصل معك في أقرب وقت ممكن
+                  {t("contact.successDesc")}
                 </p>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-foreground">
-                      الاسم
-                    </label>
-                    <Input
-                      required
-                      placeholder="اسمك الكامل"
-                      className="h-10 bg-background/50"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <label className="text-sm font-medium text-foreground">
-                      البريد الإلكتروني
-                    </label>
-                    <Input
-                      required
-                      type="email"
-                      placeholder="example@email.com"
-                      className="h-10 bg-background/50"
-                      dir="ltr"
-                    />
-                  </div>
-                </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium text-foreground">
-                    الموضوع
+                    {t("contact.name")}
                   </label>
                   <Input
                     required
-                    placeholder="موضوع الرسالة"
+                    placeholder={t("contact.namePlaceholder")}
                     className="h-10 bg-background/50"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium text-foreground">
-                    الرسالة
+                    {t("contact.subject")}
+                  </label>
+                  <Input
+                    required
+                    placeholder={t("contact.subjectPlaceholder")}
+                    className="h-10 bg-background/50"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-sm font-medium text-foreground">
+                    {t("contact.message")}
                   </label>
                   <textarea
                     required
                     rows={5}
-                    placeholder="اكتب رسالتك هنا..."
+                    placeholder={t("contact.messagePlaceholder")}
                     className="w-full rounded-lg border border-input bg-background/50 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-input/30"
                   />
                 </div>
@@ -170,7 +188,7 @@ export function ContactContent() {
                   className="w-full bg-gold text-black hover:bg-gold-dark sm:w-auto"
                 >
                   <Send className="ml-2 h-4 w-4" />
-                  إرسال الرسالة
+                  {t("contact.submit")}
                 </Button>
               </form>
             )}

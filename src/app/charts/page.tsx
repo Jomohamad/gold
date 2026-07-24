@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { motion } from "framer-motion";
 import {
   Download,
@@ -13,23 +13,36 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PriceChart from "@/components/charts/PriceChart";
 import { useGoldPrices } from "@/hooks/use-gold";
+import { useLanguage } from "@/contexts/language-context";
 
-const TIME_FILTERS = [
-  { label: "24 ساعة", value: "24h", hours: 24 },
-  { label: "7 أيام", value: "7d", hours: 168 },
-  { label: "30 يوم", value: "30d", hours: 720 },
-  { label: "3 أشهر", value: "3m", hours: 2160 },
-  { label: "6 أشهر", value: "6m", hours: 4320 },
-  { label: "سنة", value: "1y", hours: 8760 },
-  { label: "الكل", value: "all", hours: 0 },
+const TIME_FILTER_KEYS = [
+  { key: "charts.filter24h", value: "24h", hours: 24 },
+  { key: "charts.filter7d", value: "7d", hours: 168 },
+  { key: "charts.filter30d", value: "30d", hours: 720 },
+  { key: "charts.filter3m", value: "3m", hours: 2160 },
+  { key: "charts.filter6m", value: "6m", hours: 4320 },
+  { key: "charts.filter1y", value: "1y", hours: 8760 },
+  { key: "charts.filterAll", value: "all", hours: 0 },
 ] as const;
 
 export default function ChartsPageClient() {
   const { data: pricesData, error, refetch, isFetching } = useGoldPrices();
+  const { lang, t } = useLanguage();
   const [activeFilter, setActiveFilter] = useState<string>("30d");
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [now] = useState(() => Date.now());
+  const [now, setNow] = useState(() => Date.now());
   const chartRef = useRef<HTMLDivElement>(null);
+  const locale = lang === "ar" ? "ar-EG" : "en-US";
+
+  const TIME_FILTERS = useMemo(
+    () => TIME_FILTER_KEYS.map((f) => ({ ...f, label: t(f.key) })),
+    [t]
+  );
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const allHistory = pricesData?.priceHistory ?? [];
 
@@ -109,9 +122,9 @@ export default function ChartsPageClient() {
               <TrendingUp className="size-5 text-gold" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">رسومات الأسعار</h1>
+              <h1 className="text-2xl font-bold text-foreground">{t("charts.title")}</h1>
               <p className="text-sm text-muted-foreground">
-                تتبع تطور أسعار الذهب عبر الزمن
+                {t("charts.subtitle")}
               </p>
             </div>
           </div>
@@ -155,12 +168,12 @@ export default function ChartsPageClient() {
           <Card className="glass">
             <CardContent className="flex flex-col items-center justify-center py-16">
               <AlertTriangle className="size-12 text-red-400 mb-4" />
-              <p className="text-red-400 font-medium mb-2">فشل في تحميل البيانات</p>
+              <p className="text-red-400 font-medium mb-2">{t("charts.loadError")}</p>
               <p className="text-sm text-muted-foreground text-center">
-                يرجى المحاولة مرة أخرى
+                {t("charts.loadErrorDesc")}
               </p>
               <Button variant="outline" size="sm" className="mt-4" onClick={() => refetch()}>
-                إعادة المحاولة
+                {t("common.retry")}
               </Button>
             </CardContent>
           </Card>
@@ -170,14 +183,21 @@ export default function ChartsPageClient() {
               <CardContent>
                 {filteredHistory.length > 0 ? (
                   <PriceChart data={filteredHistory} karats={["24K", "22K", "21K", "18K"]} />
+                ) : allHistory.length > 0 ? (
+                  <div>
+                    <div className="mb-3 rounded-lg border border-gold/20 bg-gold/5 px-4 py-2 text-xs text-gold">
+                      {t("charts.noDataFilter")}
+                    </div>
+                    <PriceChart data={allHistory} karats={["24K", "22K", "21K", "18K"]} />
+                  </div>
                 ) : (
                   <div className="flex flex-col items-center justify-center py-16">
                     <TrendingUp className="size-12 text-muted-foreground/40 mb-4" />
                     <p className="text-muted-foreground">
-                      {isFetching ? "جاري تحميل البيانات..." : "لا توجد بيانات تاريخية متاحة لهذا الفلتر"}
+                      {isFetching ? t("common.loading") : t("charts.noData")}
                     </p>
                     <p className="text-xs text-muted-foreground/60 mt-2">
-                      البيانات تتراكم تلقائياً مع مرور الوقت
+                      {t("charts.noDataDesc")}
                     </p>
                   </div>
                 )}
@@ -198,21 +218,21 @@ export default function ChartsPageClient() {
                       <Card className="glass">
                         <CardHeader>
                           <CardTitle className="text-sm text-muted-foreground">
-                            {price.name_ar}
+                            {lang === "ar" ? price.name_ar : price.name_en}
                           </CardTitle>
                         </CardHeader>
                         <CardContent>
                           <div className="space-y-1">
                             <div className="flex justify-between text-sm">
-                              <span className="text-muted-foreground">شراء</span>
+                              <span className="text-muted-foreground">{t("charts.buy")}</span>
                               <span className="font-mono font-semibold text-foreground">
-                                {price.buy_price.toLocaleString("ar-EG")} ج.م
+                                {price.buy_price.toLocaleString(locale)} {t("common.currency")}
                               </span>
                             </div>
                             <div className="flex justify-between text-sm">
-                              <span className="text-muted-foreground">بيع</span>
+                              <span className="text-muted-foreground">{t("charts.sell")}</span>
                               <span className="font-mono font-semibold text-gold">
-                                {price.sell_price.toLocaleString("ar-EG")} ج.م
+                                {price.sell_price.toLocaleString(locale)} {t("common.currency")}
                               </span>
                             </div>
                           </div>

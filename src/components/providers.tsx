@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from "react"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "react-hot-toast"
+import { LanguageProvider } from "@/contexts/language-context"
 
 export function Providers({ children }: { children: ReactNode }) {
   const queryClient = useMemo(
@@ -21,28 +22,30 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <TooltipProvider delay={200}>
-        {children}
-        <Toaster
-          position="top-center"
-          toastOptions={{
-            duration: 3000,
-            style: {
-              direction: "rtl",
-              background: "var(--card)",
-              color: "var(--card-foreground)",
-              border: "1px solid var(--border)",
-              borderRadius: "var(--radius)",
-            },
-            success: {
-              iconTheme: {
-                primary: "#FBBF24",
-                secondary: "var(--card)",
+      <LanguageProvider>
+        <TooltipProvider delay={200}>
+          {children}
+          <Toaster
+            position="top-center"
+            toastOptions={{
+              duration: 3000,
+              style: {
+                direction: "rtl",
+                background: "var(--card)",
+                color: "var(--card-foreground)",
+                border: "1px solid var(--border)",
+                borderRadius: "var(--radius)",
               },
-            },
-          }}
-        />
-      </TooltipProvider>
+              success: {
+                iconTheme: {
+                  primary: "#FBBF24",
+                  secondary: "var(--card)",
+                },
+              },
+            }}
+          />
+        </TooltipProvider>
+      </LanguageProvider>
     </QueryClientProvider>
   )
 }

@@ -39,7 +39,7 @@ export function usePrices() {
 
 export function useGoldPrices() {
   return useQuery({
-    queryKey: ["gold-prices"],
+    queryKey: ["prices"],
     queryFn: async () => {
       try {
         const { data } = await api.get("/prices");
@@ -66,7 +66,6 @@ export function useRefreshPrices() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["prices"] });
-      queryClient.invalidateQueries({ queryKey: ["gold-prices"] });
     },
   });
 }

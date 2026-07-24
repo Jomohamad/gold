@@ -4,6 +4,7 @@ import { useState, useMemo } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Input } from "@/components/ui/input";
 import { KARATS } from "@/types";
+import { useLanguage } from "@/contexts/language-context";
 
 interface ManufacturingCalculatorProps {
   sellPrice: number;
@@ -16,6 +17,8 @@ export default function ManufacturingCalculator({
   const [karatValue, setKaratValue] = useState<string>("21K");
   const [manufacturingCost, setManufacturingCost] = useState<number>(500);
   const [vatPercent, setVatPercent] = useState<number>(14);
+  const { lang, t } = useLanguage();
+  const locale = lang === "ar" ? "ar-EG" : "en-US";
 
   const selectedKarat = useMemo(
     () => KARATS.find((k) => k.karat === karatValue) ?? KARATS[2],
@@ -35,7 +38,7 @@ export default function ManufacturingCalculator({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">
-            وزن الذهب (جرام)
+            {t("mfg.goldWeight")}
           </label>
           <Input
             type="number"
@@ -47,7 +50,7 @@ export default function ManufacturingCalculator({
         </div>
 
         <div className="space-y-2">
-          <label className="text-sm font-medium text-foreground">العيار</label>
+          <label className="text-sm font-medium text-foreground">{t("mfg.karat")}</label>
           <div className="flex gap-2">
             {KARATS.filter((k) =>
               ["24K", "22K", "21K", "18K"].includes(k.karat)
@@ -69,7 +72,7 @@ export default function ManufacturingCalculator({
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">
-            تكلفة التصنيع (ج.م)
+            {t("mfg.cost")}
           </label>
           <Input
             type="number"
@@ -83,7 +86,7 @@ export default function ManufacturingCalculator({
 
         <div className="space-y-2">
           <label className="text-sm font-medium text-foreground">
-            ضريبة القيمة المضافة (%)
+            {t("mfg.vat")}
           </label>
           <Input
             type="number"
@@ -97,37 +100,37 @@ export default function ManufacturingCalculator({
 
       <div className="space-y-3 rounded-xl border border-border/50 bg-muted/30 p-4">
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">قيمة الذهب</span>
+          <span className="text-muted-foreground">{t("mfg.goldValue")}</span>
           <span className="text-foreground">
-            {breakdown.goldValue.toLocaleString("ar-EG", {
+            {breakdown.goldValue.toLocaleString(locale, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}{" "}
-            ج.م
+            {t("common.currency")}
           </span>
         </div>
         <div className="flex items-center justify-between text-sm">
-          <span className="text-muted-foreground">تكلفة التصنيع</span>
+          <span className="text-muted-foreground">{t("mfg.mfgCost")}</span>
           <span className="text-foreground">
-            {manufacturingCost.toLocaleString("ar-EG")} ج.م
+            {manufacturingCost.toLocaleString(locale)} {t("common.currency")}
           </span>
         </div>
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">
-            الضريبة ({vatPercent}%)
+            {t("mfg.vatLabel")} ({vatPercent}%)
           </span>
           <span className="text-foreground">
-            {breakdown.vatAmount.toLocaleString("ar-EG", {
+            {breakdown.vatAmount.toLocaleString(locale, {
               minimumFractionDigits: 2,
               maximumFractionDigits: 2,
             })}{" "}
-            ج.م
+            {t("common.currency")}
           </span>
         </div>
         <div className="border-t border-border/50" />
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-foreground">
-            السعر النهائي
+            {t("mfg.finalPrice")}
           </span>
           <AnimatePresence mode="wait">
             <motion.span
@@ -137,11 +140,11 @@ export default function ManufacturingCalculator({
               exit={{ opacity: 0, y: 10 }}
               className="font-mono text-lg font-bold text-gold"
             >
-              {breakdown.finalPrice.toLocaleString("ar-EG", {
+              {breakdown.finalPrice.toLocaleString(locale, {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })}{" "}
-              ج.م
+              {t("common.currency")}
             </motion.span>
           </AnimatePresence>
         </div>

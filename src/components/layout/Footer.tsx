@@ -3,27 +3,30 @@
 import Link from "next/link"
 import { Coins, Mail, MapPin, Globe } from "lucide-react"
 import { X } from "lucide-react"
+import { useLanguage } from "@/contexts/language-context"
 
 const socialLinks = [
   { platform: "Instagram", href: "https://www.instagram.com/im_notxyter?igsh=azJmZXN0cnZ1YWdz", icon: Globe },
   { platform: "X", href: "https://x.com/abdalrahmanelge", icon: X },
 ]
 
-const quickLinks = [
-  { href: "/", label: "الرئيسية" },
-  { href: "/charts", label: "الرسوم البيانية" },
-  { href: "/calculators", label: "الحاسبات" },
-  { href: "/news", label: "الأخبار" },
-  { href: "/compare", label: "المقارنة" },
-]
-
-const legalLinks = [
-  { href: "/privacy", label: "سياسة الخصوصية" },
-  { href: "/terms", label: "الشروط والأحكام" },
-  { href: "/contact", label: "تواصل معنا" },
-]
-
 export function Footer() {
+  const { lang, t } = useLanguage()
+
+  const quickLinks = [
+    { href: "/", label: t("nav.home") },
+    { href: "/charts", label: t("nav.charts") },
+    { href: "/calculators", label: t("nav.calculators") },
+    { href: "/news", label: t("nav.news") },
+    { href: "/compare", label: t("nav.compare") },
+  ]
+
+  const legalLinks = [
+    { href: "/privacy", label: lang === "ar" ? "سياسة الخصوصية" : "Privacy Policy" },
+    { href: "/terms", label: lang === "ar" ? "الشروط والأحكام" : "Terms of Service" },
+    { href: "/contact", label: t("nav.contact") },
+  ]
+
   return (
     <footer className="relative border-t border-border bg-card">
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-gold/50 to-transparent" />
@@ -35,18 +38,16 @@ export function Footer() {
               <div className="flex size-9 items-center justify-center rounded-xl bg-gold/10 text-gold">
                 <Coins className="size-5" />
               </div>
-              <span className="text-lg font-bold text-foreground">ذهب</span>
+              <span className="text-lg font-bold text-foreground">{t("footer.brand")}</span>
             </Link>
             <p className="text-sm leading-relaxed text-muted-foreground">
-              منصتك المتكاملة لمتابعة أسعار الذهب في مصر لحظة بلحظة. أسعار
-              دقيقة، تحليلات متقدمة، وأدوات ذكية لمساعدتك في اتخاذ قراراتك
-              الاستثمارية.
+              {t("footer.brandDesc")}
             </p>
           </div>
 
           <div>
             <h3 className="mb-4 text-sm font-semibold text-foreground">
-              روابط سريعة
+              {t("footer.quickLinks")}
             </h3>
             <ul className="space-y-2.5">
               {quickLinks.map((link) => (
@@ -64,7 +65,7 @@ export function Footer() {
 
           <div>
             <h3 className="mb-4 text-sm font-semibold text-foreground">
-              قانوني
+              {t("footer.legal")}
             </h3>
             <ul className="space-y-2.5">
               {legalLinks.map((link) => (
@@ -82,7 +83,7 @@ export function Footer() {
 
           <div>
             <h3 className="mb-4 text-sm font-semibold text-foreground">
-              تابعنا
+              {t("footer.followUs")}
             </h3>
             <ul className="space-y-3">
               {socialLinks.map((social) => {
@@ -109,7 +110,7 @@ export function Footer() {
               </li>
               <li className="flex items-start gap-2.5 text-sm text-muted-foreground list-none">
                 <MapPin className="size-4 shrink-0 text-gold" />
-                <span>كفر الشيخ، مصر</span>
+                <span>{t("contact.addressValue")}</span>
               </li>
             </div>
           </div>
@@ -118,10 +119,10 @@ export function Footer() {
         <div className="mt-10 border-t border-border pt-6">
           <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
             <p className="text-xs text-muted-foreground">
-              © {new Date().getFullYear()} ذهب. جميع الحقوق محفوظة.
+              © {new Date().getFullYear()} {t("footer.brand")} {t("footer.copyright")}
             </p>
             <p className="text-xs text-muted-foreground/60">
-              الأسعار لأغراض إعلامية فقط ولا تُعتبر نصيحة مالية.
+              {t("footer.disclaimer")}
             </p>
           </div>
         </div>

@@ -27,31 +27,22 @@ import {
   SheetClose,
 } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
+import { useLanguage } from "@/contexts/language-context"
 
 const navLinks = [
-  { href: "/", labelAr: "الرئيسية", labelEn: "Home", icon: Home },
-  { href: "/charts", labelAr: "الرسوم البيانية", labelEn: "Charts", icon: BarChart3 },
-  { href: "/calculators", labelAr: "الحاسبات", labelEn: "Calculators", icon: Calculator },
-  { href: "/news", labelAr: "الأخبار", labelEn: "News", icon: Newspaper },
-  { href: "/compare", labelAr: "المقارنة", labelEn: "Compare", icon: GitCompareArrows },
-  { href: "/search", labelAr: "البحث", labelEn: "Search", icon: Search },
+  { href: "/", key: "nav.home", icon: Home },
+  { href: "/charts", key: "nav.charts", icon: BarChart3 },
+  { href: "/calculators", key: "nav.calculators", icon: Calculator },
+  { href: "/news", key: "nav.news", icon: Newspaper },
+  { href: "/compare", key: "nav.compare", icon: GitCompareArrows },
+  { href: "/search", key: "nav.search", icon: Search },
 ]
 
 export function Navbar() {
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
   const [dark, setDark] = useState(true)
-  const [lang, setLang] = useState<"ar" | "en">("ar")
-
-  useEffect(() => {
-    const saved = localStorage.getItem("lang") as "ar" | "en" | null
-    if (saved) {
-      document.documentElement.lang = saved
-      document.documentElement.dir = saved === "ar" ? "rtl" : "ltr"
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- hydration from localStorage
-      setLang(saved)
-    }
-  }, [])
+  const { lang, setLang, t } = useLanguage()
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10)
@@ -66,11 +57,7 @@ export function Navbar() {
   }
 
   const toggleLang = () => {
-    const next = lang === "ar" ? "en" : "ar"
-    setLang(next)
-    localStorage.setItem("lang", next)
-    document.documentElement.lang = next
-    document.documentElement.dir = next === "ar" ? "rtl" : "ltr"
+    setLang(lang === "ar" ? "en" : "ar")
   }
 
   return (
@@ -91,7 +78,7 @@ export function Navbar() {
             <Coins className="size-5" />
           </div>
           <span className="text-lg font-bold tracking-tight text-foreground">
-            ذهب
+            {t("nav.brand")}
           </span>
         </Link>
 
@@ -111,7 +98,7 @@ export function Navbar() {
                 )}
               >
                 <Icon className="size-4" />
-                {lang === "ar" ? link.labelAr : link.labelEn}
+                {t(link.key)}
                 {isActive && (
                   <motion.div
                     layoutId="nav-indicator"
@@ -160,7 +147,7 @@ export function Navbar() {
                 <SheetHeader>
                   <SheetTitle className="flex items-center gap-2 text-gold">
                     <Coins className="size-5" />
-                    ذهب
+                    {t("nav.brand")}
                   </SheetTitle>
                 </SheetHeader>
                 <div className="flex flex-col gap-1 px-4">
@@ -183,7 +170,7 @@ export function Navbar() {
                         }
                       >
                         <Icon className="size-4" />
-                        {lang === "ar" ? link.labelAr : link.labelEn}
+                        {t(link.key)}
                       </SheetClose>
                     )
                   })}

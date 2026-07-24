@@ -1,5 +1,6 @@
 "use client"
 
+import { useMemo } from "react"
 import { motion } from "framer-motion"
 import {
   Shield,
@@ -9,41 +10,20 @@ import {
   Coins,
   Globe,
 } from "lucide-react"
-
-const features = [
-  {
-    icon: TrendingUp,
-    title: "أسعار لحظية",
-    description: "متابعة أسعار الذهب في مصر بشكل مباشر ودقيق كل دقيقة",
-  },
-  {
-    icon: Shield,
-    title: "موثوقية عالية",
-    description: "بيانات مأخوذة من مصادر رسمية وموثوقة في سوق الذهب المصري",
-  },
-  {
-    icon: Bell,
-    title: "تنبيهات ذكية",
-    description: "احصل على تنبيهات فورية عند وصول الذهب للسعر المستهدف",
-  },
-  {
-    icon: BarChart3,
-    title: "تحليلات متقدمة",
-    description: "رسوم بيانية وإحصائيات تساعدك على اتخاذ قرارات أفضل",
-  },
-  {
-    icon: Coins,
-    title: "حاسبة الذهب",
-    description: "احسب قيمة ذهبك بسهولة بجميع العيارات والعملات",
-  },
-  {
-    icon: Globe,
-    title: "دعم متعدد العملات",
-    description: "تتبع الأسعار بالجنيه المصري والدولار والريال واليورو",
-  },
-]
+import { useLanguage } from "@/contexts/language-context"
 
 export function AboutContent() {
+  const { t } = useLanguage()
+
+  const features = useMemo(() => [
+    { icon: TrendingUp, title: t("about.feature1Title"), description: t("about.feature1Desc") },
+    { icon: Shield, title: t("about.feature2Title"), description: t("about.feature2Desc") },
+    { icon: Bell, title: t("about.feature3Title"), description: t("about.feature3Desc") },
+    { icon: BarChart3, title: t("about.feature4Title"), description: t("about.feature4Desc") },
+    { icon: Coins, title: t("about.feature5Title"), description: t("about.feature5Desc") },
+    { icon: Globe, title: t("about.feature6Title"), description: t("about.feature6Desc") },
+  ], [t])
+
   return (
     <div className="min-h-screen">
       <section className="relative overflow-hidden px-4 py-24 sm:px-6 lg:px-8">
@@ -55,13 +35,10 @@ export function AboutContent() {
             transition={{ duration: 0.6 }}
           >
             <span className="mb-4 inline-block rounded-full border border-gold/20 bg-gold/10 px-4 py-1.5 text-sm font-medium text-gold">
-              من نحن
+              {t("about.badge")}
             </span>
             <h1 className="mt-6 text-4xl font-bold tracking-tight text-foreground sm:text-5xl lg:text-6xl">
-              منصة{" "}
-              <span className="bg-gradient-to-l from-gold to-gold-dark bg-clip-text text-transparent">
-                ذهب
-            </span>
+              {t("about.title")}
             </h1>
           </motion.div>
 
@@ -71,9 +48,7 @@ export function AboutContent() {
             transition={{ duration: 0.6, delay: 0.2 }}
             className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground"
           >
-            نقدم لكم منصة ذهب - بوابتك الرقمية لعالم الذهب في مصر. نسعى لتوفير
-            أدق وأحدث الأسعار لحظة بلحظة، مع أدوات ذكية تساعدك على اتخاذ أفضل
-            القرارات الاستثمارية في سوق الذهب.
+            {t("about.description")}
           </motion.p>
         </div>
       </section>
@@ -121,12 +96,10 @@ export function AboutContent() {
             <div className="pointer-events-none absolute -bottom-20 -left-20 h-60 w-60 rounded-full bg-gold/5" />
             <div className="relative">
               <h2 className="text-2xl font-bold text-foreground sm:text-3xl">
-                رؤيتنا
+                {t("about.visionTitle")}
               </h2>
               <p className="mx-auto mt-4 max-w-2xl text-muted-foreground leading-relaxed">
-                أن نكون المنصة الرقمية الأولى في مصر والشرق الأوسط لتقديم
-                معلومات الذهب الشاملة والدقيقة، مما يمكّن المستثمرين والمواطنين
-                من اتخاذ قرارات مدروسة وواعية حول استثماراتهم في الذهب.
+                {t("about.visionDesc")}
               </p>
             </div>
           </motion.div>

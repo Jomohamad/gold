@@ -26,7 +26,7 @@ export async function GET() {
         db.execute("SELECT * FROM announcements WHERE is_active = 1 ORDER BY priority DESC, created_at DESC"),
         db.execute("SELECT * FROM sections WHERE is_active = 1 ORDER BY sort_order ASC"),
         db.execute("SELECT * FROM homepage_blocks WHERE is_active = 1 ORDER BY sort_order ASC"),
-        db.execute("SELECT id, karat, buy_price, sell_price, unit, recorded_at FROM price_history ORDER BY recorded_at DESC LIMIT 200"),
+        db.execute("SELECT id, karat, buy_price, sell_price, unit, recorded_at FROM price_history ORDER BY recorded_at DESC LIMIT 2000"),
       ]);
 
     const settings: Record<string, string> = {};
