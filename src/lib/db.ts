@@ -259,6 +259,147 @@ async function fetchWithRetry(
   throw lastError ?? new Error(`Failed to fetch ${url}`);
 }
 
+interface BtcTableItem {
+  id: number;
+  formatted_name: string;
+  ask: string;
+  bid: string;
+}
+
+interface BtcApiResponse {
+  success?: boolean;
+  data?: {
+    obj?: {
+      table?: BtcTableItem[];
+      table_heads?: {
+        gold?: { ask: string };
+        silver?: { ask: string };
+      };
+    };
+  };
+}
+
+interface EgyptGoldPrices {
+  gold24Buy: number;
+  gold24Sell: number;
+  gold21Buy: number;
+  gold21Sell: number;
+  gold22Buy: number;
+  gold22Sell: number;
+  goldPoundBuy: number;
+  goldPoundSell: number;
+  goldOunceBuy: number;
+  goldOunceSell: number;
+  silverPerGramEgp: number;
+  karatPrices: Record<string, { buy: number; sell: number }>;
+}
+
+async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
+  const url = "https://bulliontradingcenter.com/wp-admin/admin-ajax.php";
+
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "action=btc_get_stock_ajax",
+      signal: AbortSignal.timeout(15000),
+    });
+
+    console.log("[fetchEgyptGoldPrices] BTC API ->", res.status);
+
+    if (!res.ok) return null;
+
+    const json = (await res.json()) as BtcApiResponse;
+
+    if (!json.success || !json.data?.obj?.table) return null;
+
+    const table = json.data.obj.table;
+    const heads = json.data.obj.table_heads;
+
+    const gold24Item = table.find((i) => i.formatted_name.includes("24K"));
+    const gold21Item = table.find((i) => i.formatted_name.includes("21K"));
+    const poundItem = table.find((i) => i.formatted_name === "Gold Pound");
+    const ounceItem = table.find((i) => i.formatted_name === "Gold Ounce");
+
+    const silverSpotUsd = parseFloat(heads?.silver?.ask ?? "0");
+
+    if (!gold24Item) {
+      console.error("[fetchEgyptGoldPrices] 24K item not found in BTC response");
+      return null;
+    }
+
+    const gold24Sell = parseFloat(gold24Item.ask);
+    const gold24Buy = parseFloat(gold24Item.bid);
+    const gold21Sell = gold21Item ? parseFloat(gold21Item.ask) : gold24Sell * KARAT_PURITY["21K"];
+    const gold21Buy = gold21Item ? parseFloat(gold21Item.bid) : gold24Buy * KARAT_PURITY["21K"];
+    const gold22Sell = gold24Sell * (KARAT_PURITY["22K"] / KARAT_PURITY["24K"]);
+    const gold22Buy = gold24Buy * (KARAT_PURITY["22K"] / KARAT_PURITY["24K"]);
+
+    console.log("[fetchEgyptGoldPrices] 24K sell:", gold24Sell, "21K sell:", gold21Sell, "22K sell:", gold22Sell.toFixed(2));
+
+    const karatPrices: Record<string, { buy: number; sell: number }> = {};
+
+    for (const [karat, purity] of Object.entries(KARAT_PURITY)) {
+      if (karat === "24K") {
+        karatPrices[karat] = { buy: gold24Buy, sell: gold24Sell };
+      } else if (karat === "21K") {
+        karatPrices[karat] = { buy: gold21Buy, sell: gold21Sell };
+      } else if (karat === "22K") {
+        karatPrices[karat] = { buy: gold22Buy, sell: gold22Sell };
+      } else {
+        karatPrices[karat] = {
+          buy: Math.round(gold24Buy * purity * 100) / 100,
+          sell: Math.round(gold24Sell * purity * 100) / 100,
+        };
+      }
+    }
+
+    const poundSell = poundItem ? parseFloat(poundItem.ask) : gold21Sell * COIN_WEIGHTS_GRAMS.pound;
+    const poundBuy = poundItem ? parseFloat(poundItem.bid) : gold21Buy * COIN_WEIGHTS_GRAMS.pound;
+
+    const ounceSell = ounceItem ? parseFloat(ounceItem.ask) : gold24Sell * TROY_OZ_GRAMS;
+    const ounceBuy = ounceItem ? parseFloat(ounceItem.bid) : gold24Buy * TROY_OZ_GRAMS;
+
+    let silverPerGramEgp: number;
+    if (silverSpotUsd > 0) {
+      const goldSpotUsd = parseFloat(heads?.gold?.ask ?? "0");
+      if (goldSpotUsd > 0) {
+        const egpRate = (gold24Sell * TROY_OZ_GRAMS) / goldSpotUsd;
+        silverPerGramEgp = Math.round((silverSpotUsd * egpRate / TROY_OZ_GRAMS) * 100) / 100;
+      } else {
+        silverPerGramEgp = Math.round(gold24Sell * 0.01 * 100) / 100;
+      }
+    } else {
+      silverPerGramEgp = Math.round(gold24Sell * 0.01 * 100) / 100;
+    }
+
+    console.log("[fetchEgyptGoldPrices] Pound sell:", poundSell, "Ounce sell:", ounceSell, "Silver/gram:", silverPerGramEgp);
+
+    return {
+      gold24Buy,
+      gold24Sell,
+      gold21Buy,
+      gold21Sell,
+      gold22Buy,
+      gold22Sell,
+      goldPoundBuy: poundBuy,
+      goldPoundSell: poundSell,
+      goldOunceBuy: ounceBuy,
+      goldOunceSell: ounceSell,
+      silverPerGramEgp,
+      karatPrices,
+    };
+  } catch (e) {
+    console.error("[fetchEgyptGoldPrices] BTC API failed:", {
+      url,
+      message: (e as Error).message,
+      timestamp: new Date().toISOString(),
+    });
+  }
+
+  return null;
+}
+
 interface MetalPrices {
   goldPerOzUsd: number;
   silverPerOzUsd: number;
@@ -270,7 +411,7 @@ async function fetchMetalPrices(): Promise<MetalPrices | null> {
 
   try {
     const res = await fetchWithRetry(url);
-    const data = await res.json() as Record<string, Record<string, number>>;
+    const data = (await res.json()) as Record<string, Record<string, number>>;
 
     const xau = data?.usd?.xau;
     const xag = data?.usd?.xag;
@@ -304,7 +445,7 @@ async function fetchMetalPrices(): Promise<MetalPrices | null> {
   const fallbackUrl = "https://open.er-api.com/v6/latest/USD";
   try {
     const res = await fetchWithRetry(fallbackUrl);
-    const data = await res.json() as { rates?: { EGP?: number } };
+    const data = (await res.json()) as { rates?: { EGP?: number } };
     const egp = data?.rates?.EGP;
 
     if (typeof egp !== "number" || egp <= 0) {
@@ -353,31 +494,61 @@ export async function fetchLivePrices(): Promise<boolean> {
       return true;
     }
 
-    const metals = await fetchMetalPrices();
+    const egyptPrices = await fetchEgyptGoldPrices();
 
-    if (!metals) {
-      console.error("[fetchLivePrices] Failed to obtain metal prices from any source");
-      return false;
+    let karatPrices: Record<string, { buy: number; sell: number }>;
+    let poundBuy: number;
+    let poundSell: number;
+    let halfPoundBuy: number;
+    let halfPoundSell: number;
+    let quarterPoundBuy: number;
+    let quarterPoundSell: number;
+    let ounceBuy: number;
+    let ounceSell: number;
+    let silverPerGramEgp: number;
+
+    if (egyptPrices) {
+      console.log("[fetchLivePrices] Using Egyptian market prices from BTC (Bullion Trading Center)");
+      karatPrices = egyptPrices.karatPrices;
+      poundBuy = egyptPrices.goldPoundBuy;
+      poundSell = egyptPrices.goldPoundSell;
+      halfPoundBuy = Math.round(poundBuy * (COIN_WEIGHTS_GRAMS.half_pound / COIN_WEIGHTS_GRAMS.pound) * 100) / 100;
+      halfPoundSell = Math.round(poundSell * (COIN_WEIGHTS_GRAMS.half_pound / COIN_WEIGHTS_GRAMS.pound) * 100) / 100;
+      quarterPoundBuy = Math.round(poundBuy * (COIN_WEIGHTS_GRAMS.quarter_pound / COIN_WEIGHTS_GRAMS.pound) * 100) / 100;
+      quarterPoundSell = Math.round(poundSell * (COIN_WEIGHTS_GRAMS.quarter_pound / COIN_WEIGHTS_GRAMS.pound) * 100) / 100;
+      ounceBuy = egyptPrices.goldOunceBuy;
+      ounceSell = egyptPrices.goldOunceSell;
+      silverPerGramEgp = egyptPrices.silverPerGramEgp;
+    } else {
+      console.log("[fetchLivePrices] BTC unavailable, falling back to CDN API calculation");
+      const metals = await fetchMetalPrices();
+      if (!metals || metals.goldPerOzUsd <= 0) {
+        console.error("[fetchLivePrices] All price sources failed, aborting update");
+        return false;
+      }
+
+      const goldPerGramEgp = (metals.goldPerOzUsd * metals.usdEgp) / TROY_OZ_GRAMS;
+      silverPerGramEgp = metals.silverPerOzUsd > 0
+        ? (metals.silverPerOzUsd * metals.usdEgp) / TROY_OZ_GRAMS
+        : goldPerGramEgp * 0.01;
+
+      console.log("[fetchLivePrices] XAU/USD:", metals.goldPerOzUsd.toFixed(2), "USD/EGP:", metals.usdEgp.toFixed(2), "Gold/gram EGP:", goldPerGramEgp.toFixed(2));
+
+      karatPrices = {};
+      for (const [karat, purity] of Object.entries(KARAT_PURITY)) {
+        const buy = Math.round(goldPerGramEgp * purity * 100) / 100;
+        karatPrices[karat] = { buy, sell: Math.round(buy * 1.01 * 100) / 100 };
+      }
+
+      poundBuy = Math.round(goldPerGramEgp * COIN_WEIGHTS_GRAMS.pound * 100) / 100;
+      poundSell = Math.round(poundBuy * 1.01 * 100) / 100;
+      halfPoundBuy = Math.round(goldPerGramEgp * COIN_WEIGHTS_GRAMS.half_pound * 100) / 100;
+      halfPoundSell = Math.round(halfPoundBuy * 1.01 * 100) / 100;
+      quarterPoundBuy = Math.round(goldPerGramEgp * COIN_WEIGHTS_GRAMS.quarter_pound * 100) / 100;
+      quarterPoundSell = Math.round(quarterPoundBuy * 1.01 * 100) / 100;
+      ounceBuy = Math.round(goldPerGramEgp * TROY_OZ_GRAMS * 100) / 100;
+      ounceSell = Math.round(ounceBuy * 1.01 * 100) / 100;
     }
-
-    if (metals.goldPerOzUsd <= 0) {
-      console.error("[fetchLivePrices] Gold price unavailable from primary source, using fallback EGP only");
-    }
-
-    const goldPerGramEgp = metals.goldPerOzUsd > 0
-      ? (metals.goldPerOzUsd * metals.usdEgp) / TROY_OZ_GRAMS
-      : 0;
-
-    const silverPerGramEgp = metals.silverPerOzUsd > 0
-      ? (metals.silverPerOzUsd * metals.usdEgp) / TROY_OZ_GRAMS
-      : goldPerGramEgp * 0.01;
-
-    if (goldPerGramEgp <= 0) {
-      console.error("[fetchLivePrices] Computed gold/gram EGP is <= 0, aborting update");
-      return false;
-    }
-
-    console.log("[fetchLivePrices] XAU/USD:", metals.goldPerOzUsd.toFixed(2), "USD/EGP:", metals.usdEgp.toFixed(2), "Gold/gram EGP:", goldPerGramEgp.toFixed(2));
 
     const now = new Date().toISOString();
 
@@ -390,57 +561,33 @@ export async function fetchLivePrices(): Promise<boolean> {
     const updateStmts: { sql: string; args: (string | number)[] }[] = [];
     const historyStmts: { sql: string; args: (string | number)[] }[] = [];
 
-    for (const [karat, purity] of Object.entries(KARAT_PURITY)) {
-      const buy = Math.round(goldPerGramEgp * purity * 100) / 100;
-      const sell = Math.round(buy * 1.01 * 100) / 100;
-
+    function upsertPrice(karat: string, buy: number, sell: number, unit: string) {
       updateStmts.push({
         sql: "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = ?",
-        args: [buy, sell, now, karat]
+        args: [buy, sell, now, karat],
       });
 
       const prevSell = currentPrices.get(karat);
       if (prevSell === undefined || Math.abs(prevSell - sell) > 0.01) {
         historyStmts.push({
-          sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, 'gram', ?)",
-          args: [karat, buy, sell, now]
+          sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, ?, ?)",
+          args: [karat, buy, sell, unit, now],
         });
       }
     }
 
-    for (const [coin, weight] of Object.entries(COIN_WEIGHTS_GRAMS)) {
-      const buy = Math.round(goldPerGramEgp * weight * 100) / 100;
-      const sell = Math.round(buy * 1.01 * 100) / 100;
-
-      updateStmts.push({
-        sql: "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = ?",
-        args: [buy, sell, now, coin]
-      });
-
-      const prevSell = currentPrices.get(coin);
-      if (prevSell === undefined || Math.abs(prevSell - sell) > 0.01) {
-        historyStmts.push({
-          sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, 'coin', ?)",
-          args: [coin, buy, sell, now]
-        });
-      }
+    for (const [karat, prices] of Object.entries(karatPrices)) {
+      upsertPrice(karat, prices.buy, prices.sell, "gram");
     }
+
+    upsertPrice("pound", poundBuy, poundSell, "coin");
+    upsertPrice("half_pound", halfPoundBuy, halfPoundSell, "coin");
+    upsertPrice("quarter_pound", quarterPoundBuy, quarterPoundSell, "coin");
+    upsertPrice("ounce", ounceBuy, ounceSell, "coin");
 
     const silverBuy = Math.round(silverPerGramEgp * 100) / 100;
     const silverSell = Math.round(silverBuy * 1.05 * 100) / 100;
-
-    updateStmts.push({
-      sql: "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = 'silver'",
-      args: [silverBuy, silverSell, now]
-    });
-
-    const prevSilverSell = currentPrices.get("silver");
-    if (prevSilverSell === undefined || Math.abs(prevSilverSell - silverSell) > 0.01) {
-      historyStmts.push({
-        sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES ('silver', ?, ?, 'gram', ?)",
-        args: [silverBuy, silverSell, now]
-      });
-    }
+    upsertPrice("silver", silverBuy, silverSell, "gram");
 
     if (updateStmts.length > 0) {
       await db.batch(updateStmts, "write");
