@@ -207,60 +207,75 @@ export async function seedDefaultData(): Promise<void> {
   }
 }
 
+export async function shouldFetchLivePrices(): Promise<boolean> {
+  const db = getDb();
+  try {
+    const result = await db.execute(
+      "SELECT MAX(updated_at) as last_update FROM gold_prices"
+    );
+    const lastUpdate = (result.rows[0] as AnyRecord | undefined)?.last_update as string | null;
+    if (!lastUpdate) return true;
+    const elapsed = Date.now() - new Date(lastUpdate).getTime();
+    return elapsed > 60_000;
+  } catch {
+    return true;
+  }
+}
+
 export async function fetchLivePrices(): Promise<boolean> {
   const db = getDb();
 
   try {
+    if (!(await shouldFetchLivePrices())) {
+      console.log("[fetchLivePrices] Skipping - prices updated less than 60s ago");
+      return true;
+    }
+
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 8000);
+    const timeout = setTimeout(() => controller.abort(), 10000);
 
-    let goldData: { price?: number; price_24k?: number } | null = null;
+    let goldPrice24k: number | null = null;
+
     try {
-      const res = await fetch(
-        "https://goldapi.io/api/XAU/EGP",
-        {
-          headers: { "x-access-token": "goldapi-demo" },
-          signal: controller.signal,
+      const res = await fetch("https://goldapi.io/api/XAU/EGP", {
+        headers: { "x-access-token": "goldapi-demo" },
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        const data: { price?: number } = await res.json();
+        if (data.price && data.price > 0) {
+          goldPrice24k = data.price;
+          console.log("[fetchLivePrices] goldapi.io price:", goldPrice24k);
         }
-      );
-      if (res.ok) goldData = await res.json();
-    } catch {}
+      } else {
+        console.error("[fetchLivePrices] goldapi.io status:", res.status, res.statusText);
+      }
+    } catch (e) {
+      console.error("[fetchLivePrices] goldapi.io error:", (e as Error).message);
+    }
 
-    let goldApiData: { price?: number; price_24k?: number } | null = null;
+    let usdEgp = 0;
     try {
-      const res = await fetch(
-        "https://www.goldapi.io/api/XAU/EGP",
-        {
-          headers: { "x-access-token": "goldapi-demo" },
-          signal: controller.signal,
-        }
-      );
-      if (res.ok) goldApiData = await res.json();
-    } catch {}
-
-    let erData: { rates?: { EGP?: number; XAG?: number } } | null = null;
-    try {
-      const res = await fetch(
-        "https://api.exchangerate-api.com/v4/latest/USD",
-        { signal: controller.signal }
-      );
-      if (res.ok) erData = await res.json();
-    } catch {}
+      const res = await fetch("https://api.exchangerate-api.com/v4/latest/USD", {
+        signal: controller.signal,
+      });
+      if (res.ok) {
+        const data: { rates?: { EGP?: number; XAG?: number } } = await res.json();
+        usdEgp = data?.rates?.EGP ?? 0;
+        console.log("[fetchLivePrices] USD/EGP rate:", usdEgp);
+      } else {
+        console.error("[fetchLivePrices] exchangerate-api status:", res.status);
+      }
+    } catch (e) {
+      console.error("[fetchLivePrices] exchangerate-api error:", (e as Error).message);
+    }
 
     clearTimeout(timeout);
 
-    const usdEgp =
-      erData?.rates?.EGP ||
-      goldData?.price_24k
-        ? undefined
-        : 50;
-
-    const price24k =
-      goldData?.price ||
-      goldApiData?.price ||
-      (usdEgp ? usdEgp * 3000 / usdEgp : null);
-
-    if (!price24k) return false;
+    if (!goldPrice24k) {
+      console.error("[fetchLivePrices] No gold price obtained from any source");
+      return false;
+    }
 
     const now = new Date().toISOString();
     const karatMap: Record<string, number> = {
@@ -283,7 +298,7 @@ export async function fetchLivePrices(): Promise<boolean> {
     };
 
     for (const [karat, purity] of Object.entries(karatMap)) {
-      const buy = Math.round(price24k * purity * 100) / 100;
+      const buy = Math.round(goldPrice24k * purity * 100) / 100;
       const sell = Math.round(buy * 1.01 * 100) / 100;
       await db.execute(
         "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = ?",
@@ -296,7 +311,7 @@ export async function fetchLivePrices(): Promise<boolean> {
     }
 
     for (const [coin, weight] of Object.entries(coinWeights)) {
-      const buy = Math.round(price24k * (weight / 31.1035) * 100) / 100;
+      const buy = Math.round(goldPrice24k * (weight / 31.1035) * 100) / 100;
       const sell = Math.round(buy * 1.01 * 100) / 100;
       await db.execute(
         "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = ?",
@@ -308,9 +323,10 @@ export async function fetchLivePrices(): Promise<boolean> {
       );
     }
 
-    const silverPrice = usdEgp
-      ? Math.round(((erData?.rates?.XAG ? erData.rates.XAG : 0.035) * usdEgp * 100) / 100)
-      : 3.5;
+    const silverOzUsd = 32.5;
+    const silverPrice = usdEgp > 0
+      ? Math.round(silverOzUsd * usdEgp / 31.1035 * 100) / 100
+      : Math.round(goldPrice24k * 0.01 * 100) / 100;
     await db.execute(
       "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = 'silver'",
       [silverPrice, Math.round(silverPrice * 1.05 * 100) / 100, now]
@@ -320,8 +336,10 @@ export async function fetchLivePrices(): Promise<boolean> {
       [silverPrice, Math.round(silverPrice * 1.05 * 100) / 100, now]
     );
 
+    console.log("[fetchLivePrices] Prices updated successfully at", now);
     return true;
-  } catch {
+  } catch (error) {
+    console.error("[fetchLivePrices] Unexpected error:", (error as Error).message);
     return false;
   }
 }

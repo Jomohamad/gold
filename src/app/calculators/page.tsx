@@ -6,7 +6,7 @@ import GoldCalculator from "@/components/calculators/GoldCalculator";
 import ManufacturingCalculator from "@/components/calculators/ManufacturingCalculator";
 import UsedGoldCalculator from "@/components/calculators/UsedGoldCalculator";
 import InvestmentCalculator from "@/components/calculators/InvestmentCalculator";
-import { getDb, initDb, seedDefaultData } from "@/lib/db";
+import { getDb, initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
 
 export const metadata: Metadata = {
   title: "الحاسبات",
@@ -18,6 +18,7 @@ async function getPrices() {
   try {
     await initDb();
     await seedDefaultData();
+    await fetchLivePrices().catch(() => {});
     const db = getDb();
     const result = await db.execute(
       "SELECT karat, buy_price, sell_price FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"

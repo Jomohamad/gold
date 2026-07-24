@@ -1,7 +1,9 @@
 import { NextResponse } from "next/server";
-import { getDb, initDb, seedDefaultData } from "@/lib/db";
+import { getDb, initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
 
 let initialized = false;
+
+export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
@@ -10,6 +12,10 @@ export async function GET() {
       await seedDefaultData();
       initialized = true;
     }
+
+    await fetchLivePrices().catch((err) => {
+      console.error("[API /prices] fetchLivePrices failed:", (err as Error).message);
+    });
 
     const db = getDb();
 
@@ -20,7 +26,7 @@ export async function GET() {
         db.execute("SELECT * FROM announcements WHERE is_active = 1 ORDER BY priority DESC, created_at DESC"),
         db.execute("SELECT * FROM sections WHERE is_active = 1 ORDER BY sort_order ASC"),
         db.execute("SELECT * FROM homepage_blocks WHERE is_active = 1 ORDER BY sort_order ASC"),
-        db.execute("SELECT id, karat, buy_price, sell_price, unit, recorded_at FROM price_history ORDER BY recorded_at DESC LIMIT 120"),
+        db.execute("SELECT id, karat, buy_price, sell_price, unit, recorded_at FROM price_history ORDER BY recorded_at DESC LIMIT 200"),
       ]);
 
     const settings: Record<string, string> = {};

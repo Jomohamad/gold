@@ -1,14 +1,12 @@
 "use client"
 
 import Link from "next/link"
-import { Coins, Mail, MapPin, Globe, Share, Play } from "lucide-react"
+import { Coins, Mail, MapPin, Globe } from "lucide-react"
 import { X } from "lucide-react"
 
 const socialLinks = [
   { platform: "Instagram", href: "https://www.instagram.com/im_notxyter?igsh=azJmZXN0cnZ1YWdz", icon: Globe },
-  { platform: "Facebook", href: "#", icon: Share },
-  { platform: "YouTube", href: "#", icon: Play },
-  { platform: "X", href: "#", icon: X },
+  { platform: "X", href: "https://x.com/abdalrahmanelge", icon: X },
 ]
 
 const quickLinks = [

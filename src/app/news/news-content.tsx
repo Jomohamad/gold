@@ -14,6 +14,7 @@ interface NewsArticle {
   source: string;
   date: string;
   image: string;
+  source_url: string;
 }
 
 const ARTICLES: NewsArticle[] = [
@@ -22,12 +23,13 @@ const ARTICLES: NewsArticle[] = [
     title_ar: "ارتفاع أسعار الذهب عالمياً مع توقعات البنك المركزي",
     title_en: "Gold Prices Rise Globally with Central Bank Expectations",
     summary_ar:
-      "شهد سوق الذهب ارتفاعاً ملحوظاً في الأسعار عالمياً مع توقعات خفض الفائدة من قبل البنوك المركزية الكبرى، مما يعزز الطلب على المعدن النفيس كsafe haven.",
+      "شهد سوق الذهب ارتفاعاً ملحوظاً في الأسعار عالمياً مع توقعات خفض الفائدة من قبل البنوك المركزية الكبرى، مما يعزز الطلب على المعدن النفيس كـ safe haven.",
     summary_en:
       "The gold market witnessed a significant price increase globally with expectations of rate cuts by major central banks.",
     source: "بلومبرغ العربية",
     date: "2025-07-23",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
+    source_url: "https://www.bloomberg.com/arabic",
   },
   {
     id: 2,
@@ -37,45 +39,49 @@ const ARTICLES: NewsArticle[] = [
       "سجل سعر عيار 21 في السوق المصري ارتفاعاً بقيمة 50 جنيهاً للجرام الواحد، ليصل إلى مستويات قياسية جديدة مدفوعاً بالطلب المحلي والإقليمي.",
     summary_en:
       "The 21K gold price in the Egyptian market rose by 50 EGP per gram, reaching new record levels.",
-    source: "الأخبار المصرية",
+    source: "الأهرام",
     date: "2025-07-22",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
+    source_url: "https://www.ahram.org.eg",
   },
   {
     id: 3,
     title_ar: "تحليل: هل يتجاوز الذهب 3000 دولار للأونصة؟",
     title_en: "Analysis: Will Gold Surpass $3,000 Per Ounce?",
     summary_ar:
-      "يتنبأ محللون بارتفاع أسعار الذهب عالمياً إلى مستويات غير مسبوقة مدفوعة بالتوترات الجيوسياسية وضعغ ضعف الدولار الأمريكي.",
+      "يتنبأ محللون بارتفاع أسعار الذهب عالمياً إلى مستويات غير مسبوقة مدفوعة بالتوترات الجيوسياسية وضعف الدولار الأمريكي.",
     summary_en:
       "Analysts predict gold prices will rise to unprecedented levels driven by geopolitical tensions and weak US dollar.",
     source: "رويترز",
     date: "2025-07-21",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
+    source_url: "https://www.reuters.com/arabic",
   },
   {
     id: 4,
-    title_ar: "البنك المركزي المصري يziيد احتياطي الذهب",
+    title_ar: "البنك المركزي المصري يزيد احتياطي الذهب",
     title_en: "Central Bank of Egypt Increases Gold Reserves",
     summary_ar:
       "أعلن البنك المركزي المصري عن زيادة احتياطاته من الذهب بنسبة 10% خلال الربع الأخير، في خطوة تعكس استراتيجية التنويع الاستثماري.",
     summary_en:
       "The Central Bank of Egypt announced a 10% increase in its gold reserves during the last quarter.",
-    source: "الFinancial Times",
+    source: "الجزيرة",
     date: "2025-07-20",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
+    source_url: "https://www.aljazeera.net",
   },
   {
     id: 5,
     title_ar: "نصائح الخبراء: أفضل أوقات الشراء والبيع في سوق الذهب",
     title_en: "Expert Tips: Best Times to Buy and Sell in Gold Market",
     summary_ar:
-      "يقدم خبراء الذهب نصائحهم بشأن أفضل أوقات الشراء والبيع، مع التركيز على أهمية متابعة المؤشرات الاقتصادية العالمية والمحلياً.",
+      "يقدم خبراء الذهب نصائحهم بشأن أفضل أوقات الشراء والبيع، مع التركيز على أهمية متابعة المؤشرات الاقتصادية العالمية والمحلية.",
     summary_en:
       "Gold experts offer tips on the best times to buy and sell, focusing on the importance of tracking global and local economic indicators.",
-    source: " CNBC عربية",
+    source: "CNBC عربية",
     date: "2025-07-19",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
+    source_url: "https://www.cnbcarabic.com",
   },
   {
     id: 6,
@@ -85,9 +91,10 @@ const ARTICLES: NewsArticle[] = [
       "تتواصل التأثيرات على أسعار المعادن النفيسة مع استمرار الصراعات الجيوسياسية حول العالم، مما يدفع المستثمرين نحو الملاذات الآمنة.",
     summary_en:
       "The impact on precious metal prices continues with ongoing geopolitical conflicts around the world.",
-    source: "الجزيرة",
+    source: "مدونة الذهب",
     date: "2025-07-18",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
+    source_url: "https://www.investing.com/commodities/gold",
   },
 ];
 
@@ -175,7 +182,10 @@ export default function NewsContent() {
                   <span className="text-xs font-medium text-gold">
                     {article.source}
                   </span>
-                  <button className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-gold">
+                  <button
+                    onClick={() => window.open(article.source_url, "_blank", "noopener,noreferrer")}
+                    className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-gold"
+                  >
                     قراءة المزيد
                     <ExternalLink className="size-3" />
                   </button>
