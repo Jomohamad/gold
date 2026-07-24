@@ -15,14 +15,14 @@ import PriceChart from "@/components/charts/PriceChart";
 import { useGoldPrices } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 
-const TIME_FILTER_KEYS = [
-  { key: "charts.filter24h", value: "24h", hours: 24 },
-  { key: "charts.filter7d", value: "7d", hours: 168 },
-  { key: "charts.filter30d", value: "30d", hours: 720 },
-  { key: "charts.filter3m", value: "3m", hours: 2160 },
-  { key: "charts.filter6m", value: "6m", hours: 4320 },
-  { key: "charts.filter1y", value: "1y", hours: 8760 },
-  { key: "charts.filterAll", value: "all", hours: 0 },
+const TIME_FILTERS = [
+  { key: "charts.filter24h", value: "24h", ms: 24 * 3_600_000 },
+  { key: "charts.filter7d", value: "7d", ms: 7 * 24 * 3_600_000 },
+  { key: "charts.filter30d", value: "30d", ms: 30 * 24 * 3_600_000 },
+  { key: "charts.filter3m", value: "3m", ms: 90 * 24 * 3_600_000 },
+  { key: "charts.filter6m", value: "6m", ms: 180 * 24 * 3_600_000 },
+  { key: "charts.filter1y", value: "1y", ms: 365 * 24 * 3_600_000 },
+  { key: "charts.filterAll", value: "all", ms: 0 },
 ] as const;
 
 export default function ChartsPageClient() {
@@ -34,8 +34,8 @@ export default function ChartsPageClient() {
   const chartRef = useRef<HTMLDivElement>(null);
   const locale = lang === "ar" ? "ar-EG" : "en-US";
 
-  const TIME_FILTERS = useMemo(
-    () => TIME_FILTER_KEYS.map((f) => ({ ...f, label: t(f.key) })),
+  const filterLabels = useMemo(
+    () => Object.fromEntries(TIME_FILTERS.map((f) => [f.value, t(f.key)])),
     [t]
   );
 
@@ -44,15 +44,15 @@ export default function ChartsPageClient() {
     return () => clearInterval(interval);
   }, []);
 
-  const allHistory = pricesData?.priceHistory ?? [];
+  const allHistory = useMemo(() => pricesData?.priceHistory ?? [], [pricesData?.priceHistory]);
 
-  const filteredHistory = allHistory.filter((item) => {
-    if (activeFilter === "all") return true;
+  const filteredHistory = useMemo(() => {
+    if (activeFilter === "all") return allHistory;
     const filter = TIME_FILTERS.find((f) => f.value === activeFilter);
-    if (!filter) return true;
-    const cutoff = now - filter.hours * 3600000;
-    return new Date(item.recorded_at).getTime() >= cutoff;
-  });
+    if (!filter || filter.ms === 0) return allHistory;
+    const cutoff = now - filter.ms;
+    return allHistory.filter((item) => new Date(item.recorded_at).getTime() >= cutoff);
+  }, [allHistory, activeFilter, now]);
 
   const toggleFullscreen = useCallback(() => {
     if (!document.fullscreenElement) {
@@ -159,7 +159,7 @@ export default function ChartsPageClient() {
                   : "glass text-muted-foreground hover:text-foreground"
               }`}
             >
-              {filter.label}
+              {filterLabels[filter.value]}
             </button>
           ))}
         </div>
@@ -181,25 +181,32 @@ export default function ChartsPageClient() {
           <>
             <Card ref={chartRef} className="glass overflow-hidden">
               <CardContent>
-                {filteredHistory.length > 0 ? (
-                  <PriceChart key={activeFilter} data={filteredHistory} karats={["24K", "22K", "21K", "18K"]} />
-                ) : allHistory.length > 0 ? (
-                  <div>
-                    <div className="mb-3 rounded-lg border border-gold/20 bg-gold/5 px-4 py-2 text-xs text-gold">
-                      {t("charts.noDataFilter")}
-                    </div>
-                    <PriceChart key={`all-${activeFilter}`} data={allHistory} karats={["24K", "22K", "21K", "18K"]} />
-                  </div>
-                ) : (
+                {allHistory.length === 0 ? (
                   <div className="flex flex-col items-center justify-center py-16">
                     <TrendingUp className="size-12 text-muted-foreground/40 mb-4" />
                     <p className="text-muted-foreground">
-                      {isFetching ? t("common.loading") : t("charts.noData")}
+                      {isFetching ? t("common.loading") : "No historical data available"}
                     </p>
                     <p className="text-xs text-muted-foreground/60 mt-2">
                       {t("charts.noDataDesc")}
                     </p>
                   </div>
+                ) : filteredHistory.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center py-16">
+                    <TrendingUp className="size-12 text-muted-foreground/40 mb-4" />
+                    <p className="text-muted-foreground">
+                      {t("charts.noDataFilter")}
+                    </p>
+                    <p className="text-xs text-muted-foreground/60 mt-2">
+                      {t("charts.noDataFilterDesc")}
+                    </p>
+                  </div>
+                ) : (
+                  <PriceChart
+                    key={activeFilter}
+                    data={filteredHistory}
+                    karats={["24K", "22K", "21K", "18K"]}
+                  />
                 )}
               </CardContent>
             </Card>

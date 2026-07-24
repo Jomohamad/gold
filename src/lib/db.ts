@@ -561,14 +561,30 @@ export async function fetchLivePrices(): Promise<boolean> {
     const updateStmts: { sql: string; args: (string | number)[] }[] = [];
     const historyStmts: { sql: string; args: (string | number)[] }[] = [];
 
+    const lastHistoryResult = await db.execute(
+      "SELECT karat, sell_price, recorded_at FROM price_history WHERE id IN (SELECT MAX(id) FROM price_history GROUP BY karat)"
+    );
+    const lastHistory = new Map<string, { sell: number; at: number }>();
+    for (const row of lastHistoryResult.rows) {
+      lastHistory.set(row.karat as string, {
+        sell: Number(row.sell_price),
+        at: new Date(row.recorded_at as string).getTime(),
+      });
+    }
+
+    const nowMs = Date.now();
+
     function upsertPrice(karat: string, buy: number, sell: number, unit: string) {
       updateStmts.push({
         sql: "UPDATE gold_prices SET buy_price = ?, sell_price = ?, updated_at = ? WHERE karat = ?",
         args: [buy, sell, now, karat],
       });
 
-      const prevSell = currentPrices.get(karat);
-      if (prevSell === undefined || Math.abs(prevSell - sell) > 0.01) {
+      const prev = lastHistory.get(karat);
+      const priceChanged = !prev || Math.abs(prev.sell - sell) > 0.01;
+      const tooMuchTimePassed = !prev || (nowMs - prev.at) >= 60_000;
+
+      if (priceChanged || tooMuchTimePassed) {
         historyStmts.push({
           sql: "INSERT INTO price_history (karat, buy_price, sell_price, unit, recorded_at) VALUES (?, ?, ?, ?, ?)",
           args: [karat, buy, sell, unit, now],
