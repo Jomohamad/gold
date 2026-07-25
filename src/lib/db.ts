@@ -17,9 +17,16 @@ function normalizeRows(rows: RowData[]): AnyRecord[] {
 
 export function getDb(): LibsqlClient {
   if (!db) {
+    const url = process.env.TURSO_DATABASE_URL;
+    if (!url) {
+      throw new Error(
+        "Missing TURSO_DATABASE_URL environment variable. " +
+        "Add it to your .env.local file or to Vercel project settings."
+      );
+    }
     const client = createClient({
-      url: process.env.TURSO_DATABASE_URL!,
-      authToken: process.env.TURSO_AUTH_TOKEN,
+      url,
+      authToken: process.env.TURSO_AUTH_TOKEN || undefined,
     });
 
     const originalExecute = client.execute.bind(client);
