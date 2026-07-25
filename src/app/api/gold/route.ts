@@ -18,7 +18,12 @@ export async function GET() {
 
     const cached = getCache(CACHE_KEY);
     if (cached) {
-      return NextResponse.json(cached, { headers: { "X-Cache": "HIT" } });
+      return NextResponse.json(cached, {
+        headers: {
+          "X-Cache": "HIT",
+          "Cache-Control": "no-store, max-age=0, s-maxage=0, must-revalidate",
+        },
+      });
     }
 
     await fetchLivePrices();
@@ -34,7 +39,12 @@ export async function GET() {
     };
 
     setCache(CACHE_KEY, response, 10);
-    return NextResponse.json(response, { headers: { "X-Cache": "MISS" } });
+    return NextResponse.json(response, {
+      headers: {
+        "X-Cache": "MISS",
+        "Cache-Control": "no-store, max-age=0, s-maxage=0, must-revalidate",
+      },
+    });
   } catch (error) {
     console.error("[API /gold] Error:", {
       message: (error as Error).message,
@@ -53,7 +63,11 @@ export async function GET() {
         error: "Service temporarily unavailable",
       };
       setCache(CACHE_KEY, fallback, 10);
-      return NextResponse.json(fallback);
+      return NextResponse.json(fallback, {
+        headers: {
+          "Cache-Control": "no-store, max-age=0, s-maxage=0, must-revalidate",
+        },
+      });
     } catch {
       return NextResponse.json({ error: "Service unavailable" }, { status: 503 });
     }

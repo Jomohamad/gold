@@ -34,15 +34,22 @@ export async function GET() {
       settings[row.key as string] = row.value as string;
     });
 
-    return NextResponse.json({
-      prices: pricesResult.rows,
-      settings,
-      announcements: announcementsResult.rows,
-      sections: sectionsResult.rows,
-      blocks: blocksResult.rows,
-      priceHistory: historyResult.rows,
-      lastUpdate: new Date().toISOString(),
-    });
+    return NextResponse.json(
+      {
+        prices: pricesResult.rows,
+        settings,
+        announcements: announcementsResult.rows,
+        sections: sectionsResult.rows,
+        blocks: blocksResult.rows,
+        priceHistory: historyResult.rows,
+        lastUpdate: new Date().toISOString(),
+      },
+      {
+        headers: {
+          "Cache-Control": "no-store, max-age=0, s-maxage=0, must-revalidate",
+        },
+      }
+    );
   } catch (error) {
     console.error("[API /prices] Error:", {
       message: (error as Error).message,

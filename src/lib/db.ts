@@ -238,13 +238,14 @@ async function fetchWithRetry(
   url: string,
   options: RequestInit = {},
   retries = 2,
-  backoffMs = 1000
+  backoffMs = 1000,
+  timeoutMs = 8000
 ): Promise<Response> {
   let lastError: Error | null = null;
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 10000);
+      const timeout = setTimeout(() => controller.abort(), timeoutMs);
       const res = await fetch(url, { ...options, signal: controller.signal });
       clearTimeout(timeout);
 
@@ -305,12 +306,17 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
   const url = "https://bulliontradingcenter.com/wp-admin/admin-ajax.php";
 
   try {
-    const res = await fetch(url, {
-      method: "POST",
-      headers: { "Content-Type": "application/x-www-form-urlencoded" },
-      body: "action=btc_get_stock_ajax",
-      signal: AbortSignal.timeout(15000),
-    });
+    const res = await fetchWithRetry(
+      url,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/x-www-form-urlencoded" },
+        body: "action=btc_get_stock_ajax",
+      },
+      1,
+      1000,
+      8000
+    );
 
     console.log("[fetchEgyptGoldPrices] BTC API ->", res.status);
 
