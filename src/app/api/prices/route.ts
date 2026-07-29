@@ -13,11 +13,11 @@ export async function GET() {
       initialized = true;
     }
 
-    await fetchLivePrices().catch((err) => {
+    const db = getDb();
+
+    fetchLivePrices().catch((err) => {
       console.error("[API /prices] fetchLivePrices failed:", (err as Error).message);
     });
-
-    const db = getDb();
 
     const [pricesResult, settingsResult, announcementsResult, sectionsResult, blocksResult, historyResult] =
       await Promise.all([
