@@ -33,7 +33,7 @@ export function usePrices() {
       }
     },
     staleTime: 5_000,
-    refetchInterval: 3_000,
+    refetchInterval: 5_000,
   });
 }
 
@@ -52,7 +52,7 @@ export function useGoldPrices() {
         throw error;
       }
     },
-    refetchInterval: 3_000,
+    refetchInterval: 5_000,
     staleTime: 5_000,
   });
 }

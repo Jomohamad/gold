@@ -492,7 +492,7 @@ export async function shouldFetchLivePrices(): Promise<boolean> {
     const lastUpdate = (result.rows[0] as AnyRecord | undefined)?.last_update as string | null;
     if (!lastUpdate) return true;
     const elapsed = Date.now() - new Date(lastUpdate).getTime();
-    return elapsed > 10_000;
+    return elapsed > 0;
   } catch {
     return true;
   }

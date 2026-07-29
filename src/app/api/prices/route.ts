@@ -15,7 +15,7 @@ export async function GET() {
 
     const db = getDb();
 
-    fetchLivePrices().catch((err) => {
+    await fetchLivePrices().catch((err) => {
       console.error("[API /prices] fetchLivePrices failed:", (err as Error).message);
     });
 
