@@ -93,7 +93,7 @@ export default function Home() {
               {prices.map((price, i) => {
                 const karatInfo = KARATS.find((k) => k.karat === price.karat)
                 const change = price.sell_price - price.buy_price
-                const changePercent = price.buy_price > 0 ? ((change / price.buy_price) * 100) : 0
+                const changePercent = price.sell_price > 0 ? ((change / price.sell_price) * 100) : 0
                 return (
                   <motion.div
                     key={price.karat}
@@ -151,7 +151,7 @@ export default function Home() {
                                 }`}
                               >
                                 {change >= 0 ? "+" : ""}
-                                {changePercent.toFixed(2)}%
+                                {change.toFixed(2)} ({changePercent.toFixed(2)}%)
                               </span>
                             </div>
                           </div>

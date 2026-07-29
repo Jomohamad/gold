@@ -40,7 +40,7 @@ export function ContactContent() {
     {
       icon: Mail,
       title: t("contact.email"),
-      value: "abdoskn458@gmail.com",
+      value: "eegoldlive@gmail.com",
       description: t("contact.emailDesc"),
     },
     {
