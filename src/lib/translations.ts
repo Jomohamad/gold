@@ -35,6 +35,8 @@ const translations: TranslationDict = {
   "home.buyPrice": { ar: "سعر الشراء", en: "Buy Price" },
   "home.sellPrice": { ar: "سعر البيع", en: "Sell Price" },
   "home.spread": { ar: "الفرق", en: "Spread" },
+  "home.priceDifference": { ar: "الفرق في السعر", en: "Price Difference" },
+  "home.percentageDifference": { ar: "نسبة الفرق", en: "Percentage Difference" },
   "home.karat": { ar: "العيار", en: "Karat" },
   "home.purityLabel": { ar: "نقاء", en: "Purity" },
   "home.priceBuyEgp": { ar: "سعر الشراء (ج.م)", en: "Buy Price (EGP)" },

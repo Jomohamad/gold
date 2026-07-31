@@ -15,7 +15,7 @@ interface NewsArticle {
   source: string;
   date: string;
   image: string;
-  source_url: string;
+  source_url?: string;
 }
 
 const ARTICLES: NewsArticle[] = [
@@ -30,7 +30,6 @@ const ARTICLES: NewsArticle[] = [
     source: "بلومبرغ العربية",
     date: "2025-07-23",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.google.com/search?q=" + encodeURIComponent("ارتفاع أسعار الذهب عالمياً توقعات البنك المركزي 2025"),
   },
   {
     id: 2,
@@ -43,7 +42,6 @@ const ARTICLES: NewsArticle[] = [
     source: "الأهرام",
     date: "2025-07-22",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.google.com/search?q=" + encodeURIComponent("Egypt gold price 21 karat rise morning trading 2025"),
   },
   {
     id: 3,
@@ -56,7 +54,6 @@ const ARTICLES: NewsArticle[] = [
     source: "رويترز",
     date: "2025-07-21",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.google.com/search?q=" + encodeURIComponent("gold price per ounce analysis 3000 dollars forecast"),
   },
   {
     id: 4,
@@ -69,7 +66,6 @@ const ARTICLES: NewsArticle[] = [
     source: "الجزيرة",
     date: "2025-07-20",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.google.com/search?q=" + encodeURIComponent("Central Bank Egypt gold reserves increase 2025"),
   },
   {
     id: 5,
@@ -82,7 +78,6 @@ const ARTICLES: NewsArticle[] = [
     source: "CNBC عربية",
     date: "2025-07-19",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.google.com/search?q=" + encodeURIComponent("gold market best time buy sell tips experts 2025"),
   },
   {
     id: 6,
@@ -95,7 +90,6 @@ const ARTICLES: NewsArticle[] = [
     source: "مدونة الذهب",
     date: "2025-07-18",
     image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-    source_url: "https://www.google.com/search?q=" + encodeURIComponent("global conflicts impact precious metals gold prices"),
   },
 ];
 
@@ -186,7 +180,11 @@ export default function NewsContent() {
                     {article.source}
                   </span>
                   <button
-                    onClick={() => window.open(article.source_url, "_blank", "noopener,noreferrer")}
+                    onClick={() => {
+                      if (article.source_url && !article.source_url.includes("google.com/search")) {
+                        window.open(article.source_url, "_blank", "noopener,noreferrer");
+                      }
+                    }}
                     className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-gold"
                   >
                     {t("news.readMore")}

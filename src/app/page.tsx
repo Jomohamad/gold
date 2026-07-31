@@ -136,40 +136,41 @@ export default function Home() {
                           </div>
                         </div>
 
-                        <div className="mt-3 border-t border-border/50 pt-3">
+                        <div className="mt-3 space-y-1 border-t border-border/50 pt-3">
                           <div className="flex items-center justify-between">
-                            <span className="text-xs text-muted-foreground">{t("home.spread")}</span>
-                            <div className="text-right">
-                              <div className="flex items-center gap-1 justify-end">
-                                {change >= 0 ? (
-                                  <TrendingUp className="size-3 text-emerald-500" />
-                                ) : (
-                                  <TrendingDown className="size-3 text-red-500" />
-                                )}
-                                <span
-                                  className={`font-mono text-xs font-semibold ${
-                                    change >= 0 ? "text-emerald-500" : "text-red-500"
-                                  }`}
-                                >
-                                  {change >= 0 ? "+" : ""}
-                                  {change.toFixed(2)}
-                                </span>
-                              </div>
-                              <div className="flex items-center gap-1 justify-end">
-                                {change >= 0 ? (
-                                  <TrendingUp className="size-3 text-emerald-500" />
-                                ) : (
-                                  <TrendingDown className="size-3 text-red-500" />
-                                )}
-                                <span
-                                  className={`font-mono text-xs font-semibold ${
-                                    change >= 0 ? "text-emerald-500" : "text-red-500"
-                                  }`}
-                                >
-                                  {change >= 0 ? "+" : ""}
-                                  {changePercent.toFixed(2)}%
-                                </span>
-                              </div>
+                            <span className="text-xs text-muted-foreground">{t("home.priceDifference")}</span>
+                            <div className="flex items-center gap-1">
+                              {change >= 0 ? (
+                                <TrendingUp className="size-3 text-emerald-500" />
+                              ) : (
+                                <TrendingDown className="size-3 text-red-500" />
+                              )}
+                              <span
+                                className={`font-mono text-xs font-semibold ${
+                                  change >= 0 ? "text-emerald-500" : "text-red-500"
+                                }`}
+                              >
+                                {change >= 0 ? "+" : ""}
+                                {change.toFixed(2)}
+                              </span>
+                            </div>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-muted-foreground">{t("home.percentageDifference")}</span>
+                            <div className="flex items-center gap-1">
+                              {change >= 0 ? (
+                                <TrendingUp className="size-3 text-emerald-500" />
+                              ) : (
+                                <TrendingDown className="size-3 text-red-500" />
+                              )}
+                              <span
+                                className={`font-mono text-xs font-semibold ${
+                                  change >= 0 ? "text-emerald-500" : "text-red-500"
+                                }`}
+                              >
+                                {change >= 0 ? "+" : ""}
+                                {changePercent.toFixed(2)}%
+                              </span>
                             </div>
                           </div>
                         </div>
