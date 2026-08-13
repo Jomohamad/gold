@@ -1,5 +1,6 @@
 "use client"
 
+import { useState, useEffect } from "react"
 import { TrendingUp, TrendingDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useGoldPrices } from "@/hooks/use-gold"
@@ -22,6 +23,14 @@ function formatPrice(price: number, locale: string) {
 export function PriceTicker() {
   const { data } = useGoldPrices()
   const { lang } = useLanguage()
+  const [scrolled, setScrolled] = useState(false)
+
+  useEffect(() => {
+    const onScroll = () => setScrolled(window.scrollY > 10)
+    window.addEventListener("scroll", onScroll, { passive: true })
+    return () => window.removeEventListener("scroll", onScroll)
+  }, [])
+
   const pricesData = data?.prices ?? []
   const locale = lang === "ar" ? "ar-EG" : "en-US"
 
@@ -37,7 +46,12 @@ export function PriceTicker() {
   const duplicated = [...items, ...items]
 
   return (
-    <div className="relative w-full overflow-hidden border-b border-border bg-card/50 py-1.5">
+    <div
+      className={cn(
+        "relative w-full overflow-hidden border-b border-border py-1.5",
+        scrolled ? "glass" : "bg-card/50"
+      )}
+    >
       <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-background to-transparent" />
       <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-background to-transparent" />
 

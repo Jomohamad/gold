@@ -5,6 +5,7 @@ import { Navbar } from "@/components/layout/Navbar"
 import { PriceTicker } from "@/components/layout/PriceTicker"
 import { Footer } from "@/components/layout/Footer"
 import { ScrollToTop } from "@/components/layout/ScrollToTop"
+import { RefreshButton } from "@/components/layout/RefreshButton"
 import "./globals.css"
 
 const cairo = Cairo({
@@ -84,6 +85,7 @@ export default function RootLayout({
             <main className="flex-1">{children}</main>
             <Footer />
             <ScrollToTop />
+            <RefreshButton />
           </div>
         </Providers>
       </body>

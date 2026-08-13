@@ -143,7 +143,7 @@ export function Navbar() {
               >
                 <Menu className="size-5" />
               </SheetTrigger>
-              <SheetContent side="right" className="w-72">
+              <SheetContent side="right" className="w-72 glass">
                 <SheetHeader>
                   <SheetTitle className="flex items-center gap-2 text-gold">
                     <Coins className="size-5" />
