@@ -1,5 +1,6 @@
 "use client";
 
+import { useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
 import type {
@@ -32,8 +33,8 @@ export function usePrices() {
         throw error;
       }
     },
-    staleTime: 5_000,
-    refetchInterval: 5_000,
+    staleTime: 10_000,
+    refetchInterval: 10_000,
   });
 }
 
@@ -52,9 +53,23 @@ export function useGoldPrices() {
         throw error;
       }
     },
-    refetchInterval: 5_000,
-    staleTime: 5_000,
+    refetchInterval: 10_000,
+    staleTime: 10_000,
   });
+}
+
+export function useRefreshLivePrices() {
+  const queryClient = useQueryClient();
+  return useCallback(async () => {
+    try {
+      await queryClient.refetchQueries({ queryKey: ["prices"], exact: true });
+    } catch (error) {
+      console.error("[refreshLivePrices] Failed to refresh prices:", {
+        message: (error as Error).message,
+        timestamp: new Date().toISOString(),
+      });
+    }
+  }, [queryClient]);
 }
 
 export function useRefreshPrices() {

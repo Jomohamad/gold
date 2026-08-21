@@ -5,13 +5,14 @@ import { motion } from "framer-motion"
 import { TrendingUp, TrendingDown, Coins, RefreshCw, AlertTriangle } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { useGoldPrices } from "@/hooks/use-gold"
+import { useGoldPrices, useRefreshLivePrices } from "@/hooks/use-gold"
 import { HomeInfoSections } from "@/components/home/HomeInfoSections"
 import { KARATS } from "@/types"
 import { useLanguage } from "@/contexts/language-context"
 
 export default function Home() {
-  const { data, isLoading, error, refetch, isFetching } = useGoldPrices()
+  const { data, isLoading, error, isFetching } = useGoldPrices()
+  const refreshLivePrices = useRefreshLivePrices()
   const { lang, t } = useLanguage()
   const prices = data?.prices ?? []
   const locale = lang === "ar" ? "ar-EG" : "en-US"
@@ -39,7 +40,7 @@ export default function Home() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => refetch()}
+            onClick={() => refreshLivePrices()}
             disabled={isFetching}
           >
             <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
@@ -47,7 +48,7 @@ export default function Home() {
           </Button>
         </div>
 
-        {error ? (
+        {error && !data ? (
           <Card className="glass">
             <CardContent className="flex flex-col items-center justify-center py-16">
               <AlertTriangle className="size-12 text-red-400 mb-4" />
@@ -55,7 +56,7 @@ export default function Home() {
               <p className="text-sm text-muted-foreground text-center max-w-md">
                 {t("home.loadErrorDesc")}
               </p>
-              <Button variant="outline" size="sm" className="mt-4" onClick={() => refetch()}>
+              <Button variant="outline" size="sm" className="mt-4" onClick={() => refreshLivePrices()}>
                 <RefreshCw className="size-4" />
                 {t("common.retry")}
               </Button>
@@ -83,7 +84,7 @@ export default function Home() {
             <CardContent className="flex flex-col items-center justify-center py-16">
               <Coins className="size-12 text-muted-foreground/40 mb-4" />
               <p className="text-muted-foreground">{t("home.noPrices")}</p>
-              <Button variant="outline" size="sm" className="mt-4" onClick={() => refetch()}>
+              <Button variant="outline" size="sm" className="mt-4" onClick={() => refreshLivePrices()}>
                 <RefreshCw className="size-4" />
                 {t("common.refresh")}
               </Button>
