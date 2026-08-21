@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { motion } from "framer-motion";
 import {
   BarChart,
@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { useGoldPrices } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+import type { PriceHistory } from "@/types";
 
 interface PeriodData {
   label: string;
@@ -38,23 +39,24 @@ const PERIOD_KEYS = [
   { key: "compare.periodYear", value: "year", daysAgo: 365 },
 ] as const;
 
-function generatePeriodData(
+function findRecordAt(
+  history: PriceHistory[],
   karat: string,
   daysAgo: number,
-  livePrices: Array<{ karat: string; buy_price: number; sell_price: number }>
-) {
-  const livePrice = livePrices.find((p) => p.karat === karat);
-  const baseSell = livePrice?.sell_price ?? 0;
-  const baseBuy = livePrice?.buy_price ?? 0;
-  if (baseSell === 0 && baseBuy === 0) {
-    return { buy: 0, sell: 0 };
+  now: number
+): PriceHistory | null {
+  const target = now - daysAgo * 86_400_000;
+  let best: PriceHistory | null = null;
+  let bestTime = -Infinity;
+  for (const rec of history) {
+    if (rec.karat !== karat) continue;
+    const time = new Date(rec.recorded_at).getTime();
+    if (time <= target && time > bestTime) {
+      best = rec;
+      bestTime = time;
+    }
   }
-  const noise = Math.sin(daysAgo * 0.5) * baseSell * 0.03;
-  const decay = 1 - daysAgo * 0.001;
-  return {
-    buy: Math.round((baseBuy + noise) * decay),
-    sell: Math.round((baseSell + noise) * decay),
-  };
+  return best;
 }
 
 function CustomTooltip({
@@ -102,6 +104,12 @@ export default function CompareContent() {
   const locale = lang === "ar" ? "ar-EG" : "en-US";
 
   const [selectedKarat, setSelectedKarat] = useState<string>("21K");
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const interval = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(interval);
+  }, []);
 
   const periods: PeriodData[] = useMemo(
     () =>
@@ -117,26 +125,49 @@ export default function CompareContent() {
     return t(`karat.${selectedKarat}`);
   }, [selectedKarat, t]);
 
+  const allHistory = useMemo(
+    () => pricesData?.priceHistory ?? [],
+    [pricesData?.priceHistory]
+  );
+
   const chartData = useMemo(() => {
-    return periods.map((period) => {
-      const data = generatePeriodData(selectedKarat, period.daysAgo, prices);
-      return {
-        name: period.label,
-        شراء: data.buy,
-        بيع: data.sell,
-      };
-    });
-  }, [selectedKarat, prices, periods]);
+    return periods
+      .map((period) => {
+        const live = prices.find((p) => p.karat === selectedKarat);
+        if (period.daysAgo === 0 && live) {
+          return {
+            name: period.label,
+            شراء: live.buy_price,
+            بيع: live.sell_price,
+          };
+        }
+        const rec = findRecordAt(allHistory, selectedKarat, period.daysAgo, now);
+        if (!rec) return null;
+        return {
+          name: period.label,
+          شراء: rec.buy_price,
+          بيع: rec.sell_price,
+        };
+      })
+      .filter(
+        (
+          entry
+        ): entry is { name: string; شراء: number; بيع: number } => entry !== null
+      );
+  }, [selectedKarat, prices, periods, allHistory, now]);
 
   const currentData = useMemo(() => {
-    const today = generatePeriodData(selectedKarat, 0, prices);
-    const yesterday = generatePeriodData(selectedKarat, 1, prices);
+    const live = prices.find((p) => p.karat === selectedKarat);
+    const latest = findRecordAt(allHistory, selectedKarat, 0, now);
+    const dayAgo = findRecordAt(allHistory, selectedKarat, 1, now);
+    const sell = live?.sell_price ?? latest?.sell_price ?? 0;
+    const buy = live?.buy_price ?? latest?.buy_price ?? 0;
     const changePercent =
-      yesterday.sell > 0
-        ? ((today.sell - yesterday.sell) / yesterday.sell) * 100
+      dayAgo && dayAgo.sell_price > 0
+        ? ((sell - dayAgo.sell_price) / dayAgo.sell_price) * 100
         : 0;
-    return { ...today, changePercent };
-  }, [selectedKarat, prices]);
+    return { buy, sell, changePercent };
+  }, [selectedKarat, prices, allHistory, now]);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -244,7 +275,7 @@ export default function CompareContent() {
                   <p className="text-red-400 font-medium">{t("charts.loadError")}</p>
                   <p className="text-sm text-muted-foreground mt-2">{t("charts.loadErrorDesc")}</p>
                 </div>
-              ) : prices.length === 0 ? (
+              ) : prices.length === 0 || chartData.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16">
                   <p className="text-muted-foreground">{t("common.noResults")}</p>
                 </div>
@@ -308,6 +339,10 @@ export default function CompareContent() {
             </CardContent>
           </Card>
         </motion.div>
+
+        <p className="mx-auto max-w-3xl text-center text-sm leading-relaxed text-muted-foreground">
+          {t("compare.guide")}
+        </p>
       </motion.div>
     </div>
   );

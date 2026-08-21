@@ -116,6 +116,7 @@ export function Navbar() {
             variant="ghost"
             size="icon-sm"
             onClick={toggleLang}
+            aria-label={t("a11y.toggleLanguage")}
             className="text-muted-foreground hover:text-gold"
           >
             <Globe className="size-4" />
@@ -125,6 +126,7 @@ export function Navbar() {
             variant="ghost"
             size="icon-sm"
             onClick={toggleTheme}
+            aria-label={t("a11y.toggleTheme")}
             className="text-muted-foreground hover:text-gold"
           >
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}

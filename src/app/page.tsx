@@ -5,6 +5,7 @@ import { TrendingUp, TrendingDown, Coins, RefreshCw, AlertTriangle } from "lucid
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { useGoldPrices } from "@/hooks/use-gold"
+import { HomeInfoSections } from "@/components/home/HomeInfoSections"
 import { KARATS } from "@/types"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -113,7 +114,9 @@ export default function Home() {
                                 {lang === "ar" ? (karatInfo?.name_ar ?? price.name_ar) : (karatInfo?.name_en ?? price.name_en)}
                               </p>
                               <p className="text-xs text-muted-foreground">
-                                {price.karat} • {karatInfo?.purity ?? "?"}% {t("common.purity")}
+                                {karatInfo
+                                  ? `${price.karat} • ${karatInfo.purity}% ${t("common.purity")}`
+                                  : price.karat}
                               </p>
                             </div>
                           </div>
@@ -208,7 +211,7 @@ export default function Home() {
                               <span className="text-xs text-muted-foreground mr-2">({price.karat})</span>
                             </td>
                             <td className="px-4 py-3 text-muted-foreground">
-                              {karatInfo?.purity ?? "?"}%
+                              {karatInfo ? `${karatInfo.purity}%` : t("common.notAvailable")}
                             </td>
                             <td className="px-4 py-3 font-mono font-semibold text-foreground">
                               {price.buy_price.toLocaleString(locale)}
@@ -229,6 +232,8 @@ export default function Home() {
             </Card>
           </>
         )}
+
+        <HomeInfoSections />
 
         {data?.lastUpdate && (
           <p className="text-center text-xs text-muted-foreground/60">

@@ -26,8 +26,8 @@ async function getPrices() {
       };
     }
 
-    const karat24 = allPrices["24K"] ?? { buy: 4150, sell: 4200 };
-    const karat21 = allPrices["21K"] ?? { buy: 3500, sell: 3580 };
+    const karat24 = allPrices["24K"] ?? { buy: 0, sell: 0 };
+    const karat21 = allPrices["21K"] ?? { buy: 0, sell: 0 };
 
     return {
       karat24,
@@ -37,8 +37,8 @@ async function getPrices() {
   } catch (error) {
     console.error("[calculators/getPrices] Error:", (error as Error).message);
     return {
-      karat24: { buy: 4150, sell: 4200 },
-      karat21: { buy: 3500, sell: 3580 },
+      karat24: { buy: 0, sell: 0 },
+      karat21: { buy: 0, sell: 0 },
       allPrices: {} as Record<string, { buy: number; sell: number }>,
     };
   }

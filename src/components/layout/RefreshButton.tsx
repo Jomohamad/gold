@@ -5,9 +5,11 @@ import { useQueryClient } from "@tanstack/react-query"
 import { motion, AnimatePresence } from "framer-motion"
 import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useLanguage } from "@/contexts/language-context"
 
 export function RefreshButton() {
   const queryClient = useQueryClient()
+  const { t } = useLanguage()
   const [visible, setVisible] = useState(false)
 
   useEffect(() => {
@@ -33,7 +35,7 @@ export function RefreshButton() {
           <Button
             onClick={refreshPrices}
             size="icon"
-            aria-label="Refresh"
+            aria-label={t("a11y.refreshPrices")}
             className="rounded-full bg-gold text-background shadow-lg shadow-gold/20 hover:bg-gold-dark hover:shadow-gold/30"
           >
             <RefreshCw className="size-4" />

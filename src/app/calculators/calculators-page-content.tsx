@@ -18,6 +18,8 @@ interface Prices {
 export default function CalculatorsPageContent({ prices }: { prices: Prices }) {
   const { t } = useLanguage();
 
+  const pricesAvailable = prices.karat24.sell > 0 || prices.karat21.sell > 0;
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="mb-8 flex items-center gap-3">
@@ -32,6 +34,14 @@ export default function CalculatorsPageContent({ prices }: { prices: Prices }) {
         </div>
       </div>
 
+      {!pricesAvailable ? (
+        <Card className="glass">
+          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+            <p className="text-muted-foreground">{t("calc.noPrices")}</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
       <Tabs defaultValue="gold">
         <TabsList className="glass mb-6 w-full justify-start">
           <TabsTrigger value="gold">{t("calc.tabGold")}</TabsTrigger>
@@ -86,6 +96,12 @@ export default function CalculatorsPageContent({ prices }: { prices: Prices }) {
           </Card>
         </TabsContent>
       </Tabs>
+      </>
+      )}
+
+      <p className="mx-auto mt-8 max-w-3xl text-center text-sm leading-relaxed text-muted-foreground">
+        {t("calc.guide")}
+      </p>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useGoldPrices } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
-import type { GoldPrice } from "@/types";
+import type { GoldPrice, PriceHistory } from "@/types";
 
 const STORAGE_KEY = "gold_recent_searches";
 const MAX_RECENT = 5;
@@ -46,6 +46,28 @@ export default function SearchContent() {
         .sort((a, b) => a.sort_order - b.sort_order),
     [prices]
   );
+
+  const changes = useMemo(() => {
+    const history: PriceHistory[] = pricesData?.priceHistory ?? [];
+    const byKarat: Record<string, PriceHistory[]> = {};
+    for (const rec of history) {
+      (byKarat[rec.karat] ??= []).push(rec);
+    }
+    const map: Record<string, number> = {};
+    for (const [karat, recs] of Object.entries(byKarat)) {
+      if (recs.length < 2) continue;
+      const sorted = [...recs].sort(
+        (a, b) =>
+          new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime()
+      );
+      const last = sorted[sorted.length - 1];
+      const prev = sorted[sorted.length - 2];
+      if (prev.sell_price > 0) {
+        map[karat] = ((last.sell_price - prev.sell_price) / prev.sell_price) * 100;
+      }
+    }
+    return map;
+  }, [pricesData?.priceHistory]);
 
   const [query, setQuery] = useState("");
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
@@ -134,6 +156,7 @@ export default function SearchContent() {
           {query && (
             <button
               onClick={() => setQuery("")}
+              aria-label={t("a11y.clearSearch")}
               className="absolute left-4 top-1/2 -translate-y-1/2 text-muted-foreground transition-colors hover:text-foreground"
             >
               <X className="size-4" />
@@ -173,6 +196,7 @@ export default function SearchContent() {
                   </button>
                   <button
                     onClick={() => removeRecent(term)}
+                    aria-label={t("a11y.removeRecent")}
                     className="text-muted-foreground transition-colors hover:text-red-500"
                   >
                     <X className="size-3" />
@@ -217,7 +241,14 @@ export default function SearchContent() {
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {results.map((item, i) => (
-                  <ResultCard key={item.id} item={item} index={i} locale={locale} t={t} />
+                  <ResultCard
+                    key={item.id}
+                    item={item}
+                    index={i}
+                    locale={locale}
+                    t={t}
+                    change={changes[item.karat]}
+                  />
                 ))}
               </div>
             </motion.div>
@@ -231,7 +262,14 @@ export default function SearchContent() {
             className="grid gap-3 sm:grid-cols-2"
           >
             {activePrices.slice(0, 8).map((item, i) => (
-              <ResultCard key={item.id} item={item} index={i} locale={locale} t={t} />
+              <ResultCard
+                key={item.id}
+                item={item}
+                index={i}
+                locale={locale}
+                t={t}
+                change={changes[item.karat]}
+              />
             ))}
           </motion.div>
         )}
@@ -240,12 +278,19 @@ export default function SearchContent() {
   );
 }
 
-function ResultCard({ item, index, locale, t }: { item: GoldPrice; index: number; locale: string; t: (key: string) => string }) {
-  const karatNum = parseInt(item.karat) || 21;
-  const base = 4200;
-  const change = Math.sin(karatNum * 0.5) * 2.5;
-  const isUp = change >= 0;
-
+function ResultCard({
+  item,
+  index,
+  locale,
+  t,
+  change,
+}: {
+  item: GoldPrice;
+  index: number;
+  locale: string;
+  t: (key: string) => string;
+  change?: number;
+}) {
   return (
     <motion.div
       initial={{ opacity: 0, y: 20 }}
@@ -259,21 +304,23 @@ function ResultCard({ item, index, locale, t }: { item: GoldPrice; index: number
               {item.name_ar}
             </h3>
             <p className="text-xs text-muted-foreground">{item.name_en}</p>
-            <div className="flex items-center gap-1">
-              {isUp ? (
-                <TrendingUp className="size-3 text-emerald-500" />
-              ) : (
-                <TrendingDown className="size-3 text-red-500" />
-              )}
-              <span
-                className={`text-xs font-medium ${
-                  isUp ? "text-emerald-500" : "text-red-500"
-                }`}
-              >
-                {isUp ? "+" : ""}
-                {change.toFixed(1)}%
-              </span>
-            </div>
+            {typeof change === "number" && (
+              <div className="flex items-center gap-1">
+                {change >= 0 ? (
+                  <TrendingUp className="size-3 text-emerald-500" />
+                ) : (
+                  <TrendingDown className="size-3 text-red-500" />
+                )}
+                <span
+                  className={`text-xs font-medium ${
+                    change >= 0 ? "text-emerald-500" : "text-red-500"
+                  }`}
+                >
+                  {change >= 0 ? "+" : ""}
+                  {change.toFixed(1)}%
+                </span>
+              </div>
+            )}
           </div>
           <div className="text-left space-y-1">
             <div>

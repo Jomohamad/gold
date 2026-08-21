@@ -14,6 +14,7 @@ const translations: TranslationDict = {
   "common.purity": { ar: "نقاء", en: "Purity" },
   "common.close": { ar: "إغلاق", en: "Close" },
   "common.error": { ar: "حدث خطأ", en: "An error occurred" },
+  "common.notAvailable": { ar: "غير متوفر", en: "N/A" },
 
   // ── Navbar ──
   "nav.home": { ar: "الرئيسية", en: "Home" },
@@ -46,6 +47,45 @@ const translations: TranslationDict = {
   "home.noPrices": { ar: "لا توجد أسعار متاحة حالياً", en: "No prices available at the moment" },
   "home.lastUpdate": { ar: "آخر تحديث", en: "Last updated" },
 
+  // ── Homepage Info Sections ──
+  "home.guideTitle": { ar: "أسعار الذهب في مصر اليوم", en: "Gold Prices in Egypt Today" },
+  "home.guideP1": { ar: "تعرض هذه الصفحة أسعار الذهب المحدثة في السوق المصري، بما في ذلك أسعار الشراء والبيع لأشهر العيارات مثل عيار 21 وعيار 24، إضافة إلى الجنيه الذهب والأونصة والفضة. يمكنك متابعة الأسعار في الجدول والبطاقات أعلاه، أو استعراض تطورها الزمني عبر صفحة الرسوم البيانية.", en: "This page shows updated gold prices in the Egyptian market, including buy and sell prices for the most common karats such as 21K and 24K, in addition to the gold pound, ounce, and silver. You can follow prices in the table and cards above, or explore their history on the charts page." },
+  "home.guideP2": { ar: "يتغير سعر الذهب باستمرار لأنه يتأثر بالسعر العالمي للأونصة، وسعر صرف الدولار مقابل الجنيه المصري، وحالة العرض والطلب المحلية. لذلك قد تلاحظ اختلاف الأسعار بين زيارة وأخرى خلال اليوم نفسه.", en: "Gold prices change constantly because they are affected by the global ounce price, the USD to EGP exchange rate, and local supply and demand. That is why you may notice price differences between visits on the same day." },
+  "home.guideP3": { ar: "يتم تحديث الأسعار المعروضة هنا تلقائياً وبشكل دوري من مصدر البيانات الحي الذي يعتمده الموقع (Bullion Trading Center)، وتُحسب أسعار الجرام بالجنيه المصري وفق معادلة التحويل من السعر العالمي للأونصة.", en: "The prices shown here are updated automatically and periodically from the live data source used by this website (Bullion Trading Center). Gram prices are calculated in Egyptian pounds by converting from the global ounce price." },
+
+  "home.purityTitle": { ar: "دليل عيارات الذهب", en: "Gold Karat Guide" },
+  "home.purityIntro": { ar: "يشير عيار الذهب إلى نسبة الذهب الخالص داخل السبيكة؛ فكلما ارتفع العيار زادت نسبة الذهب الخالص فيه. إليك أشهر العيارات المتداولة في مصر:", en: "A gold karat indicates the proportion of pure gold in the alloy; the higher the karat, the higher the pure gold content. Here are the most common karats traded in Egypt:" },
+  "home.purity24": { ar: "عيار 24: الذهب الخالص بنقاء 99.9%، وهو الأعلى قيمة ويُستخدم غالباً في السبائك والادخار والاستثمار.", en: "24K: pure gold with 99.9% purity, the highest value, mostly used for bullion, saving, and investment." },
+  "home.purity22": { ar: "عيار 22: نقاء 91.67%، ويظهر في بعض المصاغات الفاخرة والسبائك الإقليمية.", en: "22K: 91.67% purity, found in some luxury jewelry and regional bullion." },
+  "home.purity21": { ar: "عيار 21: نقاء 87.5%، وهو العيار الأكثر انتشاراً في السوق المصري للمجوهرات والادخار على حد سواء.", en: "21K: 87.5% purity, the most widespread karat in the Egyptian market for both jewelry and saving." },
+  "home.purity18": { ar: "عيار 18: نقاء 75%، ويُستخدم كثيراً في المجوهرات التي تحتاج صلابة أكبر مثل الخواتم المزينة بالأحجار.", en: "18K: 75% purity, commonly used for jewelry that needs more durability, such as stone-set rings." },
+
+  "home.buySellTitle": { ar: "ما الفرق بين سعر الشراء وسعر البيع؟", en: "What is the difference between buy and sell price?" },
+  "home.buySellP1": { ar: "سعر البيع المعروض هو السعر الذي يشتري به التاجر أو الصائغ الذهب منك عندما تريد بيع جرام ذهب، بينما سعر الشراء هو المرجع الذي يُحتسب عليه الفرق عند المقارنة. بمعنى آخر: عندما تبيع ذهباً تحصل على سعر قريب من سعر البيع المعروض، وعندما تشتري تدفع سعر السوق مضافاً إليه هامش التاجر والمصنعية.", en: "The displayed sell price is what a trader or goldsmith pays you when you sell a gram of gold, while the buy price is the reference used when comparing. In other words: when you sell gold you receive an amount close to the displayed sell price, and when you buy you pay the market price plus the trader's margin and manufacturing cost." },
+  "home.buySellP2": { ar: "الفرق بين السعرين يُعرف باسم «السبريد»، وهو هامش يغطي تكاليف التاجر ويختلف من محل لآخر ومن عيار لآخر. لهذا السبب يجد المستثمرون أن شراء الذهب ثم بيعه في اللحظة نفسها قد يكون مصحوباً بفقدان بسيط يعادل هذا الفرق.", en: "The difference between the two prices is known as the \"spread\" — a margin that covers the trader's costs and varies from one shop to another and from one karat to another. This is why investors may incur a small loss equal to this spread if they buy and sell gold at the same moment." },
+
+  "home.calcTitle": { ar: "كيف يتم حساب قيمة الذهب؟", en: "How is gold value calculated?" },
+  "home.calcP1": { ar: "يعتمد الموقع في تسعير الجرام على السعر العالمي للأونصة (31.1035 جراماً) وسعر الدولار مقابل الجنيه المصري؛ فسعر جرام الذهب الخالص يساوي قيمة الأونصة بالجنيه المصري مقسومة على 31.1035.", en: "The site prices the gram based on the global troy ounce price (31.1035 grams) and the USD to EGP exchange rate; the pure gold gram price equals the ounce value in Egyptian pounds divided by 31.1035." },
+  "home.calcP2": { ar: "أما قيمة أي قطعة فتُحسب بضرب وزنها في نسبة نقاء عيارها في سعر الجرام، وهو المنطق نفسه الذي تعمل به حاسبات الذهب على هذا الموقع. يمكنك استخدام حاسبة الذهب أو حاسبة التصنيع للحصول على نتيجة فورية بأي وزن وعيار.", en: "The value of any piece is calculated by multiplying its weight by its karat purity ratio by the gram price — the same logic used by the calculators on this site. You can use the gold calculator or the manufacturing calculator to get an instant result for any weight and karat." },
+
+  "home.mfgTitle": { ar: "المصنعية وتأثيرها على سعر الذهب", en: "Manufacturing cost and its effect on gold prices" },
+  "home.mfgP1": { ar: "سعر الجرام المعروض أعلاه يمثل قيمة الذهب نفسه فقط، أما عند شراء قطعة مجوهرات فعلياً فغالباً ما تدفع مبلغاً أعلى يشمل «المصنعية»، وهي تكلفة الشغل والتصنيع التي تختلف من صائغ لآخر وحسب دقة تصميم القطعة.", en: "The gram price shown above represents the value of the gold itself only. When actually buying a piece of jewelry, you often pay a higher amount that includes the \"manufacturing cost\" — the workmanship charge that varies from one goldsmith to another and depends on the intricacy of the design." },
+  "home.mfgP2": { ar: "قد تؤثر عوامل أخرى في المبلغ النهائي مثل ضريبة القيمة المضافة أو هوامش المحل أو عروض الاستبدال. لا يحدد الموقع أي نسبة مصنعية ثابتة؛ لكن يمكنك إدخال تكلفة التصنيع التي يعطك إياها البائع في حاسبة التصنيع لمعرفة السعر النهائي التقريبي.", en: "Other factors may affect the final amount, such as VAT, shop margins, or exchange offers. The site does not set any fixed manufacturing percentage; but you can enter the manufacturing cost quoted by your seller into the manufacturing calculator to estimate the final price." },
+
+  "home.faqHeading": { ar: "أسئلة شائعة حول الذهب", en: "Common questions about gold" },
+  "home.faqQ1": { ar: "ما هو عيار 21؟", en: "What is 21K gold?" },
+  "home.faqA1": { ar: "عيار 21 هو سبيكة تحتوي على 87.5% ذهباً خالصاً، وهو العيار الأكثر تداولاً في الأسواق المصرية للجوهرات والادخار، ويوازن بين قيمة الذهب الخالص وصلابة القطعة.", en: "21K is an alloy containing 87.5% pure gold. It is the most traded karat in Egyptian markets for jewelry and saving, balancing pure gold value with durability." },
+  "home.faqQ2": { ar: "ما الفرق بين عيار 24 و21؟", en: "What is the difference between 24K and 21K?" },
+  "home.faqA2": { ar: "عيار 24 ذهب خالص بنقاء 99.9% بينما عيار 21 يحتوي على 87.5% ذهباً خالصاً مضافاً إليه معادن أخرى لزيادة الصلابة. لذلك سعر جرام عيار 24 أعلى، ويُفضل عادة للادخار والسبائك بينما يُستخدم عيار 21 للجوهرات اليومية.", en: "24K is pure gold with 99.9% purity, while 21K contains 87.5% pure gold mixed with other metals for extra hardness. That makes 24K grams more expensive, usually preferred for bullion and saving, while 21K is used for everyday jewelry." },
+  "home.faqQ3": { ar: "ما الفرق بين سعر الشراء وسعر البيع؟", en: "What is the difference between buy and sell price?" },
+  "home.faqA3": { ar: "سعر البيع هو الذي تحصل عليه عندما تبيع ذهباً، وسعر الشراء هو مرجع السوق عند الاقتناء. الفرق بينهما (السبريد) يمثل هامش التاجر ويختلف من محل لآخر.", en: "The sell price is what you receive when selling gold, and the buy price is the market reference when acquiring it. The difference between them (the spread) is the trader's margin and varies from one shop to another." },
+  "home.faqQ4": { ar: "هل سعر الذهب يتغير خلال اليوم؟", en: "Does the gold price change during the day?" },
+  "home.faqA4": { ar: "نعم، يتغير سعر الذهب عدة مرات خلال اليوم تبعاً للسعر العالمي للأونصة وسعر صرف الدولار أمام الجنيه. لهذا يتم تحديث أسعار هذا الموقع تلقائياً بشكل دوري طوال اليوم.", en: "Yes, gold prices change several times during the day following the global ounce price and the USD/EGP exchange rate. That is why prices on this site are refreshed automatically and periodically throughout the day." },
+  "home.faqQ5": { ar: "هل سعر الجرام يشمل المصنعية؟", en: "Does the gram price include manufacturing cost?" },
+  "home.faqA5": { ar: "لا، سعر الجرام المعروض يمثل قيمة الذهب فقط. تُضاف المصنعية عند شراء قطعة مجوهرات محددة وتختلف حسب الصائغ والتصميم، ويمكنك حساب أثرها عبر حاسبة التصنيع على الموقع.", en: "No, the displayed gram price represents the gold value only. Manufacturing cost is added when buying a specific piece of jewelry and varies by goldsmith and design. You can estimate its effect using the manufacturing calculator on the site." },
+  "home.faqQ6": { ar: "ما هو الجنيه الذهب؟", en: "What is the gold pound?" },
+  "home.faqA6": { ar: "الجنيه الذهب عملة ذهبية متداولة في مصر وزنها 8 جرامات من عيار 21، ويُعتبر وسيلة شائعة للادخار والاستثمار، وسعره يتحرك مع سعر جرام عيار 21 مضروباً في وزنه.", en: "The gold pound is a gold coin circulating in Egypt weighing 8 grams of 21K gold. It is a popular saving and investment vehicle, and its price moves with the 21K gram price multiplied by its weight." },
+
   // ── Charts Page ──
   "charts.title": { ar: "رسومات الأسعار", en: "Price Charts" },
   "charts.subtitle": { ar: "تتبع تطور أسعار الذهب عبر الزمن", en: "Track gold price trends over time" },
@@ -64,6 +104,7 @@ const translations: TranslationDict = {
   "charts.noDataDesc": { ar: "البيانات تتراكم تلقائياً مع مرور الوقت", en: "Data accumulates automatically over time" },
   "charts.buy": { ar: "شراء", en: "Buy" },
   "charts.sell": { ar: "بيع", en: "Sell" },
+  "charts.guide": { ar: "يعرض هذا الرسم البياني تطور أسعار الشراء والبيع المسجلة فعلياً لكل عيار خلال الفترة المحددة، استناداً إلى سجل الأسعار المخزن على الموقع. الخط الصاعد يعني ارتفاع السعر خلال الفترة، والهابط يعني انخفاضه؛ ويمكنك تغيير المدة من الأزرار أعلى الرسم أو تصدير البيانات بصيغة CSV أو PNG.", en: "This chart shows the actually recorded buy and sell price movement for each karat over the selected period, based on the price history stored by the site. A rising line means the price increased during the period, a falling line means it decreased; you can change the period using the buttons above the chart or export the data as CSV or PNG." },
 
   // ── Calculators Page ──
   "calc.pageTitle": { ar: "الحاسبات", en: "Calculators" },
@@ -76,6 +117,8 @@ const translations: TranslationDict = {
   "calc.mfgTitle": { ar: "حاسبة تكلفة التصنيع", en: "Manufacturing Cost Calculator" },
   "calc.usedTitle": { ar: "حاسبة الذهب المستعمل", en: "Used Gold Calculator" },
   "calc.investTitle": { ar: "حاسبة الاستثمار", en: "Investment Calculator" },
+  "calc.noPrices": { ar: "تعذر تحميل أسعار الذهب الحالية حالياً. تعمل الحاسبات بأسعار حية من السوق، ويرجى إعادة المحاولة بعد قليل.", en: "Unable to load current gold prices right now. The calculators work with live market prices — please try again shortly." },
+  "calc.guide": { ar: "تعمل جميع الحاسبات بأسعار الذهب الحية المعروضة على الموقع: أدخل الوزن والعيار (وفي حاسبة التصنيع تكلفة المصنعية ونسبة الضريبة التي يحددها البائع) لتظهر لك النتيجة فوراً. النتائج تقديرية لأغراض إعلامية وقد تختلف قليلاً عن أسعار المتاجر الفعلية.", en: "All calculators run on the live gold prices shown on the site: enter the weight and karat (and, in the manufacturing calculator, the workmanship cost and VAT rate quoted by your seller) and the result appears instantly. Results are estimates for informational purposes and may differ slightly from actual store prices." },
 
   // ── Gold Calculator ──
   "goldCalc.weight": { ar: "الوزن (جرام)", en: "Weight (grams)" },
@@ -129,6 +172,7 @@ const translations: TranslationDict = {
   "compare.buy": { ar: "شراء", en: "Buy" },
   "compare.sell": { ar: "بيع", en: "Sell" },
   "compare.change": { ar: "التغيير", en: "Change" },
+  "compare.guide": { ar: "تقارن هذه الصفحة سعر شراء وبيع العيار المختار اليوم مع أسعاره المسجلة فعلياً في سجل الأسعار عند الفترات السابقة (أمس، الأسبوع الماضي، الشهر الماضي، السنة الماضية). تساعدك المقارنة على معرفة اتجاه السعر خلال فترة أطول، ونسبة التغيير المعروضة محسوبة من فرق سعر البيع بين اليوم والفترة السابقة. تظهر الفترات التي يتوفر لها سجل فقط.", en: "This page compares today's buy and sell price of the selected karat with its actually recorded prices from the site's price history at previous periods (yesterday, last week, last month, last year). The comparison helps you see the price direction over a longer period, and the displayed change percentage is calculated from the sell-price difference between today and the earlier period. Only periods with recorded history are shown." },
 
   // ── Search Page ──
   "search.title": { ar: "بحث", en: "Search" },
@@ -283,6 +327,14 @@ const translations: TranslationDict = {
   "karat.quarter_pound": { ar: "ربع جنيه", en: "Quarter Pound" },
   "karat.ounce": { ar: "أونصة ذهب", en: "Gold Ounce" },
   "karat.silver": { ar: "فضة", en: "Silver" },
+
+  // ── Accessibility labels ──
+  "a11y.toggleLanguage": { ar: "تغيير اللغة", en: "Toggle language" },
+  "a11y.toggleTheme": { ar: "تغيير المظهر", en: "Toggle theme" },
+  "a11y.backToTop": { ar: "العودة إلى الأعلى", en: "Back to top" },
+  "a11y.refreshPrices": { ar: "تحديث الأسعار", en: "Refresh prices" },
+  "a11y.clearSearch": { ar: "مسح البحث", en: "Clear search" },
+  "a11y.removeRecent": { ar: "إزالة من عمليات البحث الأخيرة", en: "Remove from recent searches" },
 };
 
 export function getTranslation(key: string, lang: Language): string {

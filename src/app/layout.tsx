@@ -16,6 +16,7 @@ const cairo = Cairo({
 })
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://egoldlive.com"),
   title: {
     default: "ذهب | أسعار الذهب في مصر لحظة بلحظة",
     template: "%s | ذهب",

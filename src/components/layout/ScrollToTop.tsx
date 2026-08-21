@@ -4,9 +4,11 @@ import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { ArrowUp } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useLanguage } from "@/contexts/language-context"
 
 export function ScrollToTop() {
   const [visible, setVisible] = useState(false)
+  const { t } = useLanguage()
 
   useEffect(() => {
     const onScroll = () => setVisible(window.scrollY > 300)
@@ -31,6 +33,7 @@ export function ScrollToTop() {
           <Button
             onClick={scrollToTop}
             size="icon"
+            aria-label={t("a11y.backToTop")}
             className="rounded-full bg-gold text-background shadow-lg shadow-gold/20 hover:bg-gold-dark hover:shadow-gold/30"
           >
             <ArrowUp className="size-4" />

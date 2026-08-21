@@ -61,8 +61,8 @@ const sections = [
   {
     titleEn: "Contact",
     titleAr: "التواصل",
-    contentAr: "لأي استفسارات حول هذه الشروط والأحكام، يرجى التواصل معنا عبر صفحة 'تواصل معنا' أو عبر البريد الإلكتروني info@dhahab.com.",
-    contentEn: "For any inquiries about these terms and conditions, please contact us through the 'Contact Us' page or via email at info@dhahab.com.",
+    contentAr: "لأي استفسارات حول هذه الشروط والأحكام، يرجى التواصل معنا عبر صفحة 'تواصل معنا' أو عبر البريد الإلكتروني eegoldlive@gmail.com.",
+    contentEn: "For any inquiries about these terms and conditions, please contact us through the 'Contact Us' page or via email at eegoldlive@gmail.com.",
   },
 ]
 
