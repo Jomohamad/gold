@@ -61,7 +61,7 @@ export function useRefreshPrices() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async () => {
-      const { data } = await api.post("/prices/refresh");
+      const { data } = await api.get("/fetch-prices");
       return data;
     },
     onSuccess: () => {

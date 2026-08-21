@@ -313,9 +313,9 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
         headers: { "Content-Type": "application/x-www-form-urlencoded" },
         body: "action=btc_get_stock_ajax",
       },
-      1,
-      1000,
-      8000
+      0,
+      0,
+      4000
     );
 
     console.log("[fetchEgyptGoldPrices] BTC API ->", res.status);
@@ -498,7 +498,17 @@ export async function shouldFetchLivePrices(): Promise<boolean> {
   }
 }
 
-export async function fetchLivePrices(): Promise<boolean> {
+let liveFetchInFlight: Promise<boolean> | null = null;
+
+export function fetchLivePrices(): Promise<boolean> {
+  if (liveFetchInFlight) return liveFetchInFlight;
+  liveFetchInFlight = doFetchLivePrices().finally(() => {
+    liveFetchInFlight = null;
+  });
+  return liveFetchInFlight;
+}
+
+async function doFetchLivePrices(): Promise<boolean> {
   const db = getDb();
 
   try {
