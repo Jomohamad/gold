@@ -19,6 +19,7 @@ export function Footer() {
     { href: "/calculators", label: t("nav.calculators") },
     { href: "/news", label: t("nav.news") },
     { href: "/compare", label: t("nav.compare") },
+    { href: "/currency", label: t("nav.currency") },
   ]
 
   const legalLinks = [

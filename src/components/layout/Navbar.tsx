@@ -35,6 +35,7 @@ const navLinks = [
   { href: "/calculators", key: "nav.calculators", icon: Calculator },
   { href: "/news", key: "nav.news", icon: Newspaper },
   { href: "/compare", key: "nav.compare", icon: GitCompareArrows },
+  { href: "/currency", key: "nav.currency", icon: Globe },
   { href: "/search", key: "nav.search", icon: Search },
 ]
 

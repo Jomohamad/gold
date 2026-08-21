@@ -6,6 +6,7 @@ import { PriceTicker } from "@/components/layout/PriceTicker"
 import { Footer } from "@/components/layout/Footer"
 import { ScrollToTop } from "@/components/layout/ScrollToTop"
 import { RefreshButton } from "@/components/layout/RefreshButton"
+import { PriceAlertWatcher } from "@/components/layout/PriceAlertWatcher"
 import "./globals.css"
 
 const cairo = Cairo({
@@ -87,6 +88,7 @@ export default function RootLayout({
             <Footer />
             <ScrollToTop />
             <RefreshButton />
+            <PriceAlertWatcher />
           </div>
         </Providers>
       </body>

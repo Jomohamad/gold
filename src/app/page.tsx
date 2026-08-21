@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { motion } from "framer-motion"
 import { TrendingUp, TrendingDown, Coins, RefreshCw, AlertTriangle } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
@@ -102,7 +103,8 @@ export default function Home() {
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.05 }}
                   >
-                    <Card className="glass hover:border-gold/30 transition-colors">
+                    <Link href={`/item/${price.karat}`} className="block" aria-label={lang === "ar" ? (karatInfo?.name_ar ?? price.name_ar) : (karatInfo?.name_en ?? price.name_en)}>
+                      <Card className="glass hover:border-gold/30 transition-colors">
                       <CardContent className="p-5">
                         <div className="flex items-center justify-between mb-3">
                           <div className="flex items-center gap-2">
@@ -178,7 +180,8 @@ export default function Home() {
                           </div>
                         </div>
                       </CardContent>
-                    </Card>
+                      </Card>
+                    </Link>
                   </motion.div>
                 )
               })}

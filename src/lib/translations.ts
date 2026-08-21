@@ -335,6 +335,60 @@ const translations: TranslationDict = {
   "a11y.refreshPrices": { ar: "تحديث الأسعار", en: "Refresh prices" },
   "a11y.clearSearch": { ar: "مسح البحث", en: "Clear search" },
   "a11y.removeRecent": { ar: "إزالة من عمليات البحث الأخيرة", en: "Remove from recent searches" },
+
+  // ── Navigation ──
+  "nav.currency": { ar: "العملات", en: "Currency" },
+  "a11y.swapCurrencies": { ar: "تبديل العملتين", en: "Swap currencies" },
+
+  // ── Item detail page ──
+  "item.back": { ar: "العودة للرئيسية", en: "Back to home" },
+  "item.notFound": { ar: "العنصر غير موجود", en: "Item not found" },
+  "item.notFoundDesc": { ar: "لم نتمكن من العثور على بيانات هذا العنصر، ربما لم تعد بياناته متاحة حالياً.", en: "We couldn't find data for this item; its data may not be available right now." },
+  "item.historyTitle": { ar: "تاريخ السعر المسجل", en: "Recorded price history" },
+  "item.weight": { ar: "الوزن", en: "Weight" },
+  "item.unitGram": { ar: "جرام", en: "gram" },
+  "item.unitCoin": { ar: "قطعة", en: "coin" },
+  "item.noHistory": { ar: "لا توجد سجلات أسعار كافية لهذا العنصر بعد.", en: "Not enough recorded prices for this item yet." },
+
+  // ── Price alerts ──
+  "alert.title": { ar: "تنبيهات الأسعار", en: "Price Alerts" },
+  "alert.desc": { ar: "اختر العنصر وحدد السعر المستهدف؛ سننبهك داخل الموقع عندما يصل السعر الحالي الحقيقي إلى هدفك.", en: "Pick an item and set a target price; we'll warn you inside the site when the real current price reaches your target." },
+  "alert.selectItem": { ar: "العنصر", en: "Item" },
+  "alert.targetPrice": { ar: "السعر المستهدف", en: "Target price" },
+  "alert.condition": { ar: "الشرط", en: "Condition" },
+  "alert.above": { ar: "عندما يصل أو يتجاوز", en: "When it reaches or exceeds" },
+  "alert.below": { ar: "عندما ينخفض إلى أو تحت", en: "When it drops to or below" },
+  "alert.currentPrice": { ar: "السعر الحالي", en: "Current price" },
+  "alert.save": { ar: "حفظ التنبيه", en: "Save alert" },
+  "alert.saved": { ar: "تم حفظ التنبيه بنجاح", en: "Alert saved successfully" },
+  "alert.removed": { ar: "تم حذف التنبيه", en: "Alert removed" },
+  "alert.invalidTarget": { ar: "أدخل سعراً مستهدفاً أكبر من صفر", en: "Enter a target price greater than zero" },
+  "alert.yourAlerts": { ar: "تنبيهاتك المحفوظة", en: "Your saved alerts" },
+  "alert.noAlerts": { ar: "لا توجد تنبيهات محفوظة بعد.", en: "No saved alerts yet." },
+  "alert.remove": { ar: "إزالة", en: "Remove" },
+  "alert.rearm": { ar: "إعادة التفعيل", en: "Re-arm" },
+  "alert.statusActive": { ar: "نشط", en: "Active" },
+  "alert.triggeredAt": { ar: "تحقق في", en: "Triggered at" },
+  "alert.toastTitle": { ar: "تنبيه سعر!", en: "Price alert!" },
+  "alert.hint": { ar: "تعمل التنبيهات أثناء فتح الموقع وتُقارن بسعر البيع اللحظي المعروض لنفس العنصر.", en: "Alerts run while the site is open and compare against the live sell price displayed for that same item." },
+  "a11y.removeAlert": { ar: "حذف التنبيه", en: "Remove alert" },
+
+  // ── Currency section ──
+  "currency.subtitle": { ar: "تحويل ومقارنة العملات المدعومة بأسعار صرف حية", en: "Convert and compare supported currencies with live exchange rates" },
+  "currency.guide": { ar: "يجلب هذا القسم أسعار الصرف مباشرة من مزود البيانات نفسه الذي تعتمده الموقع ويحدّثها تلقائياً عند كل تحميل؛ أدخل المبلغ واختر العملتين لعرض النتيجة فوراً، أو استخدم جدول المقارنة لمعرفة قيمة كل عملة مقابل العملة الأساسية. الأسعار معروضة لأغراض إعلامية وقد تختلف قليلاً عن أسعار الصرف الفعلية لدى البنوك ومكاتب الصرافة.", en: "This section fetches exchange rates directly from the same data provider the site relies on and refreshes them automatically on every load; enter an amount and pick two currencies to see the result instantly, or use the comparison table to see each currency against your chosen base. Rates are shown for informational purposes and may differ slightly from actual bank and exchange-office rates." },
+  "currency.converterTab": { ar: "تحويل", en: "Convert" },
+  "currency.compareTab": { ar: "مقارنة", en: "Compare" },
+  "currency.amount": { ar: "المبلغ", en: "Amount" },
+  "currency.from": { ar: "من", en: "From" },
+  "currency.to": { ar: "إلى", en: "To" },
+  "currency.result": { ar: "النتيجة", en: "Result" },
+  "currency.rateLine": { ar: "سعر الصرف الحالي", en: "Current exchange rate" },
+  "currency.base": { ar: "العملة الأساسية", en: "Base currency" },
+  "currency.colCurrency": { ar: "العملة", en: "Currency" },
+  "currency.colOneBase": { ar: "وحدة واحدة من الأساسية تعادل", en: "One unit of base equals" },
+  "currency.colOneOther": { ar: "وحدة واحدة تعادل بالأساسية", en: "One unit equals in base" },
+  "currency.loadError": { ar: "تعذر جلب أسعار الصرف الآن، حاول مرة أخرى.", en: "Couldn't load exchange rates right now, please try again." },
+  "currency.ratesUpdated": { ar: "آخر تحديث لأسعار الصرف", en: "Rates last updated" },
 };
 
 export function getTranslation(key: string, lang: Language): string {
