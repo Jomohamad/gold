@@ -23,8 +23,21 @@ export function usePrices() {
     queryKey: ["prices"],
     queryFn: async () => {
       try {
-        const { data } = await api.get("/prices");
-        return data as PricesApiResponse;
+        console.log("[Gold Refresh] Request started", new Date().toISOString());
+        const { data } = await api.get("/prices", {
+          params: { t: Date.now() },
+        });
+        console.log("[Gold Refresh] Response received", new Date().toISOString());
+        const parsed = data as PricesApiResponse;
+        console.log(
+          "[Gold Refresh] Price data received",
+          new Date().toISOString(),
+          "items:",
+          parsed?.prices?.length ?? 0,
+          "serverLastUpdate:",
+          parsed?.lastUpdate
+        );
+        return parsed;
       } catch (error) {
         console.error("[usePrices] Failed to fetch prices:", {
           message: (error as Error).message,
@@ -43,8 +56,21 @@ export function useGoldPrices() {
     queryKey: ["prices"],
     queryFn: async () => {
       try {
-        const { data } = await api.get("/prices");
-        return data as PricesApiResponse;
+        console.log("[Gold Refresh] Request started", new Date().toISOString());
+        const { data } = await api.get("/prices", {
+          params: { t: Date.now() },
+        });
+        console.log("[Gold Refresh] Response received", new Date().toISOString());
+        const parsed = data as PricesApiResponse;
+        console.log(
+          "[Gold Refresh] Price data received",
+          new Date().toISOString(),
+          "items:",
+          parsed?.prices?.length ?? 0,
+          "serverLastUpdate:",
+          parsed?.lastUpdate
+        );
+        return parsed;
       } catch (error) {
         console.error("[useGoldPrices] Failed to fetch prices:", {
           message: (error as Error).message,

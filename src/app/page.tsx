@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { TrendingUp, TrendingDown, Coins, RefreshCw, AlertTriangle } from "lucide-react"
@@ -16,6 +17,19 @@ export default function Home() {
   const { lang, t } = useLanguage()
   const prices = data?.prices ?? []
   const locale = lang === "ar" ? "ar-EG" : "en-US"
+
+  useEffect(() => {
+    if (data) {
+      console.log(
+        "[Gold Refresh] UI state updated",
+        new Date().toISOString(),
+        "cards:",
+        data.prices.length,
+        "serverLastUpdate:",
+        data.lastUpdate
+      )
+    }
+  }, [data])
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
