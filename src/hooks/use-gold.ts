@@ -30,6 +30,14 @@ export function usePrices() {
         console.log("[Gold Refresh] Response received", new Date().toISOString());
         const parsed = data as PricesApiResponse;
         console.log(
+          "[Gold Debug] Frontend received price",
+          new Date().toISOString(),
+          "21Ksell:",
+          parsed?.prices?.find((p) => p.karat === "21K")?.sell_price,
+          "serverLastUpdate:",
+          parsed?.lastUpdate
+        );
+        console.log(
           "[Gold Refresh] Price data received",
           new Date().toISOString(),
           "items:",
@@ -62,6 +70,14 @@ export function useGoldPrices() {
         });
         console.log("[Gold Refresh] Response received", new Date().toISOString());
         const parsed = data as PricesApiResponse;
+        console.log(
+          "[Gold Debug] Frontend received price",
+          new Date().toISOString(),
+          "21Ksell:",
+          parsed?.prices?.find((p) => p.karat === "21K")?.sell_price,
+          "serverLastUpdate:",
+          parsed?.lastUpdate
+        );
         console.log(
           "[Gold Refresh] Price data received",
           new Date().toISOString(),

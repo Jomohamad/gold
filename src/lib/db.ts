@@ -306,6 +306,7 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
   const url = "https://bulliontradingcenter.com/wp-admin/admin-ajax.php";
 
   try {
+    console.log("[Gold Debug] External API request", new Date().toISOString());
     const res = await fetchWithRetry(
       url,
       {
@@ -325,6 +326,8 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
     const json = (await res.json()) as BtcApiResponse;
 
     if (!json.success || !json.data?.obj?.table) return null;
+
+    console.log("[Gold Debug] External API response timestamp", new Date().toISOString(), "status:", res.status);
 
     const table = json.data.obj.table;
     const heads = json.data.obj.table_heads;
@@ -387,6 +390,8 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
     }
 
     console.log("[fetchEgyptGoldPrices] Pound sell:", poundSell, "Ounce sell:", ounceSell, "Silver/gram:", silverPerGramEgp);
+
+    console.log("[Gold Debug] Received price", new Date().toISOString(), "24Ksell:", gold24Sell, "21Ksell:", gold21Sell);
 
     return {
       gold24Buy,
@@ -640,6 +645,14 @@ async function doFetchLivePrices(): Promise<boolean> {
     }
 
     console.log("[fetchLivePrices] Prices updated successfully at", now);
+    console.log(
+      "[Gold Debug] Database price after update",
+      new Date().toISOString(),
+      "24K:",
+      karatPrices["24K"],
+      "21K:",
+      karatPrices["21K"]
+    );
     return true;
   } catch (error) {
     console.error("[fetchLivePrices] Unexpected error:", (error as Error).message);

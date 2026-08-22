@@ -34,6 +34,17 @@ export async function GET() {
       settings[row.key as string] = row.value as string;
     });
 
+    console.log(
+      "[Gold Debug] /api/prices response",
+      new Date().toISOString(),
+      "items:",
+      pricesResult.rows.length,
+      "first:",
+      pricesResult.rows[0]
+        ? `${(pricesResult.rows[0] as Record<string, unknown>).karat}=${(pricesResult.rows[0] as Record<string, unknown>).sell_price}`
+        : "none"
+    );
+
     return NextResponse.json(
       {
         prices: pricesResult.rows,
