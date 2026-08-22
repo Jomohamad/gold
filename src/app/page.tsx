@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 
 import { useEffect } from "react"
 import Link from "next/link"
@@ -21,7 +21,7 @@ export default function Home() {
   useEffect(() => {
     if (data) {
       console.log(
-        "[Gold Refresh] UI state updated",
+        "[PRICE DEBUG] Frontend updated price:",
         new Date().toISOString(),
         "cards:",
         data.prices.length,
@@ -132,7 +132,7 @@ export default function Home() {
                               </p>
                               <p className="text-xs text-muted-foreground">
                                 {karatInfo
-                                  ? `${price.karat} • ${karatInfo.purity}% ${t("common.purity")}`
+                                  ? `${price.karat} â€¢ ${karatInfo.purity}% ${t("common.purity")}`
                                   : price.karat}
                               </p>
                             </div>

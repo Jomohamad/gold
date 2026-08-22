@@ -7,6 +7,7 @@ export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
+    console.log("[PRICE DEBUG] Request time:", new Date().toISOString());
     if (!initialized) {
       await initDb();
       await seedDefaultData();
@@ -35,7 +36,7 @@ export async function GET() {
     });
 
     console.log(
-      "[Gold Debug] /api/prices response",
+      "[PRICE DEBUG] Website API response:",
       new Date().toISOString(),
       "items:",
       pricesResult.rows.length,

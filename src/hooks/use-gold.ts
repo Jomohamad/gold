@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -23,25 +23,17 @@ export function usePrices() {
     queryKey: ["prices"],
     queryFn: async () => {
       try {
-        console.log("[Gold Refresh] Request started", new Date().toISOString());
         const { data } = await api.get("/prices", {
           params: { t: Date.now() },
         });
-        console.log("[Gold Refresh] Response received", new Date().toISOString());
         const parsed = data as PricesApiResponse;
         console.log(
-          "[Gold Debug] Frontend received price",
-          new Date().toISOString(),
-          "21Ksell:",
-          parsed?.prices?.find((p) => p.karat === "21K")?.sell_price,
-          "serverLastUpdate:",
-          parsed?.lastUpdate
-        );
-        console.log(
-          "[Gold Refresh] Price data received",
+          "[PRICE DEBUG] Frontend received price:",
           new Date().toISOString(),
           "items:",
           parsed?.prices?.length ?? 0,
+          "21Ksell:",
+          parsed?.prices?.find((p) => p.karat === "21K")?.sell_price,
           "serverLastUpdate:",
           parsed?.lastUpdate
         );
@@ -64,25 +56,17 @@ export function useGoldPrices() {
     queryKey: ["prices"],
     queryFn: async () => {
       try {
-        console.log("[Gold Refresh] Request started", new Date().toISOString());
         const { data } = await api.get("/prices", {
           params: { t: Date.now() },
         });
-        console.log("[Gold Refresh] Response received", new Date().toISOString());
         const parsed = data as PricesApiResponse;
         console.log(
-          "[Gold Debug] Frontend received price",
-          new Date().toISOString(),
-          "21Ksell:",
-          parsed?.prices?.find((p) => p.karat === "21K")?.sell_price,
-          "serverLastUpdate:",
-          parsed?.lastUpdate
-        );
-        console.log(
-          "[Gold Refresh] Price data received",
+          "[PRICE DEBUG] Frontend received price:",
           new Date().toISOString(),
           "items:",
           parsed?.prices?.length ?? 0,
+          "21Ksell:",
+          parsed?.prices?.find((p) => p.karat === "21K")?.sell_price,
           "serverLastUpdate:",
           parsed?.lastUpdate
         );
