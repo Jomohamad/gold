@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { getDb, initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
 import CalculatorsPageContent from "./calculators-page-content";
 
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "الحاسبات",
   description:
