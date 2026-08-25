@@ -1,11 +1,11 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Plus, Trash2, Pencil, Languages, Loader2, Save, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -14,6 +14,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useAdminTranslations } from "@/hooks/use-gold";
+import { useLanguage } from "@/contexts/language-context";
 
 interface TranslationRow {
   key: string;
@@ -32,6 +33,7 @@ export default function TranslationsPage() {
   });
   const [deleteKey, setDeleteKey] = useState<string | null>(null);
   const [newTranslation, setNewTranslation] = useState({ key: "", value_ar: "", value_en: "" });
+  const { t } = useLanguage();
 
   const translations: TranslationRow[] = Array.isArray(rawTranslations)
     ? (rawTranslations as unknown as TranslationRow[])
@@ -75,8 +77,8 @@ export default function TranslationsPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-foreground">Translations</h1>
-          <p className="text-sm text-muted-foreground">Manage multilingual content keys</p>
+          <h1 className="text-xl font-bold text-foreground">{t("admin.translations.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("admin.translations.subtitle")}</p>
         </div>
         <Button
           size="sm"
@@ -84,7 +86,7 @@ export default function TranslationsPage() {
           className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
         >
           <Plus className="size-3.5" />
-          Add Translation
+          {t("admin.translations.add")}
         </Button>
       </div>
 
@@ -93,10 +95,10 @@ export default function TranslationsPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Key</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Arabic</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">English</th>
-                <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground">Actions</th>
+                <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{t("admin.translations.colKey")}</th>
+                <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{t("admin.translations.colArabic")}</th>
+                <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{t("admin.translations.colEnglish")}</th>
+                <th className="px-4 py-3 text-end text-xs font-medium text-muted-foreground">{t("admin.common.actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -141,7 +143,7 @@ export default function TranslationsPage() {
                         <span className="text-xs text-foreground">{row.value_en}</span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       <div className="flex items-center justify-end gap-1">
                         {editingKey === row.key ? (
                           <>
@@ -193,7 +195,7 @@ export default function TranslationsPage() {
           {translations.length === 0 && (
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
               <Languages className="mb-2 size-8 opacity-50" />
-              <p className="text-sm">No translations found</p>
+              <p className="text-sm">{t("admin.translations.empty")}</p>
             </div>
           )}
         </CardContent>
@@ -202,20 +204,20 @@ export default function TranslationsPage() {
       <Dialog open={showAdd} onOpenChange={setShowAdd}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add Translation</DialogTitle>
+            <DialogTitle>{t("admin.translations.add")}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Key</label>
+              <label className="text-xs font-medium text-muted-foreground">{t("admin.sections.key")}</label>
               <Input
-                placeholder="site.title, nav.home, etc."
+                placeholder={t("admin.translations.keyPlaceholder")}
                 value={newTranslation.key}
                 onChange={(e) => setNewTranslation((t) => ({ ...t, key: e.target.value }))}
                 className="h-9 font-mono"
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Arabic Value</label>
+              <label className="text-xs font-medium text-muted-foreground">{t("admin.translations.arabicValue")}</label>
               <Input
                 value={newTranslation.value_ar}
                 onChange={(e) => setNewTranslation((t) => ({ ...t, value_ar: e.target.value }))}
@@ -224,7 +226,7 @@ export default function TranslationsPage() {
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground">English Value</label>
+              <label className="text-xs font-medium text-muted-foreground">{t("admin.translations.englishValue")}</label>
               <Input
                 value={newTranslation.value_en}
                 onChange={(e) => setNewTranslation((t) => ({ ...t, value_en: e.target.value }))}
@@ -243,7 +245,7 @@ export default function TranslationsPage() {
               }
               className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
             >
-              {upsertTranslation.isPending ? <Loader2 className="size-4 animate-spin" /> : "Add"}
+              {upsertTranslation.isPending ? <Loader2 className="size-4 animate-spin" /> : t("admin.common.add")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -252,7 +254,7 @@ export default function TranslationsPage() {
       <Dialog open={!!deleteKey} onOpenChange={() => setDeleteKey(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete Translation</DialogTitle>
+            <DialogTitle>{t("admin.translations.deleteTitle")}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
             Are you sure you want to delete translation key{" "}
@@ -263,7 +265,7 @@ export default function TranslationsPage() {
               Cancel
             </Button>
             <Button variant="destructive" onClick={handleDelete} disabled={deleteTranslation.isPending}>
-              {deleteTranslation.isPending ? <Loader2 className="size-4 animate-spin" /> : "Delete"}
+              {deleteTranslation.isPending ? <Loader2 className="size-4 animate-spin" /> : t("admin.common.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

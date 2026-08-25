@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -23,7 +23,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useAdminAnnouncements } from "@/hooks/use-gold";
-import type { Announcement } from "@/types";
+import { useLanguage } from "@/contexts/language-context";
+import { BlockingFields, toLocalInput } from "@/components/admin/BlockingFields";
+import type { Announcement, BlockMode } from "@/types";
 
 const EMPTY_FORM = {
   title_ar: "",
@@ -34,6 +36,9 @@ const EMPTY_FORM = {
   priority: 0,
   start_date: null as string | null,
   end_date: null as string | null,
+  block_mode: "none" as BlockMode,
+  block_start: null as string | null,
+  block_end: null as string | null,
 };
 
 export default function AnnouncementsPage() {
@@ -43,6 +48,7 @@ export default function AnnouncementsPage() {
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const { t } = useLanguage();
 
   const openAdd = () => {
     setEditing(null);
@@ -61,6 +67,9 @@ export default function AnnouncementsPage() {
       priority: a.priority,
       start_date: a.start_date,
       end_date: a.end_date,
+      block_mode: a.block_mode ?? ("none" as BlockMode),
+      block_start: a.block_start ?? null,
+      block_end: a.block_end ?? null,
     });
     setShowForm(true);
   };
@@ -95,8 +104,8 @@ export default function AnnouncementsPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-foreground">Announcements</h1>
-          <p className="text-sm text-muted-foreground">Manage announcements and notifications</p>
+          <h1 className="text-xl font-bold text-foreground">{t("admin.announcements.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("admin.announcements.subtitle")}</p>
         </div>
         <Button
           size="sm"
@@ -104,7 +113,7 @@ export default function AnnouncementsPage() {
           className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
         >
           <Plus className="size-3.5" />
-          Add Announcement
+          {t("admin.announcements.add")}
         </Button>
       </div>
 
@@ -126,16 +135,24 @@ export default function AnnouncementsPage() {
                       variant={a.is_active ? "default" : "secondary"}
                       className={a.is_active ? "bg-emerald-500/15 text-emerald-400" : ""}
                     >
-                      {a.is_active ? "Active" : "Inactive"}
+                      {a.is_active ? t("admin.common.active") : t("admin.common.inactive")}
                     </Badge>
                   </div>
+                  {a.block_mode === "permanent" && (
+                    <p className="text-[10px] font-medium text-red-400">{t("admin.common.blockedPermanent")}</p>
+                  )}
+                  {a.block_mode === "temporary" && a.block_end && (
+                    <p className="text-[10px] font-medium text-red-400">
+                      {t("admin.common.blockedUntil")} {toLocalInput(a.block_end).replace("T", " ")}
+                    </p>
+                  )}
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
                   <p className="text-xs text-muted-foreground line-clamp-2">{a.content_en}</p>
                   <div className="flex items-center gap-3 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
                       <AlertCircle className="size-3" />
-                      Priority: {a.priority}
+                      {t("admin.announcements.priority")}: {a.priority}
                     </span>
                     {a.start_date && (
                       <span className="flex items-center gap-1">
@@ -174,19 +191,19 @@ export default function AnnouncementsPage() {
       {(!announcements || announcements.length === 0) && (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
           <Megaphone className="mb-2 size-8 opacity-50" />
-          <p className="text-sm">No announcements yet</p>
+          <p className="text-sm">{t("admin.announcements.empty")}</p>
         </div>
       )}
 
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editing ? "Edit Announcement" : "New Announcement"}</DialogTitle>
+            <DialogTitle>{editing ? t("admin.announcements.editTitle") : t("admin.announcements.newTitle")}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Title (AR)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.titleAr")}</label>
                 <Input
                   value={form.title_ar}
                   onChange={(e) => setForm((f) => ({ ...f, title_ar: e.target.value }))}
@@ -194,7 +211,7 @@ export default function AnnouncementsPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Title (EN)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.titleEn")}</label>
                 <Input
                   value={form.title_en}
                   onChange={(e) => setForm((f) => ({ ...f, title_en: e.target.value }))}
@@ -204,7 +221,7 @@ export default function AnnouncementsPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Content (AR)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.contentAr")}</label>
                 <textarea
                   value={form.content_ar}
                   onChange={(e) => setForm((f) => ({ ...f, content_ar: e.target.value }))}
@@ -213,7 +230,7 @@ export default function AnnouncementsPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Content (EN)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.contentEn")}</label>
                 <textarea
                   value={form.content_en}
                   onChange={(e) => setForm((f) => ({ ...f, content_en: e.target.value }))}
@@ -224,7 +241,7 @@ export default function AnnouncementsPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Priority</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.priority")}</label>
                 <Input
                   type="number"
                   value={form.priority}
@@ -233,7 +250,7 @@ export default function AnnouncementsPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Start Date</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.startDate")}</label>
                 <Input
                   type="date"
                   value={form.start_date ?? ""}
@@ -244,7 +261,7 @@ export default function AnnouncementsPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">End Date</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.endDate")}</label>
                 <Input
                   type="date"
                   value={form.end_date ?? ""}
@@ -253,21 +270,44 @@ export default function AnnouncementsPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Status</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.common.status")}</label>
                 <select
                   value={form.is_active}
                   onChange={(e) => setForm((f) => ({ ...f, is_active: Number(e.target.value) }))}
                   className="flex h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
                 >
-                  <option value={1}>Active</option>
-                  <option value={0}>Inactive</option>
+                  <option value={1}>{t("admin.common.active")}</option>
+                  <option value={0}>{t("admin.common.inactive")}</option>
                 </select>
               </div>
             </div>
+            <BlockingFields
+              mode={form.block_mode}
+              start={toLocalInput(form.block_start)}
+              end={toLocalInput(form.block_end)}
+              onChange={(v) =>
+                setForm((f) => ({
+                  ...f,
+                  block_mode: (v.mode ?? f.block_mode) as BlockMode,
+                  block_start:
+                    v.start !== undefined
+                      ? v.start
+                        ? new Date(v.start).toISOString()
+                        : null
+                      : f.block_start,
+                  block_end:
+                    v.end !== undefined
+                      ? v.end
+                        ? new Date(v.end).toISOString()
+                        : null
+                      : f.block_end,
+                }))
+              }
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowForm(false)}>
-              Cancel
+              {t("admin.common.cancel")}
             </Button>
             <Button
               onClick={handleSubmit}
@@ -277,9 +317,9 @@ export default function AnnouncementsPage() {
               {createAnnouncement.isPending || updateAnnouncement.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : editing ? (
-                "Save Changes"
+                t("admin.common.save")
               ) : (
-                "Create"
+                t("admin.common.create")
               )}
             </Button>
           </DialogFooter>
@@ -289,17 +329,17 @@ export default function AnnouncementsPage() {
       <Dialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete Announcement</DialogTitle>
+            <DialogTitle>{t("admin.announcements.deleteTitle")}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Are you sure you want to delete this announcement? This action cannot be undone.
+            {t("admin.announcements.deleteConfirm")}
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteId(null)}>
               Cancel
             </Button>
             <Button variant="destructive" onClick={handleDelete} disabled={deleteAnnouncement.isPending}>
-              {deleteAnnouncement.isPending ? <Loader2 className="size-4 animate-spin" /> : "Delete"}
+              {deleteAnnouncement.isPending ? <Loader2 className="size-4 animate-spin" /> : t("admin.common.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

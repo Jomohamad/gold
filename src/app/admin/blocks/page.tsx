@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -22,7 +22,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useAdminBlocks } from "@/hooks/use-gold";
-import type { HomepageBlock } from "@/types";
+import { useLanguage } from "@/contexts/language-context";
+import { BlockingFields, toLocalInput } from "@/components/admin/BlockingFields";
+import type { BlockMode, HomepageBlock } from "@/types";
 
 const EMPTY_FORM = {
   key: "",
@@ -34,6 +36,9 @@ const EMPTY_FORM = {
   sort_order: 0,
   is_active: 1,
   config_json: null as string | null,
+  block_mode: "none" as BlockMode,
+  block_start: null as string | null,
+  block_end: null as string | null,
 };
 
 export default function BlocksPage() {
@@ -42,6 +47,7 @@ export default function BlocksPage() {
   const [editing, setEditing] = useState<HomepageBlock | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const { t } = useLanguage();
 
   const openAdd = () => {
     setEditing(null);
@@ -61,6 +67,9 @@ export default function BlocksPage() {
       sort_order: b.sort_order,
       is_active: b.is_active,
       config_json: b.config_json,
+      block_mode: b.block_mode ?? ("none" as BlockMode),
+      block_start: b.block_start ?? null,
+      block_end: b.block_end ?? null,
     });
     setShowForm(true);
   };
@@ -95,8 +104,8 @@ export default function BlocksPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-foreground">Homepage Blocks</h1>
-          <p className="text-sm text-muted-foreground">Manage homepage content blocks</p>
+          <h1 className="text-xl font-bold text-foreground">{t("admin.blocks.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("admin.blocks.subtitle")}</p>
         </div>
         <Button
           size="sm"
@@ -104,7 +113,7 @@ export default function BlocksPage() {
           className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
         >
           <Plus className="size-3.5" />
-          Add Block
+          {t("admin.blocks.add")}
         </Button>
       </div>
 
@@ -136,17 +145,24 @@ export default function BlocksPage() {
                         variant={b.is_active ? "default" : "secondary"}
                         className={b.is_active ? "bg-emerald-500/15 text-emerald-400" : ""}
                       >
-                        {b.is_active ? "Active" : "Inactive"}
+                        {b.is_active ? t("admin.common.active") : t("admin.common.inactive")}
                       </Badge>
                     </div>
                   </div>
+                  {(b.block_mode === "permanent" || (b.block_mode === "temporary" && b.block_end)) && (
+                    <p className="text-[10px] font-medium text-red-400">
+                      {b.block_mode === "permanent"
+                        ? t("admin.common.blockedPermanent")
+                        : `${t("admin.common.blockedUntil")} ${toLocalInput(b.block_end).replace("T", " ")}`}
+                    </p>
+                  )}
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <code className="rounded bg-muted px-1.5 py-0.5 font-mono">{b.key}</code>
                   </div>
                   <p className="text-xs text-muted-foreground line-clamp-2">
-                    {b.content_en || "No content"}
+                    {b.content_en || t("admin.sections.noContent")}
                   </p>
                   <div className="flex gap-2 pt-1">
                     <Button
@@ -178,30 +194,30 @@ export default function BlocksPage() {
       {(!blocks || blocks.length === 0) && (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
           <Puzzle className="mb-2 size-8 opacity-50" />
-          <p className="text-sm">No blocks yet</p>
+          <p className="text-sm">{t("admin.blocks.empty")}</p>
         </div>
       )}
 
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editing ? "Edit Block" : "New Block"}</DialogTitle>
+            <DialogTitle>{editing ? t("admin.blocks.editTitle") : t("admin.blocks.newTitle")}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Key</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.sections.key")}</label>
                 <Input
-                  placeholder="hero, features, etc."
+                  placeholder={t("admin.blocks.keyPlaceholder")}
                   value={form.key}
                   onChange={(e) => setForm((f) => ({ ...f, key: e.target.value }))}
                   className="h-9 font-mono"
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Type</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.blocks.type")}</label>
                 <Input
-                  placeholder="text, image, carousel"
+                  placeholder={t("admin.blocks.typePlaceholder")}
                   value={form.type}
                   onChange={(e) => setForm((f) => ({ ...f, type: e.target.value }))}
                   className="h-9"
@@ -210,7 +226,7 @@ export default function BlocksPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Title (AR)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.titleAr")}</label>
                 <Input
                   value={form.title_ar}
                   onChange={(e) => setForm((f) => ({ ...f, title_ar: e.target.value }))}
@@ -218,7 +234,7 @@ export default function BlocksPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Title (EN)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.titleEn")}</label>
                 <Input
                   value={form.title_en}
                   onChange={(e) => setForm((f) => ({ ...f, title_en: e.target.value }))}
@@ -228,7 +244,7 @@ export default function BlocksPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Content (AR)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.contentAr")}</label>
                 <textarea
                   value={form.content_ar}
                   onChange={(e) => setForm((f) => ({ ...f, content_ar: e.target.value }))}
@@ -237,7 +253,7 @@ export default function BlocksPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Content (EN)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.contentEn")}</label>
                 <textarea
                   value={form.content_en}
                   onChange={(e) => setForm((f) => ({ ...f, content_en: e.target.value }))}
@@ -248,7 +264,7 @@ export default function BlocksPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Sort Order</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.sections.sortOrder")}</label>
                 <Input
                   type="number"
                   value={form.sort_order}
@@ -257,21 +273,44 @@ export default function BlocksPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Status</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.common.status")}</label>
                 <select
                   value={form.is_active}
                   onChange={(e) => setForm((f) => ({ ...f, is_active: Number(e.target.value) }))}
                   className="flex h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
                 >
-                  <option value={1}>Active</option>
-                  <option value={0}>Inactive</option>
+                  <option value={1}>{t("admin.common.active")}</option>
+                  <option value={0}>{t("admin.common.inactive")}</option>
                 </select>
               </div>
             </div>
+            <BlockingFields
+              mode={form.block_mode}
+              start={toLocalInput(form.block_start)}
+              end={toLocalInput(form.block_end)}
+              onChange={(v) =>
+                setForm((f) => ({
+                  ...f,
+                  block_mode: (v.mode ?? f.block_mode) as BlockMode,
+                  block_start:
+                    v.start !== undefined
+                      ? v.start
+                        ? new Date(v.start).toISOString()
+                        : null
+                      : f.block_start,
+                  block_end:
+                    v.end !== undefined
+                      ? v.end
+                        ? new Date(v.end).toISOString()
+                        : null
+                      : f.block_end,
+                }))
+              }
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowForm(false)}>
-              Cancel
+              {t("admin.common.cancel")}
             </Button>
             <Button
               onClick={handleSubmit}
@@ -281,9 +320,9 @@ export default function BlocksPage() {
               {createBlock.isPending || updateBlock.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : editing ? (
-                "Save Changes"
+                t("admin.common.save")
               ) : (
-                "Create"
+                t("admin.common.create")
               )}
             </Button>
           </DialogFooter>
@@ -293,17 +332,17 @@ export default function BlocksPage() {
       <Dialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete Block</DialogTitle>
+            <DialogTitle>{t("admin.blocks.deleteTitle")}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Are you sure you want to delete this block? This action cannot be undone.
+            {t("admin.blocks.deleteConfirm")}
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteId(null)}>
               Cancel
             </Button>
             <Button variant="destructive" onClick={handleDelete} disabled={deleteBlock.isPending}>
-              {deleteBlock.isPending ? <Loader2 className="size-4 animate-spin" /> : "Delete"}
+              {deleteBlock.isPending ? <Loader2 className="size-4 animate-spin" /> : t("admin.common.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

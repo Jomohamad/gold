@@ -1,7 +1,6 @@
-"use client";
+﻿"use client";
 
 import { motion } from "framer-motion";
-import Link from "next/link";
 import {
   DollarSign,
   Megaphone,
@@ -14,6 +13,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePrices, useRefreshPrices, useAdminAnnouncements, useAdminSections } from "@/hooks/use-gold";
+import { useLanguage } from "@/contexts/language-context";
 import { useRouter } from "next/navigation";
 
 const container = {
@@ -32,6 +32,7 @@ export default function AdminDashboard() {
   const { data: announcements } = useAdminAnnouncements();
   const { data: sections } = useAdminSections();
   const refreshPrices = useRefreshPrices();
+  const { t } = useLanguage();
 
   const totalPrices = pricesData?.prices?.length ?? 0;
   const totalAnnouncements = Array.isArray(announcements) ? announcements.length : 0;
@@ -39,21 +40,21 @@ export default function AdminDashboard() {
 
   const stats = [
     {
-      label: "Total Prices",
+      label: t("admin.dashboard.totalPrices"),
       value: totalPrices,
       icon: DollarSign,
       color: "text-[#FBBF24]",
       bg: "bg-[#FBBF24]/10",
     },
     {
-      label: "Announcements",
+      label: t("admin.dashboard.announcements"),
       value: totalAnnouncements,
       icon: Megaphone,
       color: "text-blue-400",
       bg: "bg-blue-400/10",
     },
     {
-      label: "Sections",
+      label: t("admin.dashboard.sections"),
       value: totalSections,
       icon: LayoutGrid,
       color: "text-emerald-400",
@@ -64,8 +65,8 @@ export default function AdminDashboard() {
   return (
     <motion.div variants={container} initial="hidden" animate="show" className="flex flex-col gap-6">
       <motion.div variants={item}>
-        <h1 className="text-xl font-bold text-foreground">Dashboard</h1>
-        <p className="text-sm text-muted-foreground">Manage your gold website content</p>
+        <h1 className="text-xl font-bold text-foreground">{t("admin.dashboard.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("admin.dashboard.subtitle")}</p>
       </motion.div>
 
       <motion.div variants={item} className="grid gap-4 sm:grid-cols-3">
@@ -92,7 +93,7 @@ export default function AdminDashboard() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm">
               <Activity className="size-4 text-[#FBBF24]" />
-              Quick Actions
+              {t("admin.dashboard.quickActions")}
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3">
@@ -103,7 +104,7 @@ export default function AdminDashboard() {
               className="gap-1.5 border-[#FBBF24]/20 text-[#FBBF24] hover:bg-[#FBBF24]/10"
             >
               <Plus className="size-3.5" />
-              Add Price
+              {t("admin.dashboard.addPrice")}
             </Button>
             <Button
               variant="outline"
@@ -113,7 +114,7 @@ export default function AdminDashboard() {
               className="gap-1.5"
             >
               <RefreshCw className={`size-3.5 ${refreshPrices.isPending ? "animate-spin" : ""}`} />
-              Refresh Prices
+              {t("admin.dashboard.refreshPrices")}
             </Button>
             <Button
               variant="outline"
@@ -122,7 +123,7 @@ export default function AdminDashboard() {
               className="gap-1.5"
             >
               <Plus className="size-3.5" />
-              Add Announcement
+              {t("admin.dashboard.addAnnouncement")}
             </Button>
             <Button
               variant="outline"
@@ -131,7 +132,7 @@ export default function AdminDashboard() {
               className="gap-1.5"
             >
               <Plus className="size-3.5" />
-              Add Section
+              {t("admin.dashboard.addSection")}
             </Button>
           </CardContent>
         </Card>
@@ -143,7 +144,7 @@ export default function AdminDashboard() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-sm">
                 <TrendingUp className="size-4 text-[#FBBF24]" />
-                Latest Prices
+                {t("admin.dashboard.latestPrices")}
               </CardTitle>
             </CardHeader>
             <CardContent>

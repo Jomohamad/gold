@@ -10,7 +10,9 @@ export async function GET(request: NextRequest) {
     await ensureDbInit();
     const db = getDb();
 
-    const result = await db.execute("SELECT * FROM translations ORDER BY key ASC");
+    const result = await db.execute(
+      "SELECT key, MAX(CASE WHEN lang = 'ar' THEN value END) AS value_ar, MAX(CASE WHEN lang = 'en' THEN value END) AS value_en FROM translations GROUP BY key ORDER BY key ASC"
+    );
     return NextResponse.json({ translations: result.rows });
   } catch (error) {
     console.error("admin translations GET error:", error);
@@ -32,10 +34,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "key, value_ar, value_en required" }, { status: 400 });
     }
 
-    await db.execute(
-      "INSERT OR REPLACE INTO translations (key, value_ar, value_en) VALUES (?, ?, ?)",
-      [key, value_ar, value_en]
-    );
+    await db.batch([
+      { sql: "INSERT OR REPLACE INTO translations (key, lang, value) VALUES (?, 'ar', ?)", args: [key, String(value_ar)] },
+      { sql: "INSERT OR REPLACE INTO translations (key, lang, value) VALUES (?, 'en', ?)", args: [key, String(value_en)] },
+    ], "write");
 
     return NextResponse.json({ message: "Translation saved" }, { status: 201 });
   } catch (error) {
@@ -52,16 +54,23 @@ export async function PUT(request: NextRequest) {
     await ensureDbInit();
     const db = getDb();
 
-    const { key, value_ar, value_en } = await request.json();
+    const { key, originalKey, value_ar, value_en } = await request.json();
+    const targetKey = typeof originalKey === "string" && originalKey ? originalKey : key;
 
-    if (!key) {
+    if (!targetKey || !key) {
       return NextResponse.json({ error: "key required" }, { status: 400 });
     }
 
-    await db.execute(
-      "UPDATE translations SET value_ar = ?, value_en = ? WHERE key = ?",
-      [value_ar, value_en, key]
-    );
+    if (targetKey !== key) {
+      await db.execute("DELETE FROM translations WHERE key = ?", [targetKey]);
+    }
+
+    if (value_ar !== undefined && value_ar !== null && value_ar !== "") {
+      await db.execute("INSERT OR REPLACE INTO translations (key, lang, value) VALUES (?, 'ar', ?)", [key, String(value_ar)]);
+    }
+    if (value_en !== undefined && value_en !== null && value_en !== "") {
+      await db.execute("INSERT OR REPLACE INTO translations (key, lang, value) VALUES (?, 'en', ?)", [key, String(value_en)]);
+    }
 
     return NextResponse.json({ message: "Translation updated" });
   } catch (error) {

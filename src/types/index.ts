@@ -2,7 +2,15 @@ export type Language = "ar" | "en";
 
 export type Theme = "dark" | "light";
 
-export interface GoldPrice {
+export type BlockMode = "none" | "permanent" | "temporary";
+
+export interface BlockableFields {
+  block_mode?: BlockMode;
+  block_start?: string | null;
+  block_end?: string | null;
+}
+
+export interface GoldPrice extends BlockableFields {
   id: number;
   karat: string;
   name_ar: string;
@@ -25,7 +33,7 @@ export interface PriceHistory {
   recorded_at: string;
 }
 
-export interface Announcement {
+export interface Announcement extends BlockableFields {
   id: number;
   title_ar: string;
   title_en: string;
@@ -39,7 +47,7 @@ export interface Announcement {
   updated_at: string;
 }
 
-export interface Section {
+export interface Section extends BlockableFields {
   id: number;
   key: string;
   title_ar: string;
@@ -61,7 +69,7 @@ export interface Translation {
   updated_at: string;
 }
 
-export interface HomepageBlock {
+export interface HomepageBlock extends BlockableFields {
   id: number;
   key: string;
   type: string;

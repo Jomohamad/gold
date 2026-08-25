@@ -4,6 +4,7 @@ import { useCallback } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
 import type {
+  BlockMode,
   GoldPrice,
   PriceHistory,
   Announcement,
@@ -27,16 +28,6 @@ export function usePrices() {
           params: { t: Date.now() },
         });
         const parsed = data as PricesApiResponse;
-        console.log(
-          "[PRICE DEBUG] Frontend received price:",
-          new Date().toISOString(),
-          "items:",
-          parsed?.prices?.length ?? 0,
-          "21Ksell:",
-          parsed?.prices?.find((p) => p.karat === "21K")?.sell_price,
-          "serverLastUpdate:",
-          parsed?.lastUpdate
-        );
         return parsed;
       } catch (error) {
         console.error("[usePrices] Failed to fetch prices:", {
@@ -60,16 +51,6 @@ export function useGoldPrices() {
           params: { t: Date.now() },
         });
         const parsed = data as PricesApiResponse;
-        console.log(
-          "[PRICE DEBUG] Frontend received price:",
-          new Date().toISOString(),
-          "items:",
-          parsed?.prices?.length ?? 0,
-          "21Ksell:",
-          parsed?.prices?.find((p) => p.karat === "21K")?.sell_price,
-          "serverLastUpdate:",
-          parsed?.lastUpdate
-        );
         return parsed;
       } catch (error) {
         console.error("[useGoldPrices] Failed to fetch prices:", {
@@ -146,6 +127,9 @@ export function useAdminPrices() {
       sell_price?: number;
       is_active?: number;
       sort_order?: number;
+      block_mode?: BlockMode;
+      block_start?: string | null;
+      block_end?: string | null;
     }) => {
       const { data } = await api.post("/admin/prices", price);
       return data;
@@ -262,6 +246,9 @@ export function useAdminSections() {
       content_en?: string;
       is_active?: number;
       sort_order?: number;
+      block_mode?: BlockMode;
+      block_start?: string | null;
+      block_end?: string | null;
     }) => {
       const { data } = await api.post("/admin/sections", section);
       return data;

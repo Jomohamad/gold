@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
-import { getDb, initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
+﻿import { NextResponse } from "next/server";
+import { contentBlockHiddenSql, getDb, initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
 import { getCache, setCache } from "@/lib/cache";
 
 export const dynamic = "force-dynamic";
@@ -27,10 +27,11 @@ export async function GET() {
     }
 
     await fetchLivePrices();
-
     const db = getDb();
+    const nowIso = new Date().toISOString();
     const result = await db.execute(
-      "SELECT id, karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, unit, updated_at FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
+      `SELECT id, karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, unit, updated_at FROM gold_prices WHERE is_active = 1 AND NOT ${contentBlockHiddenSql("?")} ORDER BY sort_order ASC`,
+      [nowIso, nowIso]
     );
 
     const response = {
@@ -54,8 +55,10 @@ export async function GET() {
     });
     try {
       const db = getDb();
+      const nowIso = new Date().toISOString();
       const result = await db.execute(
-        "SELECT id, karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, unit, updated_at FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
+        `SELECT id, karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, unit, updated_at FROM gold_prices WHERE is_active = 1 AND NOT ${contentBlockHiddenSql("?")} ORDER BY sort_order ASC`,
+        [nowIso, nowIso]
       );
       const fallback = {
         prices: result.rows,

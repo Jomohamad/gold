@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAdminSettings } from "@/hooks/use-gold";
+import { useLanguage } from "@/contexts/language-context";
 import api from "@/lib/api";
 import toast from "react-hot-toast";
 
@@ -14,20 +15,21 @@ export default function SettingsPage() {
   const { data: settings, isLoading, updateSettings } = useAdminSettings();
   const [form, setForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const { t } = useLanguage();
 
   useEffect(() => {
-    if (settings) {
-      setForm(settings);
-    }
+    if (!settings) return;
+    const id = setTimeout(() => setForm(settings), 0);
+    return () => clearTimeout(id);
   }, [settings]);
 
   const handleSave = async () => {
     setSaving(true);
     try {
       await updateSettings.mutateAsync(form);
-      toast.success("Settings saved");
+      toast.success(t("admin.settings.saved"));
     } catch {
-      toast.error("Failed to save settings");
+      toast.error(t("admin.settings.saveFailed"));
     } finally {
       setSaving(false);
     }
@@ -48,15 +50,15 @@ export default function SettingsPage() {
       className="flex flex-col gap-6"
     >
       <div>
-        <h1 className="text-xl font-bold text-foreground">Settings</h1>
-        <p className="text-sm text-muted-foreground">Manage site settings and configuration</p>
+        <h1 className="text-xl font-bold text-foreground">{t("admin.settings.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("admin.settings.subtitle")}</p>
       </div>
 
       <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-sm">
             <Settings className="size-4 text-[#FBBF24]" />
-            Site Settings
+            {t("admin.settings.siteSettings")}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
@@ -71,7 +73,7 @@ export default function SettingsPage() {
             </div>
           ))}
           {Object.keys(form).length === 0 && (
-            <p className="text-sm text-muted-foreground">No settings found</p>
+            <p className="text-sm text-muted-foreground">{t("admin.settings.empty")}</p>
           )}
           <div className="pt-2">
             <Button
@@ -84,7 +86,7 @@ export default function SettingsPage() {
               ) : (
                 <Save className="size-4" />
               )}
-              Save Settings
+              {t("admin.settings.save")}
             </Button>
           </div>
         </CardContent>
@@ -102,14 +104,15 @@ function ChangePassword() {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [loading, setLoading] = useState(false);
+  const { t } = useLanguage();
 
   const handleChangePassword = async () => {
     if (newPassword !== confirmPassword) {
-      toast.error("Passwords don't match");
+      toast.error(t("admin.settings.mismatch"));
       return;
     }
     if (newPassword.length < 6) {
-      toast.error("Password must be at least 6 characters");
+      toast.error(t("admin.settings.tooShort"));
       return;
     }
 
@@ -119,14 +122,14 @@ function ChangePassword() {
         currentPassword,
         newPassword,
       });
-      toast.success(data.message || "Password change requested");
+      toast.success(data.message || t("admin.settings.changeRequested"));
       setCurrentPassword("");
       setNewPassword("");
       setConfirmPassword("");
     } catch (error: unknown) {
       const msg =
         (error as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        "Failed to change password";
+        t("admin.settings.changeFailed");
       toast.error(msg);
     } finally {
       setLoading(false);
@@ -138,56 +141,56 @@ function ChangePassword() {
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-sm">
           <Lock className="size-4 text-[#FBBF24]" />
-          Change Password
+          {t("admin.settings.changePassword")}
         </CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-muted-foreground">Current Password</label>
+          <label className="text-xs font-medium text-muted-foreground">{t("admin.settings.currentPassword")}</label>
           <div className="relative">
             <Input
               type={showCurrent ? "text" : "password"}
               value={currentPassword}
               onChange={(e) => setCurrentPassword(e.target.value)}
-              className="h-9 pr-9"
-              placeholder="Enter current password"
+              className="h-9 pe-9"
+              placeholder={t("admin.settings.currentPlaceholder")}
             />
             <button
               type="button"
               onClick={() => setShowCurrent(!showCurrent)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               {showCurrent ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-muted-foreground">New Password</label>
+          <label className="text-xs font-medium text-muted-foreground">{t("admin.settings.newPassword")}</label>
           <div className="relative">
             <Input
               type={showNew ? "text" : "password"}
               value={newPassword}
               onChange={(e) => setNewPassword(e.target.value)}
-              className="h-9 pr-9"
-              placeholder="Enter new password"
+              className="h-9 pe-9"
+              placeholder={t("admin.settings.newPlaceholder")}
             />
             <button
               type="button"
               onClick={() => setShowNew(!showNew)}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+              className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >
               {showNew ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
             </button>
           </div>
         </div>
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-muted-foreground">Confirm New Password</label>
+          <label className="text-xs font-medium text-muted-foreground">{t("admin.settings.confirmPassword")}</label>
           <Input
             type="password"
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
             className="h-9"
-            placeholder="Confirm new password"
+            placeholder={t("admin.settings.confirmPlaceholder")}
           />
         </div>
         <div className="pt-2">
@@ -198,7 +201,7 @@ function ChangePassword() {
             className="gap-1.5"
           >
             {loading ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
-            Change Password
+            {t("admin.settings.changePassword")}
           </Button>
         </div>
       </CardContent>

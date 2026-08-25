@@ -1,6 +1,6 @@
-import { NextRequest, NextResponse } from "next/server";
+﻿import { NextRequest, NextResponse } from "next/server";
 import { authCheck, ensureDbInit } from "@/lib/admin-auth";
-import { getDb } from "@/lib/db";
+import { getDb, normalizeBlockFields } from "@/lib/db";
 
 export async function GET(request: NextRequest) {
   const authError = await authCheck(request);
@@ -26,15 +26,17 @@ export async function POST(request: NextRequest) {
     await ensureDbInit();
     const db = getDb();
 
-    const { key, title_ar, title_en, content_ar, content_en, is_active, sort_order } = await request.json();
+    const { key, title_ar, title_en, content_ar, content_en, is_active, sort_order, block_mode, block_start, block_end } = await request.json();
 
     if (!key || !title_ar || !title_en) {
       return NextResponse.json({ error: "key, title_ar, title_en required" }, { status: 400 });
     }
 
+    const bf = normalizeBlockFields({ block_mode, block_start, block_end });
+
     const result = await db.execute(
-      "INSERT INTO sections (key, title_ar, title_en, content_ar, content_en, is_active, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?)",
-      [key, title_ar, title_en, content_ar || "", content_en || "", is_active !== undefined ? is_active : 1, sort_order || 0]
+      "INSERT INTO sections (key, title_ar, title_en, content_ar, content_en, is_active, sort_order, block_mode, block_start, block_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      [key, title_ar, title_en, content_ar || "", content_en || "", is_active !== undefined ? is_active : 1, sort_order || 0, bf.block_mode, bf.block_start, bf.block_end]
     );
 
     return NextResponse.json({ id: Number(result.lastInsertRowid), message: "Section added" }, { status: 201 });
@@ -52,15 +54,17 @@ export async function PUT(request: NextRequest) {
     await ensureDbInit();
     const db = getDb();
 
-    const { id, key, title_ar, title_en, content_ar, content_en, is_active, sort_order } = await request.json();
+    const { id, key, title_ar, title_en, content_ar, content_en, is_active, sort_order, block_mode, block_start, block_end } = await request.json();
 
     if (!id) {
       return NextResponse.json({ error: "id required" }, { status: 400 });
     }
 
+    const bf = normalizeBlockFields({ block_mode, block_start, block_end });
+
     await db.execute(
-      "UPDATE sections SET key = ?, title_ar = ?, title_en = ?, content_ar = ?, content_en = ?, is_active = ?, sort_order = ? WHERE id = ?",
-      [key, title_ar, title_en, content_ar || "", content_en || "", is_active, sort_order || 0, id]
+      "UPDATE sections SET key = ?, title_ar = ?, title_en = ?, content_ar = ?, content_en = ?, is_active = ?, sort_order = ?, block_mode = ?, block_start = ?, block_end = ? WHERE id = ?",
+      [key, title_ar, title_en, content_ar || "", content_en || "", is_active, sort_order || 0, bf.block_mode, bf.block_start, bf.block_end, id]
     );
 
     return NextResponse.json({ message: "Section updated" });

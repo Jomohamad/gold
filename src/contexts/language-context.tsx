@@ -16,12 +16,15 @@ export function LanguageProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Language>("ar")
 
   useEffect(() => {
-    const saved = localStorage.getItem("lang") as Language | null
-    if (saved && (saved === "ar" || saved === "en")) {
-      setLangState(saved)
-      document.documentElement.lang = saved
-      document.documentElement.dir = saved === "ar" ? "rtl" : "ltr"
-    }
+    const id = setTimeout(() => {
+      const saved = localStorage.getItem("lang") as Language | null
+      if (saved && (saved === "ar" || saved === "en")) {
+        setLangState(saved)
+        document.documentElement.lang = saved
+        document.documentElement.dir = saved === "ar" ? "rtl" : "ltr"
+      }
+    }, 0)
+    return () => clearTimeout(id)
   }, [])
 
   const setLang = useCallback((newLang: Language) => {

@@ -1,11 +1,11 @@
-"use client";
+﻿"use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
-import { Plus, Trash2, Save, X, Pencil, DollarSign, Loader2 } from "lucide-react";
+import { Plus, Trash2, Save, X, Pencil, DollarSign, Loader2, Ban } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -15,11 +15,22 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useAdminPrices } from "@/hooks/use-gold";
+import { useLanguage } from "@/contexts/language-context";
+import { BlockingFields } from "@/components/admin/BlockingFields";
 import { cn } from "@/lib/utils";
-import type { GoldPrice } from "@/types";
+import type { BlockMode, GoldPrice } from "@/types";
+
+function toLocalInput(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+}
 
 export default function PricesPage() {
   const { data: prices, isLoading, createPrice, updatePrice, deletePrice } = useAdminPrices();
+  const { t } = useLanguage();
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editValues, setEditValues] = useState<{ buy_price: number; sell_price: number }>({
     buy_price: 0,
@@ -34,7 +45,37 @@ export default function PricesPage() {
     buy_price: 0,
     sell_price: 0,
     unit: "gram",
+    block_mode: "none" as BlockMode,
+    block_start: "",
+    block_end: "",
   });
+  const [blockTarget, setBlockTarget] = useState<GoldPrice | null>(null);
+  const [blockForm, setBlockForm] = useState<{ mode: BlockMode; start: string; end: string }>({
+    mode: "none",
+    start: "",
+    end: "",
+  });
+
+  const [nowMs, setNowMs] = useState(0);
+
+  useEffect(() => {
+    const id = setInterval(() => setNowMs(Date.now()), 30000);
+    const t = setTimeout(() => setNowMs(Date.now()), 0);
+    return () => {
+      clearInterval(id);
+      clearTimeout(t);
+    };
+  }, []);
+
+  const isCurrentlyBlocked = (price: GoldPrice): boolean => {
+    if (price.block_mode === "permanent") return true;
+    if (price.block_mode === "temporary" && price.block_start && price.block_end) {
+      return (
+        new Date(price.block_start).getTime() <= nowMs && nowMs < new Date(price.block_end).getTime()
+      );
+    }
+    return false;
+  };
 
   const startEdit = (price: GoldPrice) => {
     setEditingId(price.id);
@@ -57,13 +98,67 @@ export default function PricesPage() {
     });
   };
 
-  const handleAdd = () => {
-    createPrice.mutate(newPrice, {
-      onSuccess: () => {
-        setShowAdd(false);
-        setNewPrice({ karat: "", name_ar: "", name_en: "", buy_price: 0, sell_price: 0, unit: "gram" });
-      },
+  const openBlockDialog = (price: GoldPrice) => {
+    setBlockTarget(price);
+    setBlockForm({
+      mode: price.block_mode ?? "none",
+      start: toLocalInput(price.block_start),
+      end: toLocalInput(price.block_end),
     });
+  };
+
+  const submitBlock = () => {
+    if (!blockTarget) return;
+    updatePrice.mutate(
+      {
+        id: blockTarget.id,
+        updates: {
+          ...blockTarget,
+          block_mode: blockForm.mode,
+          block_start:
+            blockForm.mode === "temporary" && blockForm.start
+              ? new Date(blockForm.start).toISOString()
+              : null,
+          block_end:
+            blockForm.mode === "temporary" && blockForm.end
+              ? new Date(blockForm.end).toISOString()
+              : null,
+        },
+      },
+      { onSuccess: () => setBlockTarget(null) }
+    );
+  };
+
+  const handleAdd = () => {
+    createPrice.mutate(
+      {
+        ...newPrice,
+        block_start:
+          newPrice.block_mode === "temporary" && newPrice.block_start
+            ? new Date(newPrice.block_start).toISOString()
+            : null,
+        block_end:
+          newPrice.block_mode === "temporary" && newPrice.block_end
+            ? new Date(newPrice.block_end).toISOString()
+            : null,
+      },
+      {
+        onSuccess: () => {
+          setShowAdd(false);
+          setNewPrice({
+            karat: "",
+            name_ar: "",
+            name_en: "",
+            buy_price: 0,
+            sell_price: 0,
+            unit: "gram",
+            block_mode: "none",
+            block_start: "",
+            block_end: "",
+          });
+        },
+      }
+    );
   };
 
   const handleDelete = () => {
@@ -85,8 +180,8 @@ export default function PricesPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-foreground">Gold Prices</h1>
-          <p className="text-sm text-muted-foreground">Manage gold prices and rates</p>
+          <h1 className="text-xl font-bold text-foreground">{t("admin.prices.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("admin.prices.subtitle")}</p>
         </div>
         <Button
           size="sm"
@@ -94,7 +189,7 @@ export default function PricesPage() {
           className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
         >
           <Plus className="size-3.5" />
-          Add Price
+          {t("admin.prices.add")}
         </Button>
       </div>
 
@@ -103,12 +198,12 @@ export default function PricesPage() {
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border">
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Karat</th>
-                <th className="px-4 py-3 text-left text-xs font-medium text-muted-foreground">Name</th>
-                <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground">Buy Price</th>
-                <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground">Sell Price</th>
-                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">Status</th>
-                <th className="px-4 py-3 text-right text-xs font-medium text-muted-foreground">Actions</th>
+                <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{t("admin.prices.colKarat")}</th>
+                <th className="px-4 py-3 text-start text-xs font-medium text-muted-foreground">{t("admin.prices.colName")}</th>
+                <th className="px-4 py-3 text-end text-xs font-medium text-muted-foreground">{t("admin.prices.colBuy")}</th>
+                <th className="px-4 py-3 text-end text-xs font-medium text-muted-foreground">{t("admin.prices.colSell")}</th>
+                <th className="px-4 py-3 text-center text-xs font-medium text-muted-foreground">{t("admin.common.status")}</th>
+                <th className="px-4 py-3 text-end text-xs font-medium text-muted-foreground">{t("admin.common.actions")}</th>
               </tr>
             </thead>
             <tbody>
@@ -130,7 +225,7 @@ export default function PricesPage() {
                       <p className="font-medium text-foreground">{price.name_en}</p>
                       <p className="text-xs text-muted-foreground">{price.name_ar}</p>
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       {editingId === price.id ? (
                         <Input
                           type="number"
@@ -138,7 +233,7 @@ export default function PricesPage() {
                           onChange={(e) =>
                             setEditValues((v) => ({ ...v, buy_price: Number(e.target.value) }))
                           }
-                          className="h-8 w-28 text-right text-xs"
+                          className="h-8 w-28 text-end text-xs"
                         />
                       ) : (
                         <span className="font-medium text-foreground">
@@ -146,7 +241,7 @@ export default function PricesPage() {
                         </span>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       {editingId === price.id ? (
                         <Input
                           type="number"
@@ -154,7 +249,7 @@ export default function PricesPage() {
                           onChange={(e) =>
                             setEditValues((v) => ({ ...v, sell_price: Number(e.target.value) }))
                           }
-                          className="h-8 w-28 text-right text-xs"
+                          className="h-8 w-28 text-end text-xs"
                         />
                       ) : (
                         <span className="font-medium text-foreground">
@@ -172,10 +267,17 @@ export default function PricesPage() {
                             : "bg-muted text-muted-foreground"
                         )}
                       >
-                        {price.is_active ? "Active" : "Inactive"}
+                        {price.is_active ? t("admin.common.active") : t("admin.common.inactive")}
                       </button>
+                      {isCurrentlyBlocked(price) && (
+                        <p className="mt-1 text-[10px] font-medium text-red-400">
+                          {price.block_mode === "permanent"
+                            ? t("admin.common.blockedPermanent")
+                            : `${t("admin.common.blockedUntil")} ${toLocalInput(price.block_end)?.replace("T", " ")}`}
+                        </p>
+                      )}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       <div className="flex items-center justify-end gap-1">
                         {editingId === price.id ? (
                           <>
@@ -210,6 +312,17 @@ export default function PricesPage() {
                             <Button
                               variant="ghost"
                               size="icon-xs"
+                              onClick={() => openBlockDialog(price)}
+                              className={cn(
+                                "hover:text-red-400",
+                                isCurrentlyBlocked(price) ? "text-red-400" : "text-muted-foreground"
+                              )}
+                            >
+                              <Ban className="size-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="icon-xs"
                               onClick={() => setDeleteId(price.id)}
                               className="text-muted-foreground hover:text-destructive"
                             >
@@ -227,7 +340,7 @@ export default function PricesPage() {
           {(!prices || prices.length === 0) && (
             <div className="flex flex-col items-center justify-center py-12 text-muted-foreground">
               <DollarSign className="mb-2 size-8 opacity-50" />
-              <p className="text-sm">No prices found</p>
+              <p className="text-sm">{t("admin.prices.empty")}</p>
             </div>
           )}
         </CardContent>
@@ -236,12 +349,12 @@ export default function PricesPage() {
       <Dialog open={showAdd} onOpenChange={setShowAdd}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Add Gold Price</DialogTitle>
+            <DialogTitle>{t("admin.prices.addTitle")}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Karat</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.prices.karat")}</label>
                 <Input
                   placeholder="21K"
                   value={newPrice.karat}
@@ -250,7 +363,7 @@ export default function PricesPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Unit</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.prices.unit")}</label>
                 <Input
                   placeholder="gram"
                   value={newPrice.unit}
@@ -260,16 +373,16 @@ export default function PricesPage() {
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Name (AR)</label>
+              <label className="text-xs font-medium text-muted-foreground">{t("admin.prices.nameAr")}</label>
               <Input
-                placeholder="عيار 21"
+                placeholder="Ø¹ÙŠØ§Ø± 21"
                 value={newPrice.name_ar}
                 onChange={(e) => setNewPrice((p) => ({ ...p, name_ar: e.target.value }))}
                 className="h-9"
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Name (EN)</label>
+              <label className="text-xs font-medium text-muted-foreground">{t("admin.prices.nameEn")}</label>
               <Input
                 placeholder="21K Gold"
                 value={newPrice.name_en}
@@ -279,7 +392,7 @@ export default function PricesPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Buy Price</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.prices.buyPrice")}</label>
                 <Input
                   type="number"
                   placeholder="0"
@@ -289,7 +402,7 @@ export default function PricesPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Sell Price</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.prices.sellPrice")}</label>
                 <Input
                   type="number"
                   placeholder="0"
@@ -299,10 +412,16 @@ export default function PricesPage() {
                 />
               </div>
             </div>
+            <BlockingFields
+              mode={newPrice.block_mode}
+              start={newPrice.block_start}
+              end={newPrice.block_end}
+              onChange={(v) => setNewPrice((p) => ({ ...p, ...v }))}
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowAdd(false)}>
-              Cancel
+              {t("admin.common.cancel")}
             </Button>
             <Button
               onClick={handleAdd}
@@ -312,8 +431,36 @@ export default function PricesPage() {
               {createPrice.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : (
-                "Add Price"
+                t("admin.prices.add")
               )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!blockTarget} onOpenChange={() => setBlockTarget(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("admin.common.blocking")}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-4">
+            <BlockingFields
+              mode={blockForm.mode}
+              start={blockForm.start}
+              end={blockForm.end}
+              onChange={(v) => setBlockForm((f) => ({ ...f, ...v }))}
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setBlockTarget(null)}>
+              {t("admin.common.cancel")}
+            </Button>
+            <Button
+              onClick={submitBlock}
+              disabled={updatePrice.isPending}
+              className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+            >
+              {updatePrice.isPending ? <Loader2 className="size-4 animate-spin" /> : t("admin.common.save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -322,21 +469,19 @@ export default function PricesPage() {
       <Dialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete Price</DialogTitle>
+            <DialogTitle>{t("admin.prices.deleteTitle")}</DialogTitle>
           </DialogHeader>
-          <p className="text-sm text-muted-foreground">
-            Are you sure you want to delete this price? This action cannot be undone.
-          </p>
+          <p className="text-sm text-muted-foreground">{t("admin.prices.deleteConfirm")}</p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteId(null)}>
-              Cancel
+              {t("admin.common.cancel")}
             </Button>
             <Button
               variant="destructive"
               onClick={handleDelete}
               disabled={deletePrice.isPending}
             >
-              {deletePrice.isPending ? <Loader2 className="size-4 animate-spin" /> : "Delete"}
+              {deletePrice.isPending ? <Loader2 className="size-4 animate-spin" /> : t("admin.common.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

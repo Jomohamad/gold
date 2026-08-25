@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
@@ -22,7 +22,9 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useAdminSections } from "@/hooks/use-gold";
-import type { Section } from "@/types";
+import { useLanguage } from "@/contexts/language-context";
+import { BlockingFields, toLocalInput } from "@/components/admin/BlockingFields";
+import type { BlockMode, Section } from "@/types";
 
 const EMPTY_FORM = {
   key: "",
@@ -32,6 +34,9 @@ const EMPTY_FORM = {
   content_en: "",
   sort_order: 0,
   is_active: 1,
+  block_mode: "none" as BlockMode,
+  block_start: null as string | null,
+  block_end: null as string | null,
 };
 
 export default function SectionsPage() {
@@ -41,6 +46,7 @@ export default function SectionsPage() {
   const [editing, setEditing] = useState<Section | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const { t } = useLanguage();
 
   const openAdd = () => {
     setEditing(null);
@@ -58,6 +64,9 @@ export default function SectionsPage() {
       content_en: s.content_en,
       sort_order: s.sort_order,
       is_active: s.is_active,
+      block_mode: s.block_mode ?? ("none" as BlockMode),
+      block_start: s.block_start ?? null,
+      block_end: s.block_end ?? null,
     });
     setShowForm(true);
   };
@@ -90,8 +99,8 @@ export default function SectionsPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-foreground">Sections</h1>
-          <p className="text-sm text-muted-foreground">Manage website content sections</p>
+          <h1 className="text-xl font-bold text-foreground">{t("admin.sections.title")}</h1>
+          <p className="text-sm text-muted-foreground">{t("admin.sections.subtitle")}</p>
         </div>
         <Button
           size="sm"
@@ -99,7 +108,7 @@ export default function SectionsPage() {
           className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
         >
           <Plus className="size-3.5" />
-          Add Section
+          {t("admin.sections.add")}
         </Button>
       </div>
 
@@ -128,17 +137,24 @@ export default function SectionsPage() {
                         variant={s.is_active ? "default" : "secondary"}
                         className={s.is_active ? "bg-emerald-500/15 text-emerald-400" : ""}
                       >
-                        {s.is_active ? "Active" : "Inactive"}
+                        {s.is_active ? t("admin.common.active") : t("admin.common.inactive")}
                       </Badge>
                     </div>
                   </div>
+                  {(s.block_mode === "permanent" || (s.block_mode === "temporary" && s.block_end)) && (
+                    <p className="text-[10px] font-medium text-red-400">
+                      {s.block_mode === "permanent"
+                        ? t("admin.common.blockedPermanent")
+                        : `${t("admin.common.blockedUntil")} ${toLocalInput(s.block_end).replace("T", " ")}`}
+                    </p>
+                  )}
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
                   <div className="flex items-center gap-2 text-xs text-muted-foreground">
                     <span className="rounded bg-muted px-1.5 py-0.5 font-mono">{s.key}</span>
                   </div>
                   <p className="text-xs text-muted-foreground line-clamp-2">
-                    {s.content_en || "No content"}
+                    {s.content_en || t("admin.sections.noContent")}
                   </p>
                   <div className="flex gap-2 pt-1">
                     <Button
@@ -170,20 +186,20 @@ export default function SectionsPage() {
       {(!sections || sections.length === 0) && (
         <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
           <LayoutGrid className="mb-2 size-8 opacity-50" />
-          <p className="text-sm">No sections yet</p>
+          <p className="text-sm">{t("admin.sections.empty")}</p>
         </div>
       )}
 
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="sm:max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>{editing ? "Edit Section" : "New Section"}</DialogTitle>
+            <DialogTitle>{editing ? t("admin.sections.editTitle") : t("admin.sections.newTitle")}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground">Key</label>
+              <label className="text-xs font-medium text-muted-foreground">{t("admin.sections.key")}</label>
               <Input
-                placeholder="about, faq, etc."
+                placeholder={t("admin.sections.keyPlaceholder")}
                 value={form.key}
                 onChange={(e) => setForm((f) => ({ ...f, key: e.target.value }))}
                 className="h-9"
@@ -191,7 +207,7 @@ export default function SectionsPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Title (AR)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.titleAr")}</label>
                 <Input
                   value={form.title_ar}
                   onChange={(e) => setForm((f) => ({ ...f, title_ar: e.target.value }))}
@@ -199,7 +215,7 @@ export default function SectionsPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Title (EN)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.titleEn")}</label>
                 <Input
                   value={form.title_en}
                   onChange={(e) => setForm((f) => ({ ...f, title_en: e.target.value }))}
@@ -209,7 +225,7 @@ export default function SectionsPage() {
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Content (AR)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.contentAr")}</label>
                 <textarea
                   value={form.content_ar}
                   onChange={(e) => setForm((f) => ({ ...f, content_ar: e.target.value }))}
@@ -218,7 +234,7 @@ export default function SectionsPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Content (EN)</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.contentEn")}</label>
                 <textarea
                   value={form.content_en}
                   onChange={(e) => setForm((f) => ({ ...f, content_en: e.target.value }))}
@@ -229,7 +245,7 @@ export default function SectionsPage() {
             </div>
             <div className="grid grid-cols-3 gap-3">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Sort Order</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.sections.sortOrder")}</label>
                 <Input
                   type="number"
                   value={form.sort_order}
@@ -238,17 +254,40 @@ export default function SectionsPage() {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Status</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.common.status")}</label>
                 <select
                   value={form.is_active}
                   onChange={(e) => setForm((f) => ({ ...f, is_active: Number(e.target.value) }))}
                   className="flex h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
                 >
-                  <option value={1}>Active</option>
-                  <option value={0}>Inactive</option>
+                  <option value={1}>{t("admin.common.active")}</option>
+                  <option value={0}>{t("admin.common.inactive")}</option>
                 </select>
               </div>
             </div>
+            <BlockingFields
+              mode={form.block_mode}
+              start={toLocalInput(form.block_start)}
+              end={toLocalInput(form.block_end)}
+              onChange={(v) =>
+                setForm((f) => ({
+                  ...f,
+                  block_mode: (v.mode ?? f.block_mode) as BlockMode,
+                  block_start:
+                    v.start !== undefined
+                      ? v.start
+                        ? new Date(v.start).toISOString()
+                        : null
+                      : f.block_start,
+                  block_end:
+                    v.end !== undefined
+                      ? v.end
+                        ? new Date(v.end).toISOString()
+                        : null
+                      : f.block_end,
+                }))
+              }
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowForm(false)}>
@@ -262,9 +301,9 @@ export default function SectionsPage() {
               {createSection.isPending || updateSection.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
               ) : editing ? (
-                "Save Changes"
+                t("admin.common.save")
               ) : (
-                "Create"
+                t("admin.common.create")
               )}
             </Button>
           </DialogFooter>
@@ -274,17 +313,17 @@ export default function SectionsPage() {
       <Dialog open={!!deleteId} onOpenChange={() => setDeleteId(null)}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Delete Section</DialogTitle>
+            <DialogTitle>{t("admin.sections.deleteTitle")}</DialogTitle>
           </DialogHeader>
           <p className="text-sm text-muted-foreground">
-            Are you sure you want to delete this section? This action cannot be undone.
+            {t("admin.sections.deleteConfirm")}
           </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteId(null)}>
               Cancel
             </Button>
             <Button variant="destructive" onClick={handleDelete} disabled={deleteSection.isPending}>
-              {deleteSection.isPending ? <Loader2 className="size-4 animate-spin" /> : "Delete"}
+              {deleteSection.isPending ? <Loader2 className="size-4 animate-spin" /> : t("admin.common.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>

@@ -176,6 +176,41 @@ export async function initDb(): Promise<void> {
   try {
     await db.execute("ALTER TABLE gold_prices ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0");
   } catch {}
+
+  const blockTables = ["gold_prices", "announcements", "sections", "homepage_blocks"];
+  for (const table of blockTables) {
+    try {
+      await db.execute(`ALTER TABLE ${table} ADD COLUMN block_mode TEXT NOT NULL DEFAULT 'none'`);
+    } catch {}
+    try {
+      await db.execute(`ALTER TABLE ${table} ADD COLUMN block_start TEXT`);
+    } catch {}
+    try {
+      await db.execute(`ALTER TABLE ${table} ADD COLUMN block_end TEXT`);
+    } catch {}
+  }
+}
+
+export function contentBlockHiddenSql(nowParam: string): string {
+  return `(block_mode = 'permanent' OR (block_mode = 'temporary' AND block_start IS NOT NULL AND block_start <= ${nowParam} AND block_end IS NOT NULL AND ${nowParam} < block_end))`;
+}
+
+export function normalizeBlockFields(body: Record<string, unknown>): {
+  block_mode: string;
+  block_start: string | null;
+  block_end: string | null;
+} {
+  const mode =
+    body.block_mode === "permanent" || body.block_mode === "temporary" ? body.block_mode : "none";
+  const toIso = (v: unknown): string | null => {
+    if (typeof v !== "string" || !v) return null;
+    const d = new Date(v);
+    return isNaN(d.getTime()) ? null : d.toISOString();
+  };
+  if (mode === "temporary") {
+    return { block_mode: mode, block_start: toIso(body.block_start), block_end: toIso(body.block_end) };
+  }
+  return { block_mode: mode, block_start: null, block_end: null };
 }
 
 export async function seedDefaultData(): Promise<void> {
@@ -309,7 +344,6 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
   const url = "https://bulliontradingcenter.com/wp-admin/admin-ajax.php";
 
   try {
-    console.log("[PRICE DEBUG] External API requested:", new Date().toISOString());
     const res = await fetchWithRetry(
       url,
       {
@@ -332,15 +366,6 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
 
     const table = json.data.obj.table;
     const heads = json.data.obj.table_heads;
-
-    console.log(
-      "[PRICE DEBUG] External API response time:",
-      new Date().toISOString(),
-      "status:",
-      res.status,
-      "sourceLastUpdated:",
-      `${json.data.obj.updated_date ?? "?"} ${json.data.obj.updated_time ?? "?"}`
-    );
 
     const gold24Item = table.find((i) => i.formatted_name.includes("24K"));
     const gold21Item = table.find((i) => i.formatted_name.includes("21K"));
@@ -400,8 +425,6 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
     }
 
     console.log("[fetchEgyptGoldPrices] Pound sell:", poundSell, "Ounce sell:", ounceSell, "Silver/gram:", silverPerGramEgp);
-
-    console.log("[PRICE DEBUG] External API price: 24Ksell:", gold24Sell, "21Ksell:", gold21Sell);
 
     return {
       gold24Buy,
@@ -655,14 +678,6 @@ async function doFetchLivePrices(): Promise<boolean> {
     }
 
     console.log("[fetchLivePrices] Prices updated successfully at", now);
-    console.log(
-      "[PRICE DEBUG] Database price after update:",
-      new Date().toISOString(),
-      "24K:",
-      karatPrices["24K"],
-      "21K:",
-      karatPrices["21K"]
-    );
     return true;
   } catch (error) {
     console.error("[fetchLivePrices] Unexpected error:", (error as Error).message);

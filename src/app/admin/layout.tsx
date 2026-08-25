@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -17,20 +17,22 @@ import {
   Shield,
   Eye,
   EyeOff,
+  Globe,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAdminLogin } from "@/hooks/use-gold";
+import { useLanguage } from "@/contexts/language-context";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
-  { href: "/admin/prices", label: "Prices", labelAr: "الأسعار", icon: DollarSign },
-  { href: "/admin/announcements", label: "Announcements", labelAr: "الإعلانات", icon: Megaphone },
-  { href: "/admin/sections", label: "Sections", labelAr: "الأقسام", icon: LayoutGrid },
-  { href: "/admin/translations", label: "Translations", labelAr: "الترجمات", icon: Languages },
-  { href: "/admin/blocks", label: "Blocks", labelAr: "البلوكات", icon: Puzzle },
-  { href: "/admin/settings", label: "Settings", labelAr: "الإعدادات", icon: Settings },
+  { href: "/admin/prices", labelKey: "admin.nav.prices", icon: DollarSign },
+  { href: "/admin/announcements", labelKey: "admin.nav.announcements", icon: Megaphone },
+  { href: "/admin/sections", labelKey: "admin.nav.sections", icon: LayoutGrid },
+  { href: "/admin/translations", labelKey: "admin.nav.translations", icon: Languages },
+  { href: "/admin/blocks", labelKey: "admin.nav.blocks", icon: Puzzle },
+  { href: "/admin/settings", labelKey: "admin.nav.settings", icon: Settings },
 ];
 
 export default function AdminLayout({
@@ -40,15 +42,19 @@ export default function AdminLayout({
 }) {
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { lang, t, setLang } = useLanguage();
 
   useEffect(() => {
-    const token = localStorage.getItem("admin_token");
-    setAuthenticated(!!token);
+    const id = setTimeout(() => {
+      const token = localStorage.getItem("admin_token");
+      setAuthenticated(!!token);
+    }, 0);
+    return () => clearTimeout(id);
   }, []);
 
   if (authenticated === null) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background">
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-background">
         <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[#FBBF24]" />
       </div>
     );
@@ -59,7 +65,7 @@ export default function AdminLayout({
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
+    <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-screen bg-background">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => { localStorage.removeItem("admin_token"); setAuthenticated(false); }} />
       <div className="flex flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
@@ -70,8 +76,17 @@ export default function AdminLayout({
             <div className="flex size-7 items-center justify-center rounded-lg bg-[#FBBF24]/10">
               <Shield className="size-4 text-[#FBBF24]" />
             </div>
-            <span className="text-sm font-semibold text-foreground">Admin Panel</span>
+            <span className="text-sm font-semibold text-foreground">{t("admin.headerTitle")}</span>
           </div>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="ms-auto gap-1.5"
+            onClick={() => setLang(lang === "ar" ? "en" : "ar")}
+          >
+            <Globe className="size-4" />
+            {lang === "ar" ? "English" : "Ø§Ù„Ø¹Ø±Ø¨ÙŠØ©"}
+          </Button>
         </header>
         <main className="flex-1 p-4 sm:p-6">
           <AnimatePresence mode="wait">
@@ -96,6 +111,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const login = useAdminLogin();
+  const { lang, t } = useLanguage();
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -106,7 +122,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
+    <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-background p-4">
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
@@ -117,12 +133,12 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
             <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[#FBBF24]/10">
               <Shield className="size-6 text-[#FBBF24]" />
             </div>
-            <CardTitle className="text-lg">Admin Login</CardTitle>
+            <CardTitle className="text-lg">{t("admin.login.title")}</CardTitle>
           </CardHeader>
           <CardContent>
             <form onSubmit={handleSubmit} className="flex flex-col gap-4">
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Email</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.login.email")}</label>
                 <Input
                   type="email"
                   placeholder="admin@gold.com"
@@ -133,20 +149,20 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
                 />
               </div>
               <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">Password</label>
+                <label className="text-xs font-medium text-muted-foreground">{t("admin.login.password")}</label>
                 <div className="relative">
                   <Input
                     type={showPassword ? "text" : "password"}
-                    placeholder="••••••••"
+                    placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required
-                    className="h-9 pr-9"
+                    className="h-9 pe-9"
                   />
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                   >
                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
@@ -154,7 +170,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
               </div>
               {login.isError && (
                 <p className="text-xs text-destructive">
-                  {(login.error as Error)?.message || "Invalid credentials"}
+                  {(login.error as Error)?.message || t("admin.login.invalid")}
                 </p>
               )}
               <Button
@@ -165,7 +181,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
                 {login.isPending ? (
                   <div className="size-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />
                 ) : (
-                  "Sign In"
+                  t("admin.login.signIn")
                 )}
               </Button>
             </form>
@@ -187,6 +203,7 @@ function Sidebar({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { lang: sidebarLang, t } = useLanguage();
 
   const handleLogout = () => {
     onLogout();
@@ -194,13 +211,13 @@ function Sidebar({
   };
 
   const sidebarContent = (
-    <div className="flex h-full flex-col bg-card/50 backdrop-blur-md border-l border-border">
+    <div className="flex h-full flex-col bg-card/50 backdrop-blur-md border-s border-border">
       <div className="flex h-14 items-center justify-between border-b border-border px-4">
         <div className="flex items-center gap-2">
           <div className="flex size-7 items-center justify-center rounded-lg bg-[#FBBF24]">
             <span className="text-xs font-bold text-black">G</span>
           </div>
-          <span className="text-sm font-bold text-foreground">Gold Admin</span>
+          <span className="text-sm font-bold text-foreground">{t("admin.brand")}</span>
         </div>
         <Button variant="ghost" size="icon-sm" className="sm:hidden" onClick={onClose}>
           <X className="size-4" />
@@ -219,7 +236,7 @@ function Sidebar({
           )}
         >
           <Shield className="size-4" />
-          Dashboard
+          {t("admin.nav.dashboard")}
         </Link>
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
@@ -237,7 +254,7 @@ function Sidebar({
               )}
             >
               <Icon className="size-4" />
-              {item.label}
+              {t(item.labelKey)}
             </Link>
           );
         })}
@@ -249,7 +266,7 @@ function Sidebar({
           className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
         >
           <LogOut className="size-4" />
-          Logout
+          {t("admin.logout")}
         </button>
       </div>
     </div>
@@ -258,7 +275,7 @@ function Sidebar({
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden w-60 shrink-0 border-l border-border sm:block">{sidebarContent}</aside>
+      <aside className="hidden w-60 shrink-0 border-s border-border sm:block">{sidebarContent}</aside>
 
       {/* Mobile sidebar */}
       <AnimatePresence>
@@ -272,11 +289,11 @@ function Sidebar({
               onClick={onClose}
             />
             <motion.aside
-              initial={{ x: "100%" }}
+              initial={{ x: sidebarLang === "ar" ? "-100%" : "100%" }}
               animate={{ x: 0 }}
-              exit={{ x: "100%" }}
+              exit={{ x: sidebarLang === "ar" ? "-100%" : "100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed inset-y-0 right-0 z-50 w-60 sm:hidden"
+              className="fixed inset-y-0 end-0 z-50 w-60 sm:hidden"
             >
               {sidebarContent}
             </motion.aside>
