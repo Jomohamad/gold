@@ -26,7 +26,7 @@ export async function POST(request: NextRequest) {
     await ensureDbInit();
     const db = getDb();
 
-    const { title_ar, title_en, content_ar, content_en, is_active, priority, start_date, end_date, block_mode, block_start, block_end } =
+    const { title_ar, title_en, content_ar, content_en, image_url, is_active, priority, start_date, end_date, block_mode, block_start, block_end } =
       await request.json();
 
     if (!title_ar || !title_en) {
@@ -36,12 +36,13 @@ export async function POST(request: NextRequest) {
     const bf = normalizeBlockFields({ block_mode, block_start, block_end });
 
     const result = await db.execute(
-      "INSERT INTO announcements (title_ar, title_en, content_ar, content_en, is_active, priority, start_date, end_date, block_mode, block_start, block_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      "INSERT INTO announcements (title_ar, title_en, content_ar, content_en, image_url, is_active, priority, start_date, end_date, block_mode, block_start, block_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [
         title_ar,
         title_en,
         content_ar || "",
         content_en || "",
+        typeof image_url === "string" ? image_url : "",
         is_active !== undefined ? is_active : 1,
         priority || 0,
         typeof start_date === "string" && start_date ? start_date : null,
@@ -67,7 +68,7 @@ export async function PUT(request: NextRequest) {
     await ensureDbInit();
     const db = getDb();
 
-    const { id, title_ar, title_en, content_ar, content_en, is_active, priority, start_date, end_date, block_mode, block_start, block_end } =
+    const { id, title_ar, title_en, content_ar, content_en, image_url, is_active, priority, start_date, end_date, block_mode, block_start, block_end } =
       await request.json();
 
     if (!id) {
@@ -77,12 +78,13 @@ export async function PUT(request: NextRequest) {
     const bf = normalizeBlockFields({ block_mode, block_start, block_end });
 
     await db.execute(
-      "UPDATE announcements SET title_ar = ?, title_en = ?, content_ar = ?, content_en = ?, is_active = ?, priority = ?, start_date = ?, end_date = ?, block_mode = ?, block_start = ?, block_end = ? WHERE id = ?",
+      "UPDATE announcements SET title_ar = ?, title_en = ?, content_ar = ?, content_en = ?, image_url = ?, is_active = ?, priority = ?, start_date = ?, end_date = ?, block_mode = ?, block_start = ?, block_end = ? WHERE id = ?",
       [
         title_ar,
         title_en,
         content_ar || "",
         content_en || "",
+        typeof image_url === "string" ? image_url : "",
         is_active,
         priority || 0,
         typeof start_date === "string" && start_date ? start_date : null,

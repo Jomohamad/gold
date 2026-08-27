@@ -85,7 +85,7 @@ export default function AdminLayout({
             onClick={() => setLang(lang === "ar" ? "en" : "ar")}
           >
             <Globe className="size-4" />
-            {lang === "ar" ? "English" : "Ø§Ù„Ø¹Ø±Ø¨ÙŠØ©"}
+            {lang === "ar" ? "English" : "العربية"}
           </Button>
         </header>
         <main className="flex-1 p-4 sm:p-6">
@@ -153,7 +153,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
                 <div className="relative">
                   <Input
                     type={showPassword ? "text" : "password"}
-                    placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
+                    placeholder="••••••••"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     required

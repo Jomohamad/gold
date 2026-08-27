@@ -39,6 +39,7 @@ export interface Announcement extends BlockableFields {
   title_en: string;
   content_ar: string;
   content_en: string;
+  image_url?: string | null;
   is_active: number;
   priority: number;
   start_date: string | null;

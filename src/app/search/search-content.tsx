@@ -6,6 +6,7 @@ import { Search, X, Clock, TrendingUp, TrendingDown } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { useGoldPrices } from "@/hooks/use-gold";
+import { PriceDisplay } from "@/components/price/PriceMovement";
 import { useLanguage } from "@/contexts/language-context";
 import type { GoldPrice, PriceHistory } from "@/types";
 
@@ -74,8 +75,11 @@ export default function SearchContent() {
   const [hasMounted, setHasMounted] = useState(false);
 
   useEffect(() => {
-    setHasMounted(true);
-    setRecentSearches(getRecentSearches());
+    const id = setTimeout(() => {
+      setHasMounted(true);
+      setRecentSearches(getRecentSearches());
+    }, 0);
+    return () => clearTimeout(id);
   }, []);
 
   const results = useMemo(() => {
@@ -325,8 +329,8 @@ function ResultCard({
           <div className="text-left space-y-1">
             <div>
               <p className="text-[10px] text-muted-foreground">{t("search.sell")}</p>
-              <p className="font-mono text-sm font-bold text-gold">
-                {item.sell_price.toLocaleString(locale)}
+              <p className="font-mono text-sm font-bold">
+                <PriceDisplay value={item.sell_price} locale={locale} baseClass="text-gold" />
               </p>
             </div>
             <div>

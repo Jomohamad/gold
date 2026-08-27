@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef, useMemo } from "react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { motion } from "framer-motion"
@@ -28,6 +28,9 @@ import {
 } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
 import { useLanguage } from "@/contexts/language-context"
+import { useGoldPrices } from "@/hooks/use-gold"
+
+const THEME_KEY = "theme"
 
 const navLinks = [
   { href: "/", key: "nav.home", icon: Home },
@@ -44,6 +47,12 @@ export function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [dark, setDark] = useState(true)
   const { lang, setLang, t } = useLanguage()
+  const { data } = useGoldPrices()
+  const defaultTheme = useMemo(
+    () => data?.settings?.default_theme ?? "dark",
+    [data?.settings?.default_theme]
+  )
+  const storedThemeRef = useRef<string | null>(null)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10)
@@ -51,10 +60,33 @@ export function Navbar() {
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
 
+  useEffect(() => {
+    try {
+      storedThemeRef.current = localStorage.getItem(THEME_KEY)
+    } catch {
+      storedThemeRef.current = null
+    }
+    if (storedThemeRef.current === "light") {
+      setDark(false)
+      document.documentElement.classList.remove("dark")
+    }
+  }, [])
+
+  useEffect(() => {
+    if (storedThemeRef.current) return
+    const isDark = defaultTheme !== "light"
+    setDark(isDark)
+    document.documentElement.classList.toggle("dark", isDark)
+  }, [defaultTheme])
+
   const toggleTheme = () => {
     const next = !dark
     setDark(next)
     document.documentElement.classList.toggle("dark", next)
+    try {
+      storedThemeRef.current = next ? "dark" : "light"
+      localStorage.setItem(THEME_KEY, storedThemeRef.current)
+    } catch {}
   }
 
   const toggleLang = () => {

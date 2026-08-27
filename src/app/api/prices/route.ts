@@ -30,7 +30,7 @@ export async function GET() {
         ),
         db.execute("SELECT * FROM settings"),
         db.execute(
-          `SELECT * FROM announcements WHERE is_active = 1 ${notBlocked} ORDER BY priority DESC, created_at DESC`,
+          `SELECT * FROM announcements WHERE is_active = 1 ${notBlocked} AND (start_date IS NULL OR date(start_date) <= date('now')) AND (end_date IS NULL OR date(end_date) >= date('now')) ORDER BY priority DESC, created_at DESC`,
           [nowIso, nowIso]
         ),
         db.execute(

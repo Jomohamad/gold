@@ -11,6 +11,57 @@ import { useLanguage } from "@/contexts/language-context";
 import api from "@/lib/api";
 import toast from "react-hot-toast";
 
+function Section({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex flex-col gap-3 rounded-lg border border-border/40 p-3">
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <div className="flex flex-col gap-3">{children}</div>
+    </div>
+  );
+}
+
+function Field({
+  label,
+  hint,
+  children,
+}: {
+  label: string;
+  hint?: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-xs font-medium text-muted-foreground">{label}</label>
+      {children}
+      {hint && <p className="text-[11px] text-muted-foreground/70">{hint}</p>}
+    </div>
+  );
+}
+
+function Select({
+  value,
+  onChange,
+  options,
+}: {
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <select
+      value={value}
+      onChange={onChange}
+      className="flex h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+    >
+      {options.map((o) => (
+        <option key={o.value} value={o.value}>
+          {o.label}
+        </option>
+      ))}
+    </select>
+  );
+}
+
 export default function SettingsPage() {
   const { data: settings, isLoading, updateSettings } = useAdminSettings();
   const [form, setForm] = useState<Record<string, string>>({});
@@ -22,6 +73,9 @@ export default function SettingsPage() {
     const id = setTimeout(() => setForm(settings), 0);
     return () => clearTimeout(id);
   }, [settings]);
+
+  const setField = (key: string, value: string) =>
+    setForm((f) => ({ ...f, [key]: value }));
 
   const handleSave = async () => {
     setSaving(true);
@@ -62,16 +116,146 @@ export default function SettingsPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">
-          {Object.entries(form).map(([key, value]) => (
-            <div key={key} className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground">{key}</label>
+          <Section label={t("admin.settings.secIdentity")}>
+            <Field label={t("admin.settings.siteTitle")}>
               <Input
-                value={value}
-                onChange={(e) => setForm((f) => ({ ...f, [key]: e.target.value }))}
+                value={form.site_title ?? ""}
+                onChange={(e) => setField("site_title", e.target.value)}
                 className="h-9"
               />
+            </Field>
+            <Field label={t("admin.settings.siteDescription")}>
+              <textarea
+                value={form.site_description ?? ""}
+                onChange={(e) => setField("site_description", e.target.value)}
+                rows={3}
+                className="flex w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+              />
+            </Field>
+            <Field label={t("admin.settings.siteKeywords")}>
+              <Input
+                value={form.site_keywords ?? ""}
+                onChange={(e) => setField("site_keywords", e.target.value)}
+                className="h-9"
+              />
+            </Field>
+          </Section>
+
+          <Section label={t("admin.settings.secAppearance")}>
+            <Field label={t("admin.settings.defaultLanguage")}>
+              <Select
+                value={form.default_language ?? "ar"}
+                onChange={(e) => setField("default_language", e.target.value)}
+                options={[
+                  { value: "ar", label: "العربية" },
+                  { value: "en", label: "English" },
+                ]}
+              />
+            </Field>
+            <Field label={t("admin.settings.defaultTheme")}>
+              <Select
+                value={form.default_theme ?? "dark"}
+                onChange={(e) => setField("default_theme", e.target.value)}
+                options={[
+                  { value: "dark", label: t("admin.settings.themeDark") },
+                  { value: "light", label: t("admin.settings.themeLight") },
+                ]}
+              />
+            </Field>
+          </Section>
+
+          <Section label={t("admin.settings.secSeo")}>
+            <Field
+              label={t("admin.settings.robotsNoindex")}
+              hint={t("admin.settings.robotsNoindexHint")}
+            >
+              <Select
+                value={form.robots_noindex ?? "0"}
+                onChange={(e) => setField("robots_noindex", e.target.value)}
+                options={[
+                  { value: "0", label: t("admin.settings.optNo") },
+                  { value: "1", label: t("admin.settings.optYes") },
+                ]}
+              />
+            </Field>
+            <Field label={t("admin.settings.faviconUrl")}>
+              <Input
+                value={form.favicon_url ?? ""}
+                onChange={(e) => setField("favicon_url", e.target.value)}
+                className="h-9"
+              />
+            </Field>
+          </Section>
+
+          <Section label={t("admin.settings.secMaintenance")}>
+            <Field label={t("admin.settings.maintenanceMode")}>
+              <Select
+                value={form.maintenance_mode ?? "0"}
+                onChange={(e) => setField("maintenance_mode", e.target.value)}
+                options={[
+                  { value: "0", label: t("admin.settings.optNo") },
+                  { value: "1", label: t("admin.settings.optYes") },
+                ]}
+              />
+            </Field>
+            {(form.maintenance_mode ?? "0") === "1" && (
+              <Field label={t("admin.settings.maintenanceMessage")}>
+                <Input
+                  value={form.maintenance_message ?? ""}
+                  onChange={(e) => setField("maintenance_message", e.target.value)}
+                  className="h-9"
+                />
+              </Field>
+            )}
+          </Section>
+
+          <Section label={t("admin.settings.secAnnouncements")}>
+            <Field label={t("admin.announcements.scrollEnabled")}>
+              <Select
+                value={form.announcements_scroll_enabled ?? "1"}
+                onChange={(e) => setField("announcements_scroll_enabled", e.target.value)}
+                options={[
+                  { value: "1", label: t("admin.common.enabled") },
+                  { value: "0", label: t("admin.common.disabled") },
+                ]}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t("admin.announcements.scrollInterval")}>
+                <Input
+                  type="number"
+                  min={1}
+                  value={form.announcements_scroll_interval_value ?? "5"}
+                  onChange={(e) => setField("announcements_scroll_interval_value", e.target.value)}
+                  className="h-9"
+                />
+              </Field>
+              <Field label={t("admin.announcements.scrollUnit")}>
+                <Select
+                  value={form.announcements_scroll_interval_unit ?? "seconds"}
+                  onChange={(e) => setField("announcements_scroll_interval_unit", e.target.value)}
+                  options={[
+                    { value: "seconds", label: t("admin.announcements.scrollUnitSeconds") },
+                    { value: "minutes", label: t("admin.announcements.scrollUnitMinutes") },
+                  ]}
+                />
+              </Field>
             </div>
-          ))}
+          </Section>
+
+          <Section label={t("admin.settings.secPrices")}>
+            <Field label={t("admin.settings.priceRefresh")} hint={t("admin.settings.priceRefreshHint")}>
+              <Input
+                type="number"
+                min={3}
+                max={300}
+                value={form.price_refresh_interval_seconds ?? "10"}
+                onChange={(e) => setField("price_refresh_interval_seconds", e.target.value)}
+                className="h-9"
+              />
+            </Field>
+          </Section>
+
           {Object.keys(form).length === 0 && (
             <p className="text-sm text-muted-foreground">{t("admin.settings.empty")}</p>
           )}

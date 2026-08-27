@@ -375,7 +375,7 @@ export default function PricesPage() {
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-medium text-muted-foreground">{t("admin.prices.nameAr")}</label>
               <Input
-                placeholder="Ø¹ÙŠØ§Ø± 21"
+                placeholder="عيار 21"
                 value={newPrice.name_ar}
                 onChange={(e) => setNewPrice((p) => ({ ...p, name_ar: e.target.value }))}
                 className="h-9"

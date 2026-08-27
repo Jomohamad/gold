@@ -1,12 +1,7 @@
 import type { Metadata } from "next"
 import { Cairo } from "next/font/google"
 import { Providers } from "@/components/providers"
-import { Navbar } from "@/components/layout/Navbar"
-import { PriceTicker } from "@/components/layout/PriceTicker"
-import { Footer } from "@/components/layout/Footer"
-import { ScrollToTop } from "@/components/layout/ScrollToTop"
-import { RefreshButton } from "@/components/layout/RefreshButton"
-import { PriceAlertWatcher } from "@/components/layout/PriceAlertWatcher"
+import { SiteShell } from "@/components/layout/SiteShell"
 import "./globals.css"
 
 const cairo = Cairo({
@@ -81,15 +76,7 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         <Providers>
-          <div className="flex min-h-screen flex-col">
-            <PriceTicker />
-            <Navbar />
-            <main className="flex-1">{children}</main>
-            <Footer />
-            <ScrollToTop />
-            <RefreshButton />
-            <PriceAlertWatcher />
-          </div>
+          <SiteShell>{children}</SiteShell>
         </Providers>
       </body>
     </html>

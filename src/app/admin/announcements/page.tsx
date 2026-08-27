@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState } from "react";
+import { useState, useEffect, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus,
@@ -10,6 +10,9 @@ import {
   Loader2,
   Calendar,
   AlertCircle,
+  Settings2,
+  ImageUp,
+  Check,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -22,7 +25,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { useAdminAnnouncements } from "@/hooks/use-gold";
+import { useAdminAnnouncements, useAdminSettings } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 import { BlockingFields, toLocalInput } from "@/components/admin/BlockingFields";
 import type { Announcement, BlockMode } from "@/types";
@@ -32,6 +35,7 @@ const EMPTY_FORM = {
   title_en: "",
   content_ar: "",
   content_en: "",
+  image_url: "",
   is_active: 1,
   priority: 0,
   start_date: null as string | null,
@@ -41,6 +45,141 @@ const EMPTY_FORM = {
   block_end: null as string | null,
 };
 
+function fileToDataUrl(file: File, maxWidth = 800): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("canvas unsupported"));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => reject(new Error("invalid image"));
+      img.src = reader.result as string;
+    };
+    reader.onerror = () => reject(new Error("read failed"));
+    reader.readAsDataURL(file);
+  });
+}
+
+function ScrollSettings() {
+  const { data: settings, updateSettings } = useAdminSettings();
+  const { t } = useLanguage();
+  const [enabled, setEnabled] = useState(true);
+  const [value, setValue] = useState("5");
+  const [unit, setUnit] = useState("seconds");
+  const [saved, setSaved] = useState(false);
+
+  useEffect(() => {
+    if (!settings) return;
+    const id = setTimeout(() => {
+      setEnabled(settings.announcements_scroll_enabled !== "0");
+      setValue(settings.announcements_scroll_interval_value || "5");
+      setUnit(settings.announcements_scroll_interval_unit || "seconds");
+    }, 0);
+    return () => clearTimeout(id);
+  }, [settings]);
+
+  const save = () => {
+    updateSettings.mutate(
+      {
+        announcements_scroll_enabled: enabled ? "1" : "0",
+        announcements_scroll_interval_value: value || "5",
+        announcements_scroll_interval_unit: unit,
+      },
+      {
+        onSuccess: () => {
+          setSaved(true);
+          setTimeout(() => setSaved(false), 2000);
+        },
+      }
+    );
+  };
+
+  return (
+    <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <CardHeader>
+        <CardTitle className="flex items-center gap-2 text-sm">
+          <Settings2 className="size-4 text-[#FBBF24]" />
+          {t("admin.announcements.scrollSettings")}
+        </CardTitle>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-xs text-muted-foreground">{t("admin.announcements.scrollSubtitle")}</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.scrollEnabled")}</label>
+            <div className="flex gap-2">
+              {(
+                [
+                  ["1", t("admin.common.enabled")],
+                  ["0", t("admin.common.disabled")],
+                ] as [string, string][]
+              ).map(([val, label]) => (
+                <Button
+                  key={val}
+                  variant={enabled === (val === "1") ? "default" : "outline"}
+                  size="sm"
+                  onClick={() => setEnabled(val === "1")}
+                  className={enabled === (val === "1") ? "bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold" : ""}
+                >
+                  {label}
+                </Button>
+              ))}
+            </div>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.scrollInterval")}</label>
+            <Input
+              type="number"
+              min={1}
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+              className="h-9"
+            />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.scrollUnit")}</label>
+            <select
+              value={unit}
+              onChange={(e) => setUnit(e.target.value)}
+              className="flex h-9 w-full rounded-lg border border-input bg-transparent px-2.5 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+            >
+              <option value="seconds">{t("admin.announcements.scrollUnitSeconds")}</option>
+              <option value="minutes">{t("admin.announcements.scrollUnitMinutes")}</option>
+            </select>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <Button
+            size="sm"
+            onClick={save}
+            disabled={updateSettings.isPending}
+            className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+          >
+            {updateSettings.isPending ? <Loader2 className="size-4 animate-spin" /> : t("admin.common.save")}
+          </Button>
+          {saved && (
+            <span className="flex items-center gap-1 text-xs text-emerald-400">
+              <Check className="size-3" />
+              {t("admin.settings.saved")}
+            </span>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  );
+}
+
 export default function AnnouncementsPage() {
   const { data: announcements, isLoading, createAnnouncement, updateAnnouncement, deleteAnnouncement } =
     useAdminAnnouncements();
@@ -48,11 +187,33 @@ export default function AnnouncementsPage() {
   const [editing, setEditing] = useState<Announcement | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useLanguage();
+
+  const handleImageFile = async (file: File | undefined) => {
+    if (!file) return;
+    setImageError("");
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError(t("admin.announcements.imageTooLarge"));
+      return;
+    }
+    setImageBusy(true);
+    try {
+      const url = await fileToDataUrl(file);
+      setForm((f) => ({ ...f, image_url: url }));
+    } catch {
+      setImageError("invalid image");
+    } finally {
+      setImageBusy(false);
+    }
+  };
 
   const openAdd = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setImageBusy(false);
     setShowForm(true);
   };
 
@@ -63,6 +224,7 @@ export default function AnnouncementsPage() {
       title_en: a.title_en,
       content_ar: a.content_ar,
       content_en: a.content_en,
+      image_url: a.image_url ?? "",
       is_active: a.is_active,
       priority: a.priority,
       start_date: a.start_date,
@@ -71,6 +233,7 @@ export default function AnnouncementsPage() {
       block_start: a.block_start ?? null,
       block_end: a.block_end ?? null,
     });
+    setImageBusy(false);
     setShowForm(true);
   };
 
@@ -117,6 +280,8 @@ export default function AnnouncementsPage() {
         </Button>
       </div>
 
+      <ScrollSettings />
+
       <div className="grid gap-4 sm:grid-cols-2">
         <AnimatePresence>
           {announcements?.map((a) => (
@@ -148,6 +313,11 @@ export default function AnnouncementsPage() {
                   )}
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
+                  {a.image_url && (
+                    <div className="relative overflow-hidden rounded-lg border border-border/50">
+                      <img src={a.image_url} alt={a.title_en} className="h-20 w-full object-cover" />
+                    </div>
+                  )}
                   <p className="text-xs text-muted-foreground line-clamp-2">{a.content_en}</p>
                   <div className="flex items-center gap-3 text-xs text-muted-foreground">
                     <span className="flex items-center gap-1">
@@ -218,6 +388,57 @@ export default function AnnouncementsPage() {
                   className="h-9"
                 />
               </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.image")}</label>
+              <div className="flex gap-2">
+                <Input
+                  value={form.image_url}
+                  onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
+                  placeholder={t("admin.announcements.imagePlaceholder")}
+                  className="h-9 flex-1"
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={imageBusy}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="gap-1 text-xs"
+                >
+                  {imageBusy ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <ImageUp className="size-3.5" />
+                  )}
+                  {imageBusy ? t("admin.announcements.uploading") : t("admin.announcements.upload")}
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleImageFile(e.target.files?.[0])}
+                />
+              </div>
+              {form.image_url && (
+                <div className="relative mt-1 inline-flex w-fit overflow-hidden rounded-lg border border-border/50">
+                  <img
+                    src={form.image_url}
+                    alt={t("admin.announcements.image")}
+                    className="h-16 w-24 object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, image_url: "" }))}
+                    aria-label={t("admin.announcements.removeImage")}
+                    className="absolute end-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white hover:bg-black/80"
+                  >
+                    ✕
+                  </button>
+                </div>
+              )}
+              {imageError && <p className="text-xs text-destructive">{imageError}</p>}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">

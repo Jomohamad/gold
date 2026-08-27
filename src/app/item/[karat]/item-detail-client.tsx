@@ -18,6 +18,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { PriceAlertCard } from "@/components/alerts/PriceAlertCard"
+import { PriceDisplay } from "@/components/price/PriceMovement"
 import { useGoldPrices } from "@/hooks/use-gold"
 import { useLanguage } from "@/contexts/language-context"
 import { KARATS, COINS, type GoldPrice, type PriceHistory } from "@/types"
@@ -198,8 +199,8 @@ export default function ItemDetailClient({
                 <Card className="glass">
                   <CardContent className="p-5">
                     <p className="mb-1 text-xs text-muted-foreground">{t("home.sellPrice")}</p>
-                    <p className="font-mono text-2xl font-bold text-gold">
-                      {item.sell_price.toLocaleString(locale)}
+                    <p className="font-mono text-2xl font-bold">
+                      <PriceDisplay value={item.sell_price} locale={locale} baseClass="text-gold" />
                       <span className="mr-1 text-xs font-normal text-muted-foreground">
                         {t("common.currency")}
                       </span>

@@ -17,6 +17,21 @@ interface PricesApiResponse {
   prices: GoldPrice[];
   priceHistory: PriceHistory[];
   lastUpdate: string;
+  settings: Record<string, string>;
+  announcements: Announcement[];
+  sections: Section[];
+  blocks: HomepageBlock[];
+}
+
+const DEFAULT_REFRESH_MS = 10_000;
+
+function refreshIntervalFrom(data: PricesApiResponse | undefined): number {
+  if (!data || !data.settings) return DEFAULT_REFRESH_MS;
+  const seconds = Number(data.settings.price_refresh_interval_seconds);
+  if (Number.isFinite(seconds) && seconds >= 3 && seconds <= 300) {
+    return Math.round(seconds * 1000);
+  }
+  return DEFAULT_REFRESH_MS;
 }
 
 export function usePrices() {
@@ -37,8 +52,9 @@ export function usePrices() {
         throw error;
       }
     },
-    staleTime: 10_000,
-    refetchInterval: 10_000,
+    staleTime: DEFAULT_REFRESH_MS,
+    refetchInterval: (query) => refreshIntervalFrom(query.state.data),
+    refetchIntervalInBackground: true,
   });
 }
 
@@ -60,8 +76,9 @@ export function useGoldPrices() {
         throw error;
       }
     },
-    refetchInterval: 10_000,
-    staleTime: 10_000,
+    refetchInterval: (query) => refreshIntervalFrom(query.state.data),
+    staleTime: DEFAULT_REFRESH_MS,
+    refetchIntervalInBackground: true,
   });
 }
 
@@ -70,6 +87,19 @@ export function useRefreshLivePrices() {
   return useCallback(async () => {
     try {
       await queryClient.refetchQueries({ queryKey: ["prices"], exact: true });
+      try {
+        await api.get("/fetch-prices", { params: { t: Date.now() } });
+      } catch (fetchError) {
+        console.error("[refreshLivePrices] External refresh failed:", {
+          message: (fetchError as Error).message,
+          timestamp: new Date().toISOString(),
+        });
+      }
+      await queryClient.refetchQueries({
+        queryKey: ["prices"],
+        exact: true,
+        type: "active",
+      });
     } catch (error) {
       console.error("[refreshLivePrices] Failed to refresh prices:", {
         message: (error as Error).message,
@@ -189,6 +219,7 @@ export function useAdminAnnouncements() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "announcements"] });
+      queryClient.invalidateQueries({ queryKey: ["prices"] });
     },
   });
 
@@ -205,6 +236,7 @@ export function useAdminAnnouncements() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "announcements"] });
+      queryClient.invalidateQueries({ queryKey: ["prices"] });
     },
   });
 
@@ -255,6 +287,7 @@ export function useAdminSections() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "sections"] });
+      queryClient.invalidateQueries({ queryKey: ["prices"] });
     },
   });
 
@@ -271,6 +304,7 @@ export function useAdminSections() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "sections"] });
+      queryClient.invalidateQueries({ queryKey: ["prices"] });
     },
   });
 
@@ -281,6 +315,7 @@ export function useAdminSections() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "sections"] });
+      queryClient.invalidateQueries({ queryKey: ["prices"] });
     },
   });
 
@@ -343,6 +378,7 @@ export function useAdminBlocks() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "blocks"] });
+      queryClient.invalidateQueries({ queryKey: ["prices"] });
     },
   });
 
@@ -359,6 +395,7 @@ export function useAdminBlocks() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "blocks"] });
+      queryClient.invalidateQueries({ queryKey: ["prices"] });
     },
   });
 
@@ -369,6 +406,7 @@ export function useAdminBlocks() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "blocks"] });
+      queryClient.invalidateQueries({ queryKey: ["prices"] });
     },
   });
 
@@ -393,6 +431,7 @@ export function useAdminSettings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["admin", "settings"] });
+      queryClient.invalidateQueries({ queryKey: ["prices"] });
     },
   });
 

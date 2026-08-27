@@ -5,19 +5,13 @@ import { TrendingUp, TrendingDown } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { useGoldPrices } from "@/hooks/use-gold"
 import { useLanguage } from "@/contexts/language-context"
+import { PriceDisplay } from "@/components/price/PriceMovement"
 
 interface TickerItem {
   karat: string
   label: string
   price: number
   change: number
-}
-
-function formatPrice(price: number, locale: string) {
-  return price.toLocaleString(locale, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
 }
 
 export function PriceTicker() {
@@ -67,7 +61,7 @@ export function PriceTicker() {
                 {item.label}
               </span>
               <span className="font-semibold text-foreground">
-                {formatPrice(item.price, locale)}
+                <PriceDisplay value={item.price} locale={locale} />
               </span>
               <span
                 className={cn(

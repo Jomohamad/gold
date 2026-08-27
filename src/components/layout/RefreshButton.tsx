@@ -1,16 +1,17 @@
 "use client"
 
 import { useState, useEffect } from "react"
-import { useQueryClient } from "@tanstack/react-query"
 import { motion, AnimatePresence } from "framer-motion"
 import { RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/contexts/language-context"
+import { useRefreshLivePrices } from "@/hooks/use-gold"
 
 export function RefreshButton() {
-  const queryClient = useQueryClient()
+  const refreshLivePrices = useRefreshLivePrices()
   const { t } = useLanguage()
   const [visible, setVisible] = useState(false)
+  const [refreshing, setRefreshing] = useState(false)
 
   useEffect(() => {
     const onScroll = () => setVisible(window.scrollY > 300)
@@ -18,8 +19,13 @@ export function RefreshButton() {
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
 
-  const refreshPrices = () => {
-    queryClient.invalidateQueries({ queryKey: ["prices"] })
+  const refreshPrices = async () => {
+    setRefreshing(true)
+    try {
+      await refreshLivePrices()
+    } finally {
+      setRefreshing(false)
+    }
   }
 
   return (
@@ -38,7 +44,7 @@ export function RefreshButton() {
             aria-label={t("a11y.refreshPrices")}
             className="rounded-full bg-gold text-background shadow-lg shadow-gold/20 hover:bg-gold-dark hover:shadow-gold/30"
           >
-            <RefreshCw className="size-4" />
+            <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
           </Button>
         </motion.div>
       )}

@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { useGoldPrices, useRefreshLivePrices } from "@/hooks/use-gold"
 import { HomeInfoSections } from "@/components/home/HomeInfoSections"
+import { PriceDisplay } from "@/components/price/PriceMovement"
 import { KARATS } from "@/types"
 import { useLanguage } from "@/contexts/language-context"
 
@@ -118,7 +119,7 @@ export default function Home() {
                               </p>
                               <p className="text-xs text-muted-foreground">
                                 {karatInfo
-                                  ? `${price.karat} â€¢ ${karatInfo.purity}% ${t("common.purity")}`
+                                  ? `${price.karat} • ${karatInfo.purity}% ${t("common.purity")}`
                                   : price.karat}
                               </p>
                             </div>
@@ -135,8 +136,8 @@ export default function Home() {
                           </div>
                           <div className="flex items-center justify-between">
                             <span className="text-xs text-muted-foreground">{t("home.sellPrice")}</span>
-                            <span className="font-mono text-lg font-bold text-gold">
-                              {price.sell_price.toLocaleString(locale)}
+                            <span className="font-mono text-lg font-bold">
+                              <PriceDisplay value={price.sell_price} locale={locale} baseClass="text-gold" />
                               <span className="text-xs font-normal text-muted-foreground mr-1">{t("common.currency")}</span>
                             </span>
                           </div>
