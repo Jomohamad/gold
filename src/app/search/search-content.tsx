@@ -336,7 +336,7 @@ function ResultCard({
             <div>
               <p className="text-[10px] text-muted-foreground">{t("search.buy")}</p>
               <p className="font-mono text-sm font-semibold text-foreground">
-                {item.buy_price.toLocaleString(locale)}
+                <PriceDisplay value={item.buy_price} locale={locale} baseClass="text-foreground" />
               </p>
             </div>
           </div>

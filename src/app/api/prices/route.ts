@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { contentBlockHiddenSql, getDb, initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
+import { contentBlockHiddenSql, getDb, initDb, seedDefaultData, fetchLivePrices, expireTransientSettings } from "@/lib/db";
 
 let initialized = false;
 
@@ -18,6 +18,8 @@ export async function GET() {
     await fetchLivePrices().catch((err) => {
       console.error("[API /prices] fetchLivePrices failed:", (err as Error).message);
     });
+
+    await expireTransientSettings(db);
 
     const nowIso = new Date().toISOString();
     const notBlocked = `AND NOT ${contentBlockHiddenSql("?")}`;

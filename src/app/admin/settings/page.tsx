@@ -68,6 +68,13 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const { t } = useLanguage();
 
+  const durationUnits = [
+    { value: "seconds", label: t("admin.settings.unitSeconds") },
+    { value: "minutes", label: t("admin.settings.unitMinutes") },
+    { value: "hours", label: t("admin.settings.unitHours") },
+    { value: "days", label: t("admin.settings.unitDays") },
+  ];
+
   useEffect(() => {
     if (!settings) return;
     const id = setTimeout(() => setForm(settings), 0);
@@ -199,13 +206,36 @@ export default function SettingsPage() {
               />
             </Field>
             {(form.maintenance_mode ?? "0") === "1" && (
-              <Field label={t("admin.settings.maintenanceMessage")}>
-                <Input
-                  value={form.maintenance_message ?? ""}
-                  onChange={(e) => setField("maintenance_message", e.target.value)}
-                  className="h-9"
-                />
-              </Field>
+              <>
+                <Field label={t("admin.settings.maintenanceMessage")}>
+                  <Input
+                    value={form.maintenance_message ?? ""}
+                    onChange={(e) => setField("maintenance_message", e.target.value)}
+                    className="h-9"
+                  />
+                </Field>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field
+                    label={t("admin.settings.maintenanceDuration")}
+                    hint={t("admin.settings.maintenanceDurationHint")}
+                  >
+                    <Input
+                      type="number"
+                      min={0}
+                      value={form.maintenance_duration_value ?? "0"}
+                      onChange={(e) => setField("maintenance_duration_value", e.target.value)}
+                      className="h-9"
+                    />
+                  </Field>
+                  <Field label={t("admin.announcements.scrollUnit")}>
+                    <Select
+                      value={form.maintenance_duration_unit ?? "minutes"}
+                      onChange={(e) => setField("maintenance_duration_unit", e.target.value)}
+                      options={durationUnits}
+                    />
+                  </Field>
+                </div>
+              </>
             )}
           </Section>
 
@@ -241,6 +271,79 @@ export default function SettingsPage() {
                 />
               </Field>
             </div>
+          </Section>
+
+          <Section label={t("admin.settings.secTicker")}>
+            <Field label={t("admin.settings.tickerEnabled")}>
+              <Select
+                value={form.ticker_enabled ?? "1"}
+                onChange={(e) => setField("ticker_enabled", e.target.value)}
+                options={[
+                  { value: "1", label: t("admin.common.enabled") },
+                  { value: "0", label: t("admin.common.disabled") },
+                ]}
+              />
+            </Field>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Field label={t("admin.settings.tickerTempHide")}>
+                <Select
+                  value={form.ticker_temporarily_hidden ?? "0"}
+                  onChange={(e) => setField("ticker_temporarily_hidden", e.target.value)}
+                  options={[
+                    { value: "0", label: t("admin.settings.optNo") },
+                    { value: "1", label: t("admin.settings.optYes") },
+                  ]}
+                />
+              </Field>
+              {(form.ticker_temporarily_hidden ?? "0") === "1" && (
+                <>
+                  <Field label={t("admin.settings.tickerTempValue")}>
+                    <Input
+                      type="number"
+                      min={1}
+                      value={form.ticker_temporarily_hidden_value ?? "0"}
+                      onChange={(e) => setField("ticker_temporarily_hidden_value", e.target.value)}
+                      className="h-9"
+                    />
+                  </Field>
+                  <Field label={t("admin.settings.tickerTempUnit")}>
+                    <Select
+                      value={form.ticker_temporarily_hidden_unit ?? "minutes"}
+                      onChange={(e) => setField("ticker_temporarily_hidden_unit", e.target.value)}
+                      options={durationUnits}
+                    />
+                  </Field>
+                </>
+              )}
+            </div>
+            <Field label={t("admin.settings.tickerSpeed")} hint={t("admin.settings.tickerSpeedHint")}>
+              <Input
+                type="number"
+                min={2}
+                max={120}
+                value={form.ticker_speed_value ?? "30"}
+                onChange={(e) => setField("ticker_speed_value", e.target.value)}
+                className="h-9"
+              />
+            </Field>
+            <Field label={t("admin.settings.tickerContentMode")}>
+              <Select
+                value={form.ticker_content_mode ?? "prices"}
+                onChange={(e) => setField("ticker_content_mode", e.target.value)}
+                options={[
+                  { value: "prices", label: t("admin.settings.modePrices") },
+                  { value: "custom", label: t("admin.settings.modeCustom") },
+                  { value: "both", label: t("admin.settings.modeBoth") },
+                ]}
+              />
+            </Field>
+            <Field label={t("admin.settings.customText")} hint={t("admin.settings.customTextHint")}>
+              <Input
+                value={form.ticker_custom_text ?? ""}
+                onChange={(e) => setField("ticker_custom_text", e.target.value)}
+                className="h-9"
+              />
+            </Field>
           </Section>
 
           <Section label={t("admin.settings.secPrices")}>

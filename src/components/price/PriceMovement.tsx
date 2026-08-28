@@ -72,7 +72,7 @@ export function PriceDisplay({
   })
   return (
     <span className={cn("inline-flex items-center gap-1", className)}>
-      <PriceArrow dir={dir} label={value.toLocaleString(locale)} className="text-sm leading-none" />
+      <PriceArrow dir={dir} label={value.toLocaleString(locale)} className="text-[10px] leading-none opacity-80" />
       <span className={cn(priceMovementClass(dir, baseClass))}>{formatted}</span>
     </span>
   )

@@ -130,7 +130,7 @@ export default function Home() {
                           <div className="flex items-center justify-between">
                             <span className="text-xs text-muted-foreground">{t("home.buyPrice")}</span>
                             <span className="font-mono text-lg font-bold text-foreground">
-                              {price.buy_price.toLocaleString(locale)}
+                              <PriceDisplay value={price.buy_price} locale={locale} baseClass="text-foreground" />
                               <span className="text-xs font-normal text-muted-foreground mr-1">{t("common.currency")}</span>
                             </span>
                           </div>

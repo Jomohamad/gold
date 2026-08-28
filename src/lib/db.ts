@@ -1,4 +1,5 @@
 import { createClient, type Client as LibsqlClient, type InArgs, type InStatement } from "@libsql/client";
+import { hasExpired } from "./settings-utils";
 
 type AnyRecord = Record<string, unknown>;
 type RowData = Record<string, unknown>;
@@ -232,7 +233,50 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   announcements_scroll_interval_unit: "seconds",
   price_refresh_interval_seconds: "10",
   favicon_url: "",
+  maintenance_duration_value: "0",
+  maintenance_duration_unit: "minutes",
+  maintenance_started_at: "",
+  ticker_enabled: "1",
+  ticker_temporarily_hidden: "0",
+  ticker_temporarily_hidden_value: "0",
+  ticker_temporarily_hidden_unit: "minutes",
+  ticker_temporarily_hidden_started_at: "",
+  ticker_speed_value: "30",
+  ticker_content_mode: "prices",
+  ticker_custom_text: "",
 };
+
+export async function expireTransientSettings(db: LibsqlClient): Promise<void> {
+  const result = await db.execute(
+    `SELECT key, value FROM settings WHERE key IN (
+      'maintenance_mode', 'maintenance_started_at', 'maintenance_duration_value', 'maintenance_duration_unit',
+      'ticker_temporarily_hidden', 'ticker_temporarily_hidden_started_at', 'ticker_temporarily_hidden_value', 'ticker_temporarily_hidden_unit'
+    )`
+  );
+  const map: Record<string, string> = {};
+  result.rows.forEach((row: AnyRecord) => {
+    map[row.key as string] = row.value as string;
+  });
+
+  const updates: Array<{ key: string; startedKey: string }> = [];
+  if (
+    map.maintenance_mode === "1" &&
+    hasExpired(map.maintenance_started_at, map.maintenance_duration_value, map.maintenance_duration_unit)
+  ) {
+    updates.push({ key: "maintenance_mode", startedKey: "maintenance_started_at" });
+  }
+  if (
+    map.ticker_temporarily_hidden === "1" &&
+    hasExpired(map.ticker_temporarily_hidden_started_at, map.ticker_temporarily_hidden_value, map.ticker_temporarily_hidden_unit)
+  ) {
+    updates.push({ key: "ticker_temporarily_hidden", startedKey: "ticker_temporarily_hidden_started_at" });
+  }
+
+  for (const { key, startedKey } of updates) {
+    await db.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [key, "0"]);
+    await db.execute("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [startedKey, ""]);
+  }
+}
 
 export async function ensureSettings(): Promise<void> {
   const db = getDb();

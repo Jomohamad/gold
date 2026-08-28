@@ -258,6 +258,12 @@
   animation-play-state: paused;
 }
 
+@media (max-width: 767px) {
+  .ticker-scroll {
+    direction: ltr;
+  }
+}
+
 .scrollbar-none {
   scrollbar-width: none;
   -ms-overflow-style: none;

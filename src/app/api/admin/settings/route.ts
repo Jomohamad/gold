@@ -1,6 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authCheck, ensureDbInit } from "@/lib/admin-auth";
-import { getDb } from "@/lib/db";
+import { getDb, expireTransientSettings } from "@/lib/db";
+
+async function readSettings(db: ReturnType<typeof getDb>): Promise<Record<string, string>> {
+  const result = await db.execute("SELECT * FROM settings");
+  const settings: Record<string, string> = {};
+  result.rows.forEach((row: Record<string, unknown>) => {
+    settings[row.key as string] = row.value as string;
+  });
+  return settings;
+}
 
 export async function GET(request: NextRequest) {
   const authError = await authCheck(request);
@@ -10,11 +19,9 @@ export async function GET(request: NextRequest) {
     await ensureDbInit();
     const db = getDb();
 
-    const result = await db.execute("SELECT * FROM settings");
-    const settings: Record<string, string> = {};
-    result.rows.forEach((row: Record<string, unknown>) => {
-      settings[row.key as string] = row.value as string;
-    });
+    await expireTransientSettings(db);
+
+    const settings = await readSettings(db);
 
     return NextResponse.json(settings);
   } catch (error) {
@@ -36,6 +43,18 @@ export async function POST(request: NextRequest) {
     if (!settings || typeof settings !== "object") {
       return NextResponse.json({ error: "Settings object required" }, { status: 400 });
     }
+
+    const current = await readSettings(db);
+
+    const maintenanceOn = String(settings.maintenance_mode ?? "") === "1";
+    settings.maintenance_started_at = maintenanceOn
+      ? (settings.maintenance_started_at || current.maintenance_started_at || new Date().toISOString())
+      : "";
+
+    const tickerHidden = String(settings.ticker_temporarily_hidden ?? "") === "1";
+    settings.ticker_temporarily_hidden_started_at = tickerHidden
+      ? (settings.ticker_temporarily_hidden_started_at || current.ticker_temporarily_hidden_started_at || new Date().toISOString())
+      : "";
 
     for (const [key, value] of Object.entries(settings)) {
       await db.execute(

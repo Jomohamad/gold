@@ -188,7 +188,7 @@ export default function ItemDetailClient({
                   <CardContent className="p-5">
                     <p className="mb-1 text-xs text-muted-foreground">{t("home.buyPrice")}</p>
                     <p className="font-mono text-2xl font-bold text-foreground">
-                      {item.buy_price.toLocaleString(locale)}
+                      <PriceDisplay value={item.buy_price} locale={locale} baseClass="text-foreground" />
                       <span className="mr-1 text-xs font-normal text-muted-foreground">
                         {t("common.currency")}
                       </span>

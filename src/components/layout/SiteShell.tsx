@@ -11,6 +11,7 @@ import { Footer } from "@/components/layout/Footer"
 import { ScrollToTop } from "@/components/layout/ScrollToTop"
 import { RefreshButton } from "@/components/layout/RefreshButton"
 import { PriceAlertWatcher } from "@/components/layout/PriceAlertWatcher"
+import { isMaintenanceActive } from "@/lib/settings-utils"
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -78,7 +79,7 @@ function PublicSite({ children }: { children: React.ReactNode }) {
     setLang(defaultLang)
   }, [settings.default_language, setLang])
 
-  const maintenanceOn = settings.maintenance_mode === "1"
+  const maintenanceOn = isMaintenanceActive(settings)
 
   return (
     <div className="flex min-h-screen flex-col">
