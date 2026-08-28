@@ -236,6 +236,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   maintenance_duration_value: "0",
   maintenance_duration_unit: "minutes",
   maintenance_started_at: "",
+  maintenance_countdown_direction: "down",
   ticker_enabled: "1",
   ticker_temporarily_hidden: "0",
   ticker_temporarily_hidden_value: "0",

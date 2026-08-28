@@ -195,6 +195,19 @@ export default function SettingsPage() {
           </Section>
 
           <Section label={t("admin.settings.secMaintenance")}>
+            <Field
+              label={t("admin.settings.maintenanceCountdownDirection")}
+              hint={t("admin.settings.maintenanceCountdownDirectionHint")}
+            >
+              <Select
+                value={form.maintenance_countdown_direction ?? "down"}
+                onChange={(e) => setField("maintenance_countdown_direction", e.target.value)}
+                options={[
+                  { value: "down", label: t("admin.settings.countdownDown") },
+                  { value: "up", label: t("admin.settings.countdownUp") },
+                ]}
+              />
+            </Field>
             <Field label={t("admin.settings.maintenanceMode")}>
               <Select
                 value={form.maintenance_mode ?? "0"}

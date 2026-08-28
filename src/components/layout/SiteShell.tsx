@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { usePathname } from "next/navigation"
 import { useGoldPrices } from "@/hooks/use-gold"
 import { useLanguage } from "@/contexts/language-context"
@@ -11,7 +11,7 @@ import { Footer } from "@/components/layout/Footer"
 import { ScrollToTop } from "@/components/layout/ScrollToTop"
 import { RefreshButton } from "@/components/layout/RefreshButton"
 import { PriceAlertWatcher } from "@/components/layout/PriceAlertWatcher"
-import { isMaintenanceActive } from "@/lib/settings-utils"
+import { isMaintenanceActive, durationUnitMs } from "@/lib/settings-utils"
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
@@ -29,6 +29,15 @@ function PublicSite({ children }: { children: React.ReactNode }) {
   const settings = useMemo(() => data?.settings ?? {}, [data?.settings])
   const { lang, setLang } = useLanguage()
   const langAppliedRef = useRef(false)
+  const [now, setNow] = useState<number>(() => Date.now())
+
+  const maintenanceOn = isMaintenanceActive(settings)
+
+  useEffect(() => {
+    if (!maintenanceOn) return
+    const id = setInterval(() => setNow(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [maintenanceOn])
 
   useEffect(() => {
     if (settings.site_title) {
@@ -79,8 +88,6 @@ function PublicSite({ children }: { children: React.ReactNode }) {
     setLang(defaultLang)
   }, [settings.default_language, setLang])
 
-  const maintenanceOn = isMaintenanceActive(settings)
-
   return (
     <div className="flex min-h-screen flex-col">
       <PriceTicker />
@@ -98,6 +105,7 @@ function PublicSite({ children }: { children: React.ReactNode }) {
             <h1 className="text-2xl font-bold text-foreground">
               {settings.maintenance_message || "We are currently performing maintenance."}
             </h1>
+            <MaintenanceCountdown settings={settings} lang={lang} now={now} />
             <p className="mt-2 text-sm text-muted-foreground">
               {lang === "ar"
                 ? "يرجى المحاولة مرة أخرى لاحقاً."
@@ -106,6 +114,60 @@ function PublicSite({ children }: { children: React.ReactNode }) {
           </div>
         </div>
       )}
+    </div>
+  )
+}
+
+function formatRemainingMs(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const days = Math.floor(total / 86400)
+  const hours = Math.floor((total % 86400) / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const seconds = total % 60
+  const base = [hours, minutes, seconds].map((n) => String(n).padStart(2, "0")).join(":")
+  return days > 0 ? `${days}:${base}` : base
+}
+
+function MaintenanceCountdown({
+  settings,
+  lang,
+  now,
+}: {
+  settings: Record<string, string>
+  lang: string
+  now: number
+}) {
+  const startedMs = settings.maintenance_started_at
+    ? new Date(settings.maintenance_started_at).getTime()
+    : NaN
+  const durationValue = Number(settings.maintenance_duration_value)
+  const durationMs =
+    Number.isFinite(durationValue) && durationValue > 0
+      ? durationValue * durationUnitMs(settings.maintenance_duration_unit ?? "minutes")
+      : 0
+  const countUp = settings.maintenance_countdown_direction === "up"
+
+  if (!Number.isFinite(startedMs)) return null
+  if (!countUp && durationMs <= 0) return null
+
+  const displayMs = countUp
+    ? Math.max(0, now - startedMs)
+    : Math.max(0, startedMs + durationMs - now)
+
+  return (
+    <div className="maintenance-countdown mt-4">
+      <p className="text-xs font-medium text-muted-foreground">
+        {countUp
+          ? lang === "ar"
+            ? "مدة الصيانة"
+            : "Elapsed time"
+          : lang === "ar"
+            ? "الوقت المتبقي"
+            : "Remaining time"}
+      </p>
+      <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-[#FBBF24]">
+        {formatRemainingMs(displayMs)}
+      </p>
     </div>
   )
 }

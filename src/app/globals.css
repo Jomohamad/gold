@@ -258,10 +258,8 @@
   animation-play-state: paused;
 }
 
-@media (max-width: 767px) {
-  .ticker-scroll {
-    direction: ltr;
-  }
+html[dir="rtl"] .ticker-scroll {
+  direction: ltr;
 }
 
 .scrollbar-none {
@@ -271,4 +269,18 @@
 
 .scrollbar-none::-webkit-scrollbar {
   display: none;
+}
+
+@keyframes maintenance-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.75;
+  }
+}
+
+.maintenance-countdown {
+  animation: maintenance-breathe 3s ease-in-out infinite;
 }
