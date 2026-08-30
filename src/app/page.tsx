@@ -42,7 +42,6 @@ export default function Home() {
             variant="outline"
             size="sm"
             onClick={() => refreshLivePrices()}
-            disabled={isFetching}
           >
             <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
             {t("common.refresh")}
