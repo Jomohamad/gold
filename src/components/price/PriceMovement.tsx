@@ -35,7 +35,7 @@ export function PriceArrow({
   className?: string
   label?: string
 }) {
-  const glyph = dir === "up" ? "↑" : dir === "down" ? "↓" : "–"
+  const glyph = dir === "up" ? "▲" : dir === "down" ? "▼" : "–"
   const color =
     dir === "up"
       ? "text-emerald-500"
@@ -72,7 +72,7 @@ export function PriceDisplay({
   })
   return (
     <span className={cn("inline-flex items-center gap-1", className)}>
-      <PriceArrow dir={dir} label={value.toLocaleString(locale)} className="text-[10px] leading-none opacity-80" />
+      <PriceArrow dir={dir} label={value.toLocaleString(locale)} className="text-[9px] leading-none opacity-80" />
       <span className={cn(priceMovementClass(dir, baseClass))}>{formatted}</span>
     </span>
   )

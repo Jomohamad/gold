@@ -86,7 +86,7 @@ export function useRefreshLivePrices() {
   const queryClient = useQueryClient();
   return useCallback(async () => {
     try {
-      await queryClient.refetchQueries({ queryKey: ["prices"], exact: true });
+      await queryClient.cancelQueries({ queryKey: ["prices"], exact: true });
       try {
         await api.get("/fetch-prices", { params: { t: Date.now() } });
       } catch (fetchError) {
