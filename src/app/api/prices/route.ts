@@ -15,9 +15,13 @@ export async function GET() {
 
     const db = getDb();
 
-    await fetchLivePrices().catch((err) => {
+    let refreshed = true;
+    try {
+      refreshed = await fetchLivePrices();
+    } catch (err) {
+      refreshed = false;
       console.error("[API /prices] fetchLivePrices failed:", (err as Error).message);
-    });
+    }
 
     await expireTransientSettings(db);
 
@@ -51,6 +55,15 @@ export async function GET() {
       settings[row.key as string] = row.value as string;
     });
 
+    let lastUpdate = new Date().toISOString();
+    if (pricesResult.rows.length > 0) {
+      const maxUpdated = pricesResult.rows.reduce((max: string | null, row: Record<string, unknown>) => {
+        const at = row.updated_at as string | null;
+        return !at ? max : !max || at > max ? at : max;
+      }, null);
+      if (maxUpdated) lastUpdate = maxUpdated;
+    }
+
     return NextResponse.json(
       {
         prices: pricesResult.rows,
@@ -59,7 +72,8 @@ export async function GET() {
         sections: sectionsResult.rows,
         blocks: blocksResult.rows,
         priceHistory: historyResult.rows,
-        lastUpdate: new Date().toISOString(),
+        lastUpdate,
+        stale: !refreshed,
       },
       {
         headers: {
