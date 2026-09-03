@@ -46,6 +46,8 @@ const translations: TranslationDict = {
   "home.loadErrorDesc": { ar: "حدث خطأ أثناء الاتصال بالخادم. يرجى المحاولة مرة أخرى.", en: "An error occurred while connecting to the server. Please try again." },
   "home.noPrices": { ar: "لا توجد أسعار متاحة حالياً", en: "No prices available at the moment" },
   "home.lastUpdate": { ar: "آخر تحديث", en: "Last updated" },
+  "home.liveUpdated": { ar: "محدّث مباشرة", en: "Live update" },
+  "home.updating": { ar: "جارٍ التحديث…", en: "Updating…" },
 
   // ── Homepage Info Sections ──
   "home.guideTitle": { ar: "أسعار الذهب في مصر اليوم", en: "Gold Prices in Egypt Today" },

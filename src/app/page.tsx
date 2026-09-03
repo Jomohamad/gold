@@ -240,8 +240,15 @@ export default function Home() {
         <HomeInfoSections />
 
         {data?.lastUpdate && (
-          <p className="text-center text-xs text-muted-foreground/60">
-            {t("home.lastUpdate")}: {new Date(data.lastUpdate).toLocaleString(locale)}
+          <p className="flex items-center justify-center gap-2 text-center text-xs font-medium text-muted-foreground">
+            <span
+              aria-hidden
+              className={`size-2 rounded-full ${
+                isFetching ? "animate-pulse bg-gold" : "bg-emerald-500"
+              }`}
+            />
+            {isFetching ? t("home.updating") : t("home.liveUpdated")}
+            {!isFetching && `: ${new Date(data.lastUpdate).toLocaleString(locale)}`}
           </p>
         )}
       </motion.div>
