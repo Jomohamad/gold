@@ -380,7 +380,7 @@ function CurrencyResultCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.05 }}
     >
-      <Link href="/currency">
+      <Link href={`/currency/${currency.code}`}>
         <Card className="glass group overflow-hidden border-border/50 transition-all hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5">
           <CardContent className="flex items-center justify-between gap-4">
             <div className="space-y-1">

@@ -1,0 +1,428 @@
+"use client"
+
+import { useCallback, useEffect, useMemo, useState } from "react"
+import Link from "next/link"
+import { motion } from "framer-motion"
+import {
+  ResponsiveContainer,
+  AreaChart,
+  Area,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+} from "recharts"
+import { format } from "date-fns"
+import { ar as arLocale } from "date-fns/locale"
+import { ArrowLeft, RefreshCw, AlertTriangle, Globe } from "lucide-react"
+import { Card, CardContent } from "@/components/ui/card"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Skeleton } from "@/components/ui/skeleton"
+import { useLanguage } from "@/contexts/language-context"
+import { CURRENCIES } from "@/types"
+
+const RATE_SOURCES = [
+  "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json",
+  "https://latest.currency-api.pages.dev/v1/currencies/usd.json",
+]
+
+const HISTORY_DAYS = 30
+
+const GOLD = "#FBBF24"
+
+function getRateFromUsdJson(json: unknown, code: string): number | null {
+  const obj = (json as { usd?: Record<string, unknown> })?.usd
+  if (!obj || typeof obj !== "object") return null
+  const v = obj[code.toLowerCase()]
+  return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null
+}
+
+function lastNDates(n: number): string[] {
+  const out: string[] = []
+  const now = new Date()
+  for (let i = 1; i <= n; i++) {
+    const d = new Date(now)
+    d.setDate(d.getDate() - i)
+    out.push(d.toISOString().slice(0, 10))
+  }
+  return out
+}
+
+interface LiveRates {
+  rates: Record<string, number>
+  date: string
+}
+
+interface HistoryPoint {
+  date: string
+  label: string
+  value: number
+}
+
+interface TooltipItem {
+  value?: number | string
+}
+
+interface ChartTooltipProps {
+  active?: boolean
+  payload?: TooltipItem[]
+  label?: string | number
+}
+
+function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
+  if (!active || !payload || payload.length === 0) return null
+  return (
+    <div className="glass rounded-lg border border-border/60 px-3 py-2 text-xs">
+      <p className="font-medium text-muted-foreground">{String(label ?? "")}</p>
+      <p className="font-mono text-gold">
+        {Number(payload[0].value).toLocaleString("en-US", { maximumFractionDigits: 6 })}
+      </p>
+    </div>
+  )
+}
+
+export default function CurrencyDetailClient({
+  entry,
+}: {
+  entry: (typeof CURRENCIES)[number] | null
+}) {
+  const { lang, t } = useLanguage()
+  const locale = lang === "ar" ? "ar-EG" : "en-US"
+  const dateLocale = lang === "ar" ? arLocale : undefined
+
+  const code = entry?.code ?? ""
+
+  const [live, setLive] = useState<LiveRates | null>(null)
+  const [history, setHistory] = useState<HistoryPoint[]>([])
+  const [isLoading, setIsLoading] = useState(true)
+  const [historyLoading, setHistoryLoading] = useState(true)
+  const [error, setError] = useState(false)
+
+  const fetchLive = useCallback(async () => {
+    for (const url of RATE_SOURCES) {
+      try {
+        const res = await fetch(url, { cache: "no-store" })
+        if (!res.ok) continue
+        const json = await res.json()
+        const usd = (json as { usd?: Record<string, number>; date?: string })?.usd
+        if (usd && typeof usd === "object") {
+          setLive({ rates: usd, date: (json as { date?: string }).date ?? "" })
+          setError(false)
+          return
+        }
+      } catch {}
+    }
+    setError(true)
+  }, [])
+
+  const fetchHistory = useCallback(async () => {
+    const dates = lastNDates(HISTORY_DAYS)
+    const base = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@"
+    const results = await Promise.allSettled(
+      dates.map((d) =>
+        fetch(`${base}${d}/v1/currencies/usd.json`, { cache: "no-store" })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((json) => ({ date: d, json }))
+      )
+    )
+    const points: HistoryPoint[] = []
+    for (const res of results) {
+      if (res.status !== "fulfilled" || !res.value.json) continue
+      const value = getRateFromUsdJson(res.value.json, code)
+      if (value === null) continue
+      points.push({
+        date: res.value.date,
+        label: format(new Date(res.value.date), "dd MMM", { locale: dateLocale }),
+        value,
+      })
+    }
+    points.sort((a, b) => a.date.localeCompare(b.date))
+    setHistory(points)
+    setHistoryLoading(false)
+  }, [code, dateLocale])
+
+  const reload = useCallback(() => {
+    setIsLoading(true)
+    setHistoryLoading(true)
+    void fetchLive().finally(() => setIsLoading(false))
+    void fetchHistory()
+  }, [fetchLive, fetchHistory])
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      void fetchLive().finally(() => setIsLoading(false))
+      void fetchHistory()
+    }, 0)
+    return () => clearTimeout(id)
+  }, [fetchLive, fetchHistory])
+
+  const rate = useMemo(
+    () => (live ? getRateFromUsdJson({ usd: live.rates }, code) : null),
+    [live, code]
+  )
+  const liveDate = live?.date ?? ""
+
+  const comparison = useMemo(
+    () =>
+      CURRENCIES.filter((c) => c.code !== code).map((c) => {
+        const v = live ? getRateFromUsdJson({ usd: live.rates }, c.code) : null
+        return {
+          code: c.code,
+          label: lang === "ar" ? c.name_ar : c.name_en,
+          symbol: c.symbol,
+          value: v,
+        }
+      }),
+    [live, code, lang]
+  )
+
+  const changeInfo = useMemo(() => {
+    if (history.length < 2) return null
+    const first = history[0].value
+    const last = history[history.length - 1].value
+    const abs = last - first
+    const pct = first > 0 ? (abs / first) * 100 : 0
+    return { first, last, abs, pct }
+  }, [history])
+
+  const displayName = entry ? (lang === "ar" ? entry.name_ar : entry.name_en) : code
+
+  if (!entry) {
+    return (
+      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+        <Card className="glass">
+          <CardContent className="flex flex-col items-center justify-center py-16">
+            <AlertTriangle className="mb-4 size-12 text-red-400" />
+            <p className="mb-1 font-medium text-red-400">{t("currency.detail.notFound")}</p>
+            <p className="text-sm text-muted-foreground">{t("currency.detail.notFoundDesc")}</p>
+            <Link
+              href="/currency"
+              className={buttonVariants({ variant: "outline", size: "sm", className: "mt-4" })}
+            >
+              <ArrowLeft className="size-4" />
+              {t("currency.detail.back")}
+            </Link>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  return (
+    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="space-y-8"
+      >
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <Link
+              href="/currency"
+              className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-gold"
+            >
+              <ArrowLeft className="size-3.5" />
+              {t("currency.detail.back")}
+            </Link>
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
+                <Globe className="size-5 text-gold" />
+              </div>
+              <div>
+                <h1 className="flex items-center gap-3 text-2xl font-bold text-foreground">
+                  {displayName}
+                  <span className="rounded-md bg-gold/10 px-2 py-0.5 font-mono text-sm font-semibold text-gold">
+                    {entry?.code ?? code}
+                  </span>
+                </h1>
+                <p className="text-sm text-muted-foreground">{t("currency.detail.subtitle")}</p>
+              </div>
+            </div>
+          </div>
+          <Button variant="outline" size="sm" onClick={reload} disabled={isLoading}>
+            <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />
+            {t("common.refresh")}
+          </Button>
+        </div>
+
+        {error && !isLoading ? (
+          <Card className="glass">
+            <CardContent className="flex flex-col items-center justify-center py-16">
+              <AlertTriangle className="mb-4 size-12 text-red-400" />
+              <p className="font-medium text-red-400">{t("currency.loadError")}</p>
+              <Button variant="outline" size="sm" className="mt-4" onClick={reload}>
+                <RefreshCw className="size-4" />
+                {t("common.retry")}
+              </Button>
+            </CardContent>
+          </Card>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-3">
+            <Card className="glass lg:col-span-1">
+              <CardContent className="p-5">
+                <p className="mb-1 text-sm font-medium text-foreground">{t("currency.detail.code")}</p>
+                <p className="mb-4 font-mono text-2xl font-bold text-gold">{entry?.code ?? code}</p>
+
+                <p className="mb-1 text-sm text-muted-foreground">{t("currency.detail.rateVsUsd")}</p>
+                {isLoading ? (
+                  <Skeleton className="h-6 w-28" />
+                ) : rate !== null ? (
+                  <p className="font-mono text-lg font-semibold text-foreground">
+                    {rate.toLocaleString(locale, { maximumFractionDigits: 4 })}{" "}
+                    <span className="text-sm text-muted-foreground">{entry?.code ?? code}</span>
+                  </p>
+                ) : (
+                  <p className="font-mono text-lg font-semibold text-red-400">{t("common.notAvailable")}</p>
+                )}
+
+                {changeInfo && (
+                  <div className="mt-4 rounded-lg border border-gold/20 bg-gold/5 p-3">
+                    <p className="text-xs text-muted-foreground">{t("currency.detail.dayChange")}</p>
+                    <p
+                      className={`mt-1 font-mono text-sm font-semibold ${
+                        changeInfo.pct >= 0 ? "text-emerald-500" : "text-red-500"
+                      }`}
+                    >
+                      {changeInfo.pct >= 0 ? "+" : ""}
+                      {changeInfo.pct.toFixed(2)}%
+                    </p>
+                  </div>
+                )}
+
+                {liveDate && (
+                  <p className="mt-4 text-xs text-muted-foreground/70">
+                    {t("currency.ratesUpdated")}: {liveDate}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+
+            <Card className="glass lg:col-span-2">
+              <CardContent className="p-5">
+                <h2 className="mb-1 font-heading text-base font-semibold text-foreground">
+                  {t("currency.detail.summary")}
+                </h2>
+                {entry && (
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {lang === "ar"
+                      ? `${entry.name_ar} (${entry.symbol}) هي إحدى العملات المدعومة على هذا الموقع. ` +
+                        (rate !== null
+                          ? `سعر الصرف الحالي لها هو 1 دولار أمريكي = ${rate.toLocaleString(locale, { maximumFractionDigits: 4 })} ${entry.code}. `
+                          : "تعذر جلب سعر الصرف الحالي لها حالياً. ") +
+                        (changeInfo
+                          ? `غيرت قيمتها بنسبة ${changeInfo.pct >= 0 ? "+" : ""}${changeInfo.pct.toFixed(2)}% خلال آخر ${HISTORY_DAYS} يوماً.`
+                          : "لا توجد بيانات تاريخية كافية لوصف حركتها عبر الزمن حالياً.")
+                      : `${entry.name_en} (${entry.symbol}) is one of the supported currencies on this site. ` +
+                        (rate !== null
+                          ? `Its current exchange rate is 1 US Dollar = ${rate.toLocaleString(locale, { maximumFractionDigits: 4 })} ${entry.code}. `
+                          : "Its current exchange rate is unavailable right now. ") +
+                        (changeInfo
+                          ? `Its value changed by ${changeInfo.pct >= 0 ? "+" : ""}${changeInfo.pct.toFixed(2)}% over the last ${HISTORY_DAYS} days.`
+                          : "There is not enough historical data to describe its movement over time yet.")}
+                  </p>
+                )}
+              </CardContent>
+            </Card>
+          </div>
+        )}
+
+        <Card className="glass">
+          <CardContent className="p-5">
+            <h2 className="font-heading text-base font-semibold text-foreground">{t("currency.detail.chart")}</h2>
+            <p className="mb-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
+              {t("currency.detail.chartDesc")}
+            </p>
+            {historyLoading ? (
+              <Skeleton className="h-[300px] w-full" />
+            ) : history.length < 2 ? (
+              <div className="flex flex-col items-center justify-center py-16">
+                <p className="text-sm text-muted-foreground">{t("currency.detail.noHistory")}</p>
+              </div>
+            ) : (
+              <div className="h-[300px] w-full">
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={history} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
+                    <defs>
+                      <linearGradient id="grad-cd" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor={GOLD} stopOpacity={0.3} />
+                        <stop offset="95%" stopColor={GOLD} stopOpacity={0} />
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.3} />
+                    <XAxis
+                      dataKey="label"
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                    />
+                    <YAxis
+                      domain={["auto", "auto"]}
+                      tickFormatter={(v: number) => v.toLocaleString("en-US", { maximumFractionDigits: 4 })}
+                      tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
+                      axisLine={false}
+                      tickLine={false}
+                      width={70}
+                    />
+                    <Tooltip content={<ChartTooltip />} />
+                    <Area
+                      type="monotone"
+                      dataKey="value"
+                      stroke={GOLD}
+                      strokeWidth={2}
+                      fill="url(#grad-cd)"
+                      dot={false}
+                      activeDot={{ r: 4, stroke: GOLD, strokeWidth: 2 }}
+                      connectNulls
+                      animationDuration={300}
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="glass">
+          <CardContent className="p-5">
+            <h2 className="font-heading text-base font-semibold text-foreground">{t("currency.detail.compare")}</h2>
+            <p className="mb-4 text-xs text-muted-foreground">{t("currency.detail.compareDesc")}</p>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border/50 bg-muted/30">
+                    <th className="px-4 py-3 text-start font-medium text-muted-foreground">
+                      {t("currency.colCurrency")}
+                    </th>
+                    <th className="px-4 py-3 text-start font-medium text-muted-foreground">
+                      {t("currency.detail.rateVsUsd")}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {comparison.map((row) => (
+                    <tr
+                      key={row.code}
+                      className="border-b border-border/30 last:border-b-0 hover:bg-muted/20 transition-colors"
+                    >
+                      <td className="px-4 py-3 font-medium text-foreground">
+                        {row.label}{" "}
+                        <span className="ms-1 text-xs text-muted-foreground">({row.symbol})</span>
+                      </td>
+                      <td className="px-4 py-3 font-mono font-semibold text-gold">
+                        {row.value !== null
+                          ? row.value.toLocaleString(locale, { maximumFractionDigits: 6 })
+                          : t("common.notAvailable")}{" "}
+                        <span className="font-sans text-xs font-normal text-muted-foreground">USD = 1</span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+      </motion.div>
+    </div>
+  )
+}

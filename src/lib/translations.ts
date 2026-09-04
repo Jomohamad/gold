@@ -392,6 +392,21 @@ const translations: TranslationDict = {
   "currency.loadError": { ar: "تعذر جلب أسعار الصرف الآن، حاول مرة أخرى.", en: "Couldn't load exchange rates right now, please try again." },
   "currency.ratesUpdated": { ar: "آخر تحديث لأسعار الصرف", en: "Rates last updated" },
 
+  // ── Currency details page ──
+  "currency.detail.back": { ar: "العودة إلى العملات", en: "Back to currencies" },
+  "currency.detail.notFound": { ar: "العملة غير موجودة", en: "Currency not found" },
+  "currency.detail.notFoundDesc": { ar: "لم نتمكن من العثور على هذه العملة، ربما أُدخل رمز غير صحيح.", en: "We couldn't find this currency; the code you entered may be incorrect." },
+  "currency.detail.subtitle": { ar: "تفاصيل سعر صرف العملة وتطوره عبر الزمن", en: "Currency exchange rate details and movement over time" },
+  "currency.detail.code": { ar: "رمز العملة", en: "Currency code" },
+  "currency.detail.summary": { ar: "ملخص العملة", en: "Currency summary" },
+  "currency.detail.rateVsUsd": { ar: "1 دولار أمريكي =", en: "1 US Dollar =" },
+  "currency.detail.chart": { ar: "تطور سعر الصرف", en: "Exchange rate history" },
+  "currency.detail.chartDesc": { ar: "يعرض الرسم البياني قيمة العملة مقابل الدولار الأمريكي خلال آخر 30 يوماً، استناداً إلى البيانات الفعلية المتاحة من مزوّد الأسعار نفسه الذي يعتمده الموقع.", en: "This chart shows the currency value against the US Dollar over the last 30 days, based on the actual available data from the same price provider the site relies on." },
+  "currency.detail.dayChange": { ar: "التغير خلال الفترة", en: "Change over the period" },
+  "currency.detail.noHistory": { ar: "لا توجد بيانات تاريخية متاحة لهذه العملة حالياً.", en: "No historical data available for this currency right now." },
+  "currency.detail.compare": { ar: "مقارنة مع العملات المدعومة", en: "Comparison with supported currencies" },
+  "currency.detail.compareDesc": { ar: "قيمة كل عملة مقابل الدولار الأمريكي وفقاً لآخر بيانات متاحة.", en: "Value of each currency against the US Dollar per the latest available data." },
+
   // ── Admin panel ──
   "admin.brand": { ar: "لوحة إدارة الذهب", en: "Gold Admin" },
   "admin.headerTitle": { ar: "لوحة التحكم", en: "Admin Panel" },
