@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useMemo, useCallback, useEffect } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, X, Clock, TrendingUp, TrendingDown } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -9,6 +10,7 @@ import { useGoldPrices } from "@/hooks/use-gold";
 import { PriceDisplay } from "@/components/price/PriceMovement";
 import { useLanguage } from "@/contexts/language-context";
 import type { GoldPrice, PriceHistory } from "@/types";
+import { CURRENCIES } from "@/types";
 
 const STORAGE_KEY = "gold_recent_searches";
 const MAX_RECENT = 5;
@@ -94,6 +96,18 @@ export default function SearchContent() {
         p.sell_price.toString().includes(q)
     );
   }, [query, activePrices]);
+
+  const currencyResults = useMemo(() => {
+    if (!query.trim()) return [];
+    const q = query.toLowerCase();
+    return CURRENCIES.filter(
+      (c) =>
+        c.name_ar.toLowerCase().includes(q) ||
+        c.name_en.toLowerCase().includes(q) ||
+        c.code.toLowerCase().includes(q) ||
+        c.symbol.toLowerCase().includes(q)
+    );
+  }, [query]);
 
   const handleSearch = useCallback(
     (term: string) => {
@@ -212,7 +226,7 @@ export default function SearchContent() {
         )}
 
         <AnimatePresence mode="wait">
-          {query.trim() && results.length === 0 && (
+          {query.trim() && results.length === 0 && currencyResults.length === 0 && (
             <motion.div
               key="empty"
               initial={{ opacity: 0, y: 20 }}
@@ -232,7 +246,7 @@ export default function SearchContent() {
             </motion.div>
           )}
 
-          {results.length > 0 && (
+          {(results.length > 0 || currencyResults.length > 0) && (
             <motion.div
               key="results"
               initial={{ opacity: 0 }}
@@ -241,7 +255,7 @@ export default function SearchContent() {
               className="space-y-3"
             >
               <p className="text-sm text-muted-foreground">
-                {results.length} {t("search.resultsFor")} &quot;{query}&quot;
+                {results.length + currencyResults.length} {t("search.resultsFor")} &quot;{query}&quot;
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
                 {results.map((item, i) => (
@@ -252,6 +266,13 @@ export default function SearchContent() {
                     locale={locale}
                     t={t}
                     change={changes[item.karat]}
+                  />
+                ))}
+                {currencyResults.map((c, i) => (
+                  <CurrencyResultCard
+                    key={c.code}
+                    currency={c}
+                    index={results.length + i}
                   />
                 ))}
               </div>
@@ -342,6 +363,41 @@ function ResultCard({
           </div>
         </CardContent>
       </Card>
+    </motion.div>
+  );
+}
+
+function CurrencyResultCard({
+  currency,
+  index,
+}: {
+  currency: (typeof CURRENCIES)[number];
+  index: number;
+}) {
+  return (
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ delay: index * 0.05 }}
+    >
+      <Link href="/currency">
+        <Card className="glass group overflow-hidden border-border/50 transition-all hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5">
+          <CardContent className="flex items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="font-heading text-sm font-semibold text-foreground">
+                {currency.name_ar}
+              </h3>
+              <p className="text-xs text-muted-foreground">{currency.name_en}</p>
+            </div>
+            <div className="text-left space-y-1">
+              <p className="font-mono text-sm font-bold text-gold">{currency.code}</p>
+              <p className="font-mono text-xs font-semibold text-foreground">
+                {currency.symbol}
+              </p>
+            </div>
+          </CardContent>
+        </Card>
+      </Link>
     </motion.div>
   );
 }
