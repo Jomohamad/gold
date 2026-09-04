@@ -7,6 +7,7 @@ import GoldCalculator from "@/components/calculators/GoldCalculator";
 import ManufacturingCalculator from "@/components/calculators/ManufacturingCalculator";
 import UsedGoldCalculator from "@/components/calculators/UsedGoldCalculator";
 import InvestmentCalculator from "@/components/calculators/InvestmentCalculator";
+import GoldWeightConverter from "@/components/calculators/GoldWeightConverter";
 import { useLanguage } from "@/contexts/language-context";
 
 interface Prices {
@@ -48,6 +49,7 @@ export default function CalculatorsPageContent({ prices }: { prices: Prices }) {
           <TabsTrigger value="manufacturing">{t("calc.tabManufacturing")}</TabsTrigger>
           <TabsTrigger value="used">{t("calc.tabUsed")}</TabsTrigger>
           <TabsTrigger value="investment">{t("calc.tabInvestment")}</TabsTrigger>
+          <TabsTrigger value="weight">{t("calc.tabWeight")}</TabsTrigger>
         </TabsList>
 
         <TabsContent value="gold">
@@ -92,6 +94,17 @@ export default function CalculatorsPageContent({ prices }: { prices: Prices }) {
             </CardHeader>
             <CardContent>
               <InvestmentCalculator />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="weight">
+          <Card className="glass">
+            <CardHeader>
+              <CardTitle>{t("calc.weightTitle")}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <GoldWeightConverter />
             </CardContent>
           </Card>
         </TabsContent>

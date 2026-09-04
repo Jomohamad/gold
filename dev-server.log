@@ -1,7 +1,7 @@
 ▲ Next.js 16.2.11
-- Local:         http://localhost:3100
-- Network:       http://192.168.56.1:3100
-✓ Ready in 294ms
+- Local:         http://localhost:3104
+- Network:       http://192.168.56.1:3104
+✓ Ready in 356ms
 ⚠ Warning: Next.js inferred your workspace root, but it may not be correct.
  We detected multiple lockfiles and selected the directory of C:\Users\abdos\Desktop\package-lock.json as the root directory.
  To silence this warning, set `outputFileTracingRoot` in your Next.js config, or consider removing one of the lockfiles if it's not needed.
@@ -11,56 +11,50 @@
 
 [fetchWithRetry] https://bulliontradingcenter.com/wp-admin/admin-ajax.php -> 200 (attempt 1)
 [fetchEgyptGoldPrices] BTC API -> 200
-[fetchEgyptGoldPrices] 24K sell: 7228.22 21K sell: 6325.4 22K sell: 6626.11
-[fetchEgyptGoldPrices] Pound sell: 50992 Ounce sell: 226546 Silver/gram: 115.76
+[fetchEgyptGoldPrices] 24K sell: 7361.33 21K sell: 6441.9 22K sell: 6748.13
+[fetchEgyptGoldPrices] Pound sell: 51924 Ounce sell: 230687 Silver/gram: 118.49
 [fetchLivePrices] Using Egyptian market prices from BTC (Bullion Trading Center)
 [fetchLivePrices] Inserted 14 new price_history records (price changed)
-[fetchLivePrices] Prices updated successfully at 2026-08-30T21:20:18.478Z
-[fetchWithRetry] https://bulliontradingcenter.com/wp-admin/admin-ajax.php failed (attempt 1): This operation was aborted
-[fetchEgyptGoldPrices] BTC API failed: {
-  url: 'https://bulliontradingcenter.com/wp-admin/admin-ajax.php',
-  message: 'This operation was aborted',
-  timestamp: '2026-08-30T21:20:47.150Z'
-}
-[fetchLivePrices] BTC unavailable, falling back to CDN API calculation
-[fetchWithRetry] https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json failed (attempt 1): This operation was aborted
-[fetchWithRetry] https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json failed (attempt 2): fetch failed
-[fetchWithRetry] https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json failed (attempt 3): fetch failed
-[fetchMetalPrices] Primary API failed: {
-  url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
-  message: 'fetch failed',
-  timestamp: '2026-08-30T21:20:58.202Z'
-}
-[fetchWithRetry] https://open.er-api.com/v6/latest/USD failed (attempt 1): fetch failed
-[fetchWithRetry] https://open.er-api.com/v6/latest/USD failed (attempt 2): fetch failed
-[fetchWithRetry] https://open.er-api.com/v6/latest/USD failed (attempt 3): fetch failed
-[fetchMetalPrices] Fallback API also failed: {
-  url: 'https://open.er-api.com/v6/latest/USD',
-  message: 'fetch failed',
-  timestamp: '2026-08-30T21:21:01.222Z'
-}
-[fetchLivePrices] All price sources failed, aborting update
-[fetchWithRetry] https://bulliontradingcenter.com/wp-admin/admin-ajax.php failed (attempt 1): This operation was aborted
-[fetchEgyptGoldPrices] BTC API failed: {
-  url: 'https://bulliontradingcenter.com/wp-admin/admin-ajax.php',
-  message: 'This operation was aborted',
-  timestamp: '2026-08-30T21:21:15.505Z'
-}
-[fetchLivePrices] BTC unavailable, falling back to CDN API calculation
-[fetchWithRetry] https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json failed (attempt 1): fetch failed
-[fetchWithRetry] https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json failed (attempt 2): fetch failed
-[fetchWithRetry] https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json failed (attempt 3): fetch failed
-[fetchMetalPrices] Primary API failed: {
-  url: 'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json',
-  message: 'fetch failed',
-  timestamp: '2026-08-30T21:21:18.540Z'
-}
-[fetchWithRetry] https://open.er-api.com/v6/latest/USD failed (attempt 1): fetch failed
-[fetchWithRetry] https://open.er-api.com/v6/latest/USD failed (attempt 2): fetch failed
-[fetchWithRetry] https://open.er-api.com/v6/latest/USD failed (attempt 3): This operation was aborted
-[fetchMetalPrices] Fallback API also failed: {
-  url: 'https://open.er-api.com/v6/latest/USD',
-  message: 'This operation was aborted',
-  timestamp: '2026-08-30T21:21:29.570Z'
-}
-[fetchLivePrices] All price sources failed, aborting update
+[fetchLivePrices] Prices updated successfully at 2026-09-04T08:26:09.401Z
+[fetchWithRetry] https://bulliontradingcenter.com/wp-admin/admin-ajax.php -> 200 (attempt 1)
+[fetchEgyptGoldPrices] BTC API -> 200
+[fetchEgyptGoldPrices] 24K sell: 7360.57 21K sell: 6441.3 22K sell: 6747.43
+[fetchEgyptGoldPrices] Pound sell: 51918 Ounce sell: 230664 Silver/gram: 118.45
+[fetchLivePrices] Using Egyptian market prices from BTC (Bullion Trading Center)
+[fetchLivePrices] Inserted 14 new price_history records (price changed)
+[fetchLivePrices] Prices updated successfully at 2026-09-04T08:26:38.889Z
+[fetchWithRetry] https://bulliontradingcenter.com/wp-admin/admin-ajax.php -> 200 (attempt 1)
+[fetchEgyptGoldPrices] BTC API -> 200
+[fetchEgyptGoldPrices] 24K sell: 7360.69 21K sell: 6441.4 22K sell: 6747.54
+[fetchEgyptGoldPrices] Pound sell: 51919 Ounce sell: 230667 Silver/gram: 118.45
+[fetchLivePrices] Using Egyptian market prices from BTC (Bullion Trading Center)
+[fetchLivePrices] Inserted 13 new price_history records (price changed)
+[fetchLivePrices] Prices updated successfully at 2026-09-04T08:26:39.409Z
+[fetchWithRetry] https://bulliontradingcenter.com/wp-admin/admin-ajax.php -> 200 (attempt 1)
+[fetchEgyptGoldPrices] BTC API -> 200
+[fetchEgyptGoldPrices] 24K sell: 7360.54 21K sell: 6441.2 22K sell: 6747.41
+[fetchEgyptGoldPrices] Pound sell: 51918 Ounce sell: 230662 Silver/gram: 118.4
+[fetchLivePrices] Using Egyptian market prices from BTC (Bullion Trading Center)
+[fetchLivePrices] Inserted 14 new price_history records (price changed)
+[fetchLivePrices] Prices updated successfully at 2026-09-04T08:27:17.682Z
+[fetchWithRetry] https://bulliontradingcenter.com/wp-admin/admin-ajax.php -> 200 (attempt 1)
+[fetchEgyptGoldPrices] BTC API -> 200
+[fetchEgyptGoldPrices] 24K sell: 7360.54 21K sell: 6441.2 22K sell: 6747.41
+[fetchEgyptGoldPrices] Pound sell: 51918 Ounce sell: 230662 Silver/gram: 118.4
+[fetchLivePrices] Using Egyptian market prices from BTC (Bullion Trading Center)
+[fetchLivePrices] No price changes detected, skipping history insert
+[fetchLivePrices] Prices updated successfully at 2026-09-04T08:27:17.982Z
+[fetchWithRetry] https://bulliontradingcenter.com/wp-admin/admin-ajax.php -> 200 (attempt 1)
+[fetchEgyptGoldPrices] BTC API -> 200
+[fetchEgyptGoldPrices] 24K sell: 7361.54 21K sell: 6442.1 22K sell: 6748.32
+[fetchEgyptGoldPrices] Pound sell: 51925 Ounce sell: 230694 Silver/gram: 118.45
+[fetchLivePrices] Using Egyptian market prices from BTC (Bullion Trading Center)
+[fetchLivePrices] Inserted 14 new price_history records (price changed)
+[fetchLivePrices] Prices updated successfully at 2026-09-04T08:28:09.581Z
+[fetchWithRetry] https://bulliontradingcenter.com/wp-admin/admin-ajax.php -> 200 (attempt 1)
+[fetchEgyptGoldPrices] BTC API -> 200
+[fetchEgyptGoldPrices] 24K sell: 7361.54 21K sell: 6442.1 22K sell: 6748.32
+[fetchEgyptGoldPrices] Pound sell: 51925 Ounce sell: 230694 Silver/gram: 118.45
+[fetchLivePrices] Using Egyptian market prices from BTC (Bullion Trading Center)
+[fetchLivePrices] No price changes detected, skipping history insert
+[fetchLivePrices] Prices updated successfully at 2026-09-04T08:28:10.207Z
