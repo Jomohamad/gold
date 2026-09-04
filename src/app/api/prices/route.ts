@@ -15,15 +15,11 @@ export async function GET() {
 
     const db = getDb();
 
-    let refreshed = true;
-    try {
-      refreshed = await fetchLivePrices();
-    } catch (err) {
-      refreshed = false;
-      console.error("[API /prices] fetchLivePrices failed:", (err as Error).message);
-    }
-
     await expireTransientSettings(db);
+
+    void fetchLivePrices().catch((err) => {
+      console.error("[API /prices] background fetchLivePrices failed:", (err as Error).message);
+    });
 
     const nowIso = new Date().toISOString();
     const notBlocked = `AND NOT ${contentBlockHiddenSql("?")}`;
@@ -64,6 +60,9 @@ export async function GET() {
       if (maxUpdated) lastUpdate = maxUpdated;
     }
 
+    const staleMs = 60_000;
+    const stale = pricesResult.rows.length === 0 || Date.now() - new Date(lastUpdate).getTime() > staleMs;
+
     return NextResponse.json(
       {
         prices: pricesResult.rows,
@@ -73,7 +72,7 @@ export async function GET() {
         blocks: blocksResult.rows,
         priceHistory: historyResult.rows,
         lastUpdate,
-        stale: !refreshed,
+        stale,
       },
       {
         headers: {
