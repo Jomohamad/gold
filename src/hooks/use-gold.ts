@@ -127,6 +127,7 @@ export function useAdminLogin() {
     mutationFn: async (credentials: {
       email: string;
       password: string;
+      turnstileToken?: string;
     }) => {
       const { data } = await api.post("/admin/login", credentials);
       if (data.token) {

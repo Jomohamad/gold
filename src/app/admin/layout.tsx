@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAdminLogin } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { cn } from "@/lib/utils";
 
 const NAV_ITEMS = [
@@ -65,10 +66,10 @@ export default function AdminLayout({
   }
 
   return (
-    <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-screen bg-background">
+    <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex h-screen overflow-hidden bg-background">
       <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => { localStorage.removeItem("admin_token"); setAuthenticated(false); }} />
-      <div className="flex flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        <header className="z-30 flex h-14 shrink-0 items-center gap-4 border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
           <Button variant="ghost" size="icon" className="sm:hidden" onClick={() => setSidebarOpen(true)}>
             <Menu className="size-5" />
           </Button>
@@ -88,7 +89,7 @@ export default function AdminLayout({
             {lang === "ar" ? "English" : "العربية"}
           </Button>
         </header>
-        <main className="flex-1 p-4 sm:p-6">
+        <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
           <AnimatePresence mode="wait">
             <motion.div
               key={typeof window !== "undefined" ? window.location.pathname : ""}
@@ -110,16 +111,36 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const turnstileConfigured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
   const login = useAdminLogin();
   const { lang, t } = useLanguage();
 
+  const handleVerify = (token: string) => setTurnstileToken(token);
+  const handleVerifyExpire = () => setTurnstileToken("");
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (login.isPending) return;
+    setTurnstileToken("");
     login.mutate(
-      { email, password },
-      { onSuccess }
+      { email, password, turnstileToken },
+      {
+        onSuccess,
+        onSettled: () => {
+          if (turnstileConfigured) setTurnstileToken("");
+        },
+      }
     );
   };
+
+  const isTurnstileError =
+    turnstileConfigured &&
+    login.isError &&
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (login.error as any)?.response?.status === 403;
+
+  const submitDisabled = login.isPending || (turnstileConfigured && !turnstileToken);
 
   return (
     <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-background p-4">
@@ -168,14 +189,31 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
                   </button>
                 </div>
               </div>
-              {login.isError && (
-                <p className="text-xs text-destructive">
+
+              {turnstileConfigured && (
+                <div className="flex justify-center">
+                  <TurnstileWidget
+                    onVerify={handleVerify}
+                    onExpire={handleVerifyExpire}
+                    language={lang}
+                  />
+                </div>
+              )}
+
+              {isTurnstileError && (
+                <p className="text-xs text-destructive" role="alert">
+                  {t("admin.login.verification")}
+                </p>
+              )}
+              {login.isError && !isTurnstileError && (
+                <p className="text-xs text-destructive" role="alert">
                   {(login.error as Error)?.message || t("admin.login.invalid")}
                 </p>
               )}
+
               <Button
                 type="submit"
-                disabled={login.isPending}
+                disabled={submitDisabled}
                 className="mt-1 h-9 w-full bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
               >
                 {login.isPending ? (
@@ -224,7 +262,7 @@ function Sidebar({
         </Button>
       </div>
 
-      <nav className="flex-1 space-y-1 p-3">
+      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
         <Link
           href="/admin"
           onClick={onClose}

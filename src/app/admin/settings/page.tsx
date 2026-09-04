@@ -11,12 +11,23 @@ import { useLanguage } from "@/contexts/language-context";
 import api from "@/lib/api";
 import toast from "react-hot-toast";
 
-function Section({ label, children }: { label: string; children: React.ReactNode }) {
+function Section({
+  label,
+  description,
+  children,
+}: {
+  label: string;
+  description?: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-col gap-3 rounded-lg border border-border/40 p-3">
-      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
-      <div className="flex flex-col gap-3">{children}</div>
-    </div>
+    <section className="flex flex-col gap-4 rounded-lg border border-border/40 bg-card/40 p-4 sm:p-5">
+      <div className="space-y-1">
+        <h3 className="text-sm font-semibold text-foreground">{label}</h3>
+        {description && <p className="text-xs text-muted-foreground">{description}</p>}
+      </div>
+      <div className="flex flex-col gap-4">{children}</div>
+    </section>
   );
 }
 
@@ -122,8 +133,11 @@ export default function SettingsPage() {
             {t("admin.settings.siteSettings")}
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          <Section label={t("admin.settings.secIdentity")}>
+        <CardContent className="flex flex-col gap-6">
+          <Section
+            label={t("admin.settings.secIdentity")}
+            description={t("admin.settings.descIdentity")}
+          >
             <Field label={t("admin.settings.siteTitle")}>
               <Input
                 value={form.site_title ?? ""}
@@ -148,7 +162,10 @@ export default function SettingsPage() {
             </Field>
           </Section>
 
-          <Section label={t("admin.settings.secAppearance")}>
+          <Section
+            label={t("admin.settings.secAppearance")}
+            description={t("admin.settings.descAppearance")}
+          >
             <Field label={t("admin.settings.defaultLanguage")}>
               <Select
                 value={form.default_language ?? "ar"}
@@ -171,7 +188,10 @@ export default function SettingsPage() {
             </Field>
           </Section>
 
-          <Section label={t("admin.settings.secSeo")}>
+          <Section
+            label={t("admin.settings.secSeo")}
+            description={t("admin.settings.descSeo")}
+          >
             <Field
               label={t("admin.settings.robotsNoindex")}
               hint={t("admin.settings.robotsNoindexHint")}
@@ -194,7 +214,10 @@ export default function SettingsPage() {
             </Field>
           </Section>
 
-          <Section label={t("admin.settings.secMaintenance")}>
+          <Section
+            label={t("admin.settings.secMaintenance")}
+            description={t("admin.settings.descMaintenance")}
+          >
             <Field
               label={t("admin.settings.maintenanceCountdownDirection")}
               hint={t("admin.settings.maintenanceCountdownDirectionHint")}
@@ -252,7 +275,10 @@ export default function SettingsPage() {
             )}
           </Section>
 
-          <Section label={t("admin.settings.secAnnouncements")}>
+          <Section
+            label={t("admin.settings.secAnnouncements")}
+            description={t("admin.settings.descAnnouncements")}
+          >
             <Field label={t("admin.announcements.scrollEnabled")}>
               <Select
                 value={form.announcements_scroll_enabled ?? "1"}
@@ -286,7 +312,10 @@ export default function SettingsPage() {
             </div>
           </Section>
 
-          <Section label={t("admin.settings.secTicker")}>
+          <Section
+            label={t("admin.settings.secTicker")}
+            description={t("admin.settings.descTicker")}
+          >
             <Field label={t("admin.settings.tickerEnabled")}>
               <Select
                 value={form.ticker_enabled ?? "1"}
@@ -359,7 +388,10 @@ export default function SettingsPage() {
             </Field>
           </Section>
 
-          <Section label={t("admin.settings.secPrices")}>
+          <Section
+            label={t("admin.settings.secPrices")}
+            description={t("admin.settings.descPrices")}
+          >
             <Field label={t("admin.settings.priceRefresh")} hint={t("admin.settings.priceRefreshHint")}>
               <Input
                 type="number"

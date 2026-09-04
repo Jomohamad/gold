@@ -73,6 +73,35 @@ export default function RootLayout({
           src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3541025583422325"
           crossOrigin="anonymous"
         />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: JSON.stringify({
+              "@context": "https://schema.org",
+              "@graph": [
+                {
+                  "@type": "WebSite",
+                  "@id": "https://egoldlive.com/#website",
+                  url: "https://egoldlive.com/",
+                  name: "ذهب",
+                  alternateName: "Gold Live Egypt",
+                  inLanguage: "ar",
+                  publisher: { "@id": "https://egoldlive.com/#organization" },
+                },
+                {
+                  "@type": "Organization",
+                  "@id": "https://egoldlive.com/#organization",
+                  name: "ذهب",
+                  url: "https://egoldlive.com/",
+                  logo: {
+                    "@type": "ImageObject",
+                    url: "https://egoldlive.com/favicon.ico",
+                  },
+                },
+              ],
+            }),
+          }}
+        />
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         <Providers>

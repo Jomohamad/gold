@@ -1,5 +1,7 @@
 import type { MetadataRoute } from "next";
 
+const CURRENCY_CODES = ["EGP", "USD", "SAR", "AED", "EUR"];
+
 export default function sitemap(): MetadataRoute.Sitemap {
   const baseUrl = "https://egoldlive.com";
   const lastModified = new Date();
@@ -47,6 +49,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "weekly",
       priority: 0.5,
     },
+    {
+      url: `${baseUrl}/currency`,
+      lastModified,
+      changeFrequency: "daily",
+      priority: 0.7,
+    },
+    ...CURRENCY_CODES.map(
+      (code): NonNullable<MetadataRoute.Sitemap[number]> => ({
+        url: `${baseUrl}/currency/${code}`,
+        lastModified,
+        changeFrequency: "daily",
+        priority: 0.6,
+      })
+    ),
     {
       url: `${baseUrl}/search`,
       lastModified,

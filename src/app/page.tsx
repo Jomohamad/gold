@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { useGoldPrices, useRefreshLivePrices } from "@/hooks/use-gold"
 import { HomeInfoSections } from "@/components/home/HomeInfoSections"
+import { HomeQuickTools } from "@/components/home/HomeQuickTools"
 import { PriceDisplay } from "@/components/price/PriceMovement"
 import { KARATS } from "@/types"
 import { useLanguage } from "@/contexts/language-context"
@@ -192,6 +193,9 @@ export default function Home() {
               <CardContent className="p-0">
                 <div className="overflow-x-auto">
                   <table className="w-full text-sm">
+                    <caption className="sr-only">
+                      {t("home.title")} — {t("home.tableCaption")}
+                    </caption>
                     <thead>
                       <tr className="border-b border-border/50 bg-muted/30">
                         <th className="px-4 py-3 text-start font-medium text-muted-foreground">{t("home.karat")}</th>
@@ -236,6 +240,8 @@ export default function Home() {
             </Card>
           </>
         )}
+
+        <HomeQuickTools />
 
         <HomeInfoSections />
 
