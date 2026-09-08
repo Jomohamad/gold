@@ -6,6 +6,7 @@ import api from "@/lib/api";
 import type {
   BlockMode,
   GoldPrice,
+  GoldNews,
   PriceHistory,
   Announcement,
   Section,
@@ -412,6 +413,64 @@ export function useAdminBlocks() {
   });
 
   return { ...blocks, createBlock, updateBlock, deleteBlock };
+}
+
+export function useNews() {
+  return useQuery({
+    queryKey: ["news"],
+    queryFn: async () => {
+      const { data } = await api.get("/news");
+      return data.news as GoldNews[];
+    },
+    staleTime: 60_000,
+  });
+}
+
+export function useAdminNews() {
+  const queryClient = useQueryClient();
+
+  const news = useQuery({
+    queryKey: ["admin", "news"],
+    queryFn: async () => {
+      const { data } = await api.get("/admin/news");
+      return data.news as GoldNews[];
+    },
+  });
+
+  const createNews = useMutation({
+    mutationFn: async (article: Omit<GoldNews, "id" | "created_at" | "updated_at">) => {
+      const { data } = await api.post("/admin/news", article);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "news"] });
+      queryClient.invalidateQueries({ queryKey: ["news"] });
+    },
+  });
+
+  const updateNews = useMutation({
+    mutationFn: async ({ id, updates }: { id: number; updates: Partial<GoldNews> }) => {
+      const { data } = await api.put("/admin/news", { id, ...updates });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "news"] });
+      queryClient.invalidateQueries({ queryKey: ["news"] });
+    },
+  });
+
+  const deleteNews = useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await api.delete(`/admin/news?id=${id}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "news"] });
+      queryClient.invalidateQueries({ queryKey: ["news"] });
+    },
+  });
+
+  return { ...news, createNews, updateNews, deleteNews };
 }
 
 export function useAdminSettings() {

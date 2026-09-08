@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useMemo, useCallback, useEffect } from "react";
+import { useState, useMemo, useCallback, useEffect, useRef } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Search, X, Clock, TrendingUp, TrendingDown } from "lucide-react";
@@ -75,6 +75,8 @@ export default function SearchContent() {
   const [query, setQuery] = useState("");
   const [recentSearches, setRecentSearches] = useState<string[]>([]);
   const [hasMounted, setHasMounted] = useState(false);
+  const [focused, setFocused] = useState(false);
+  const blurTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -83,6 +85,22 @@ export default function SearchContent() {
     }, 0);
     return () => clearTimeout(id);
   }, []);
+
+  useEffect(() => {
+    return () => {
+      if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+    };
+  }, []);
+
+  const handleFocus = () => {
+    if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+    setFocused(true);
+  };
+
+  const handleBlur = () => {
+    if (blurTimerRef.current) clearTimeout(blurTimerRef.current);
+    blurTimerRef.current = setTimeout(() => setFocused(false), 150);
+  };
 
   const results = useMemo(() => {
     if (!query.trim()) return [];
@@ -169,6 +187,10 @@ export default function SearchContent() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleKeyDown}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
+            aria-expanded={hasMounted && focused && recentSearches.length > 0}
+            aria-haspopup="listbox"
             className="h-12 pr-12 pl-4 text-base"
           />
           {query && (
@@ -180,50 +202,51 @@ export default function SearchContent() {
               <X className="size-4" />
             </button>
           )}
-        </div>
 
-        {hasMounted && recentSearches.length > 0 && !query && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            className="space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <Clock className="size-4" />
-                {t("search.recentTitle")}
-              </h3>
-              <button
-                onClick={handleClearAll}
-                className="text-xs text-muted-foreground transition-colors hover:text-red-500"
-              >
-                {t("search.clearAll")}
-              </button>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {recentSearches.map((term) => (
-                <div
-                  key={term}
-                  className="glass flex items-center gap-2 rounded-full border border-border/50 px-3 py-1.5"
+          {hasMounted && focused && recentSearches.length > 0 && !query && (
+            <div className="glass absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-xl border border-border/50 p-2 shadow-lg shadow-black/10">
+              <div className="flex items-center justify-between px-2 py-1.5">
+                <h3 className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                  <Clock className="size-3.5" />
+                  {t("search.recentTitle")}
+                </h3>
+                <button
+                  onClick={handleClearAll}
+                  className="text-xs text-muted-foreground transition-colors hover:text-red-500"
                 >
-                  <button
-                    onClick={() => selectRecent(term)}
-                    className="text-sm text-foreground transition-colors hover:text-gold"
-                  >
-                    {term}
-                  </button>
-                  <button
-                    onClick={() => removeRecent(term)}
-                    aria-label={t("a11y.removeRecent")}
-                    className="text-muted-foreground transition-colors hover:text-red-500"
-                  >
-                    <X className="size-3" />
-                  </button>
-                </div>
-              ))}
+                  {t("search.clearAll")}
+                </button>
+              </div>
+              <ul role="listbox" aria-label={t("search.recentTitle")} className="flex flex-col gap-0.5">
+                {recentSearches.map((term) => (
+                  <li role="option" key={term} aria-selected="false">
+                    <div className="flex items-center gap-2 rounded-lg px-2 py-2 transition-colors hover:bg-muted">
+                      <Clock className="size-3.5 shrink-0 text-muted-foreground/60" />
+                      <button
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => {
+                          selectRecent(term);
+                          setFocused(false);
+                        }}
+                        className="min-w-0 flex-1 truncate text-left text-sm text-foreground transition-colors hover:text-gold"
+                      >
+                        {term}
+                      </button>
+                      <button
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => removeRecent(term)}
+                        aria-label={t("a11y.removeRecent")}
+                        className="shrink-0 text-muted-foreground transition-colors hover:text-red-500"
+                      >
+                        <X className="size-3.5" />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
             </div>
-          </motion.div>
-        )}
+          )}
+        </div>
 
         <AnimatePresence mode="wait">
           {query.trim() && results.length === 0 && currencyResults.length === 0 && (

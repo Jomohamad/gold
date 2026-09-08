@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { useGoldPrices, useRefreshLivePrices } from "@/hooks/use-gold"
 import { HomeInfoSections } from "@/components/home/HomeInfoSections"
 import { HomeQuickTools } from "@/components/home/HomeQuickTools"
+import { Advertisements } from "@/components/ads/Advertisements"
 import { PriceDisplay } from "@/components/price/PriceMovement"
 import { KARATS } from "@/types"
 import { useLanguage } from "@/contexts/language-context"
@@ -240,6 +241,8 @@ export default function Home() {
             </Card>
           </>
         )}
+
+        <Advertisements />
 
         <HomeQuickTools />
 

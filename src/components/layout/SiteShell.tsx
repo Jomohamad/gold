@@ -6,7 +6,6 @@ import { useGoldPrices } from "@/hooks/use-gold"
 import { useLanguage } from "@/contexts/language-context"
 import { Navbar } from "@/components/layout/Navbar"
 import { PriceTicker } from "@/components/layout/PriceTicker"
-import { AnnouncementBar } from "@/components/layout/AnnouncementBar"
 import { Footer } from "@/components/layout/Footer"
 import { ScrollToTop } from "@/components/layout/ScrollToTop"
 import { RefreshButton } from "@/components/layout/RefreshButton"
@@ -97,7 +96,6 @@ function PublicSite({ children }: { children: React.ReactNode }) {
         {lang === "ar" ? "تخطى إلى المحتوى الرئيسي" : "Skip to main content"}
       </a>
       <PriceTicker />
-      <AnnouncementBar />
       <Navbar />
       <main id="main-content" className="flex-1">{children}</main>
       <Footer />

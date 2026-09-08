@@ -189,6 +189,7 @@ export default function AnnouncementsPage() {
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
   const [imageError, setImageError] = useState("");
+  const [validationError, setValidationError] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { t } = useLanguage();
 
@@ -212,13 +213,20 @@ export default function AnnouncementsPage() {
 
   const openAdd = () => {
     setEditing(null);
-    setForm(EMPTY_FORM);
+    setValidationError("");
     setImageBusy(false);
+    setImageError("");
+    const nextPriority =
+      (announcements?.reduce((max, a) => Math.max(max, Number(a.priority) || 0), 0) ?? 0) + 1;
+    setForm({ ...EMPTY_FORM, priority: nextPriority });
     setShowForm(true);
   };
 
   const openEdit = (a: Announcement) => {
     setEditing(a);
+    setValidationError("");
+    setImageBusy(false);
+    setImageError("");
     setForm({
       title_ar: a.title_ar,
       title_en: a.title_en,
@@ -233,11 +241,28 @@ export default function AnnouncementsPage() {
       block_start: a.block_start ?? null,
       block_end: a.block_end ?? null,
     });
-    setImageBusy(false);
     setShowForm(true);
   };
 
   const handleSubmit = () => {
+    const hasAny = Boolean(
+      (form.title_ar && form.title_ar.trim()) ||
+        (form.title_en && form.title_en.trim()) ||
+        (form.image_url && form.image_url.trim())
+    );
+    if (!hasAny) {
+      setValidationError(t("admin.announcements.validation.empty"));
+      return;
+    }
+    if (form.title_ar.trim() && !form.content_ar.trim()) {
+      setValidationError(t("admin.announcements.validation.arContent"));
+      return;
+    }
+    if (form.title_en.trim() && !form.content_en.trim()) {
+      setValidationError(t("admin.announcements.validation.enContent"));
+      return;
+    }
+    setValidationError("");
     if (editing) {
       updateAnnouncement.mutate(
         { id: editing.id, updates: form },
@@ -502,6 +527,12 @@ export default function AnnouncementsPage() {
                 </select>
               </div>
             </div>
+            {validationError && (
+              <p className="flex items-center gap-1.5 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                <AlertCircle className="size-3.5 shrink-0" />
+                {validationError}
+              </p>
+            )}
             <BlockingFields
               mode={form.block_mode}
               start={toLocalInput(form.block_start)}
@@ -532,7 +563,7 @@ export default function AnnouncementsPage() {
             </Button>
             <Button
               onClick={handleSubmit}
-              disabled={createAnnouncement.isPending || updateAnnouncement.isPending || !form.title_en}
+              disabled={createAnnouncement.isPending || updateAnnouncement.isPending}
               className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
             >
               {createAnnouncement.isPending || updateAnnouncement.isPending ? (

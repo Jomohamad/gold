@@ -7,6 +7,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   DollarSign,
   Megaphone,
+  Newspaper,
   LayoutGrid,
   Languages,
   Puzzle,
@@ -30,6 +31,7 @@ import { cn } from "@/lib/utils";
 const NAV_ITEMS = [
   { href: "/admin/prices", labelKey: "admin.nav.prices", icon: DollarSign },
   { href: "/admin/announcements", labelKey: "admin.nav.announcements", icon: Megaphone },
+  { href: "/admin/news", labelKey: "admin.nav.news", icon: Newspaper },
   { href: "/admin/sections", labelKey: "admin.nav.sections", icon: LayoutGrid },
   { href: "/admin/translations", labelKey: "admin.nav.translations", icon: Languages },
   { href: "/admin/blocks", labelKey: "admin.nav.blocks", icon: Puzzle },

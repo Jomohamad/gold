@@ -1,99 +1,14 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { motion } from "framer-motion";
-import { Newspaper, Clock, ExternalLink, ChevronLeft } from "lucide-react";
+import { Newspaper, Clock, ChevronLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { useNews } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 
-interface NewsArticle {
-  id: number;
-  title_ar: string;
-  title_en: string;
-  summary_ar: string;
-  summary_en: string;
-  source: string;
-  date: string;
-  image: string;
-  source_url?: string;
-}
-
-const ARTICLES: NewsArticle[] = [
-  {
-    id: 1,
-    title_ar: "ارتفاع أسعار الذهب عالمياً مع توقعات البنك المركزي",
-    title_en: "Gold Prices Rise Globally with Central Bank Expectations",
-    summary_ar:
-      "شهد سوق الذهب ارتفاعاً ملحوظاً في الأسعار عالمياً مع توقعات خفض الفائدة من قبل البنوك المركزية الكبرى، مما يعزز الطلب على المعدن النفيس كـ safe haven.",
-    summary_en:
-      "The gold market witnessed a significant price increase globally with expectations of rate cuts by major central banks.",
-    source: "بلومبرغ العربية",
-    date: "2025-07-23",
-    image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-  },
-  {
-    id: 2,
-    title_ar: "مصر تسجل ارتفاعاً في سعر عيار 21 خلال التعاملات الصباحية",
-    title_en: "Egypt Records Rise in 21K Gold Price During Morning Trading",
-    summary_ar:
-      "سجل سعر عيار 21 في السوق المصري ارتفاعاً بقيمة 50 جنيهاً للجرام الواحد، ليصل إلى مستويات قياسية جديدة مدفوعاً بالطلب المحلي والإقليمي.",
-    summary_en:
-      "The 21K gold price in the Egyptian market rose by 50 EGP per gram, reaching new record levels.",
-    source: "الأهرام",
-    date: "2025-07-22",
-    image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-  },
-  {
-    id: 3,
-    title_ar: "تحليل: هل يتجاوز الذهب 3000 دولار للأونصة؟",
-    title_en: "Analysis: Will Gold Surpass $3,000 Per Ounce?",
-    summary_ar:
-      "يتنبأ محللون بارتفاع أسعار الذهب عالمياً إلى مستويات غير مسبوقة مدفوعة بالتوترات الجيوسياسية وضعف الدولار الأمريكي.",
-    summary_en:
-      "Analysts predict gold prices will rise to unprecedented levels driven by geopolitical tensions and weak US dollar.",
-    source: "رويترز",
-    date: "2025-07-21",
-    image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-  },
-  {
-    id: 4,
-    title_ar: "البنك المركزي المصري يزيد احتياطي الذهب",
-    title_en: "Central Bank of Egypt Increases Gold Reserves",
-    summary_ar:
-      "أعلن البنك المركزي المصري عن زيادة احتياطاته من الذهب بنسبة 10% خلال الربع الأخير، في خطوة تعكس استراتيجية التنويع الاستثماري.",
-    summary_en:
-      "The Central Bank of Egypt announced a 10% increase in its gold reserves during the last quarter.",
-    source: "الجزيرة",
-    date: "2025-07-20",
-    image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-  },
-  {
-    id: 5,
-    title_ar: "نصائح الخبراء: أفضل أوقات الشراء والبيع في سوق الذهب",
-    title_en: "Expert Tips: Best Times to Buy and Sell in Gold Market",
-    summary_ar:
-      "يقدم خبراء الذهب نصائحهم بشأن أفضل أوقات الشراء والبيع، مع التركيز على أهمية متابعة المؤشرات الاقتصادية العالمية والمحلية.",
-    summary_en:
-      "Gold experts offer tips on the best times to buy and sell, focusing on the importance of tracking global and local economic indicators.",
-    source: "CNBC عربية",
-    date: "2025-07-19",
-    image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-  },
-  {
-    id: 6,
-    title_ar: "تأثير الحروب العالمية على أسعار المعادن النفيسة",
-    title_en: "Impact of Global Conflicts on Precious Metal Prices",
-    summary_ar:
-      "تتواصل التأثيرات على أسعار المعادن النفيسة مع استمرار الصراعات الجيوسياسية حول العالم، مما يدفع المستثمرين نحو الملاذات الآمنة.",
-    summary_en:
-      "The impact on precious metal prices continues with ongoing geopolitical conflicts around the world.",
-    source: "مدونة الذهب",
-    date: "2025-07-18",
-    image: "https://images.unsplash.com/photo-1610375461246-83df859d849d?w=400&h=250&fit=crop",
-  },
-];
-
-const ITEMS_PER_PAGE = 3;
+const ITEMS_PER_PAGE = 6;
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -110,14 +25,20 @@ const itemVariants = {
 
 export default function NewsContent() {
   const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
+  const { data: articles, isLoading, isError } = useNews();
   const { lang, t } = useLanguage();
   const locale = lang === "ar" ? "ar-EG" : "en-US";
-  const visibleArticles = ARTICLES.slice(0, visibleCount);
-  const hasMore = visibleCount < ARTICLES.length;
+
+  const visibleArticles = articles?.slice(0, visibleCount) ?? [];
+  const hasMore = (articles?.length ?? 0) > visibleCount;
 
   function loadMore() {
-    setVisibleCount((prev) => Math.min(prev + ITEMS_PER_PAGE, ARTICLES.length));
+    setVisibleCount((prev) => Math.min(prev + ITEMS_PER_PAGE, articles?.length ?? ITEMS_PER_PAGE));
   }
+
+  const titleOf = (article: { title_ar: string; title_en: string }) =>
+    (lang === "ar" ? article.title_ar : article.title_en) ||
+    (lang === "ar" ? article.title_en : article.title_ar);
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -139,62 +60,93 @@ export default function NewsContent() {
           </div>
         </div>
 
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
-        >
-          {visibleArticles.map((article) => (
-            <motion.article
-              key={article.id}
-              variants={itemVariants}
-              className="glass group overflow-hidden rounded-2xl border border-border/50 transition-all hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5"
-            >
-              <div className="relative aspect-[16/10] overflow-hidden">
-                <img
-                  src={article.image}
-                  alt={article.title_ar}
-                  className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                <div className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white/80 backdrop-blur-sm">
-                  <Clock className="size-3" />
-                  {new Date(article.date).toLocaleDateString(locale, {
-                    year: "numeric",
-                    month: "long",
-                    day: "numeric",
-                  })}
-                </div>
-              </div>
+        {isLoading && (
+          <div className="flex items-center justify-center py-20">
+            <div className="size-6 animate-spin rounded-full border-2 border-border border-t-gold" />
+          </div>
+        )}
 
-              <div className="space-y-3 p-5">
-                <h2 className="font-heading text-base font-semibold leading-relaxed text-foreground line-clamp-2">
-                  {lang === "ar" ? article.title_ar : article.title_en}
-                </h2>
-                <p className="text-sm leading-relaxed text-muted-foreground line-clamp-3">
-                  {lang === "ar" ? article.summary_ar : article.summary_en}
-                </p>
-                <div className="flex items-center justify-between pt-2 border-t border-border/30">
-                  <span className="text-xs font-medium text-gold">
-                    {article.source}
-                  </span>
-                  <button
-                    onClick={() => {
-                      if (article.source_url && !article.source_url.includes("google.com/search")) {
-                        window.open(article.source_url, "_blank", "noopener,noreferrer");
-                      }
-                    }}
-                    className="flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-gold"
-                  >
-                    {t("news.readMore")}
-                    <ExternalLink className="size-3" />
-                  </button>
-                </div>
-              </div>
-            </motion.article>
-          ))}
-        </motion.div>
+        {isError && !isLoading && (
+          <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
+            <Newspaper className="mb-2 size-8 opacity-50" />
+            <p className="text-sm">{t("news.empty")}</p>
+          </div>
+        )}
+
+        {!isLoading && !isError && articles && articles.length === 0 && (
+          <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
+            <Newspaper className="mb-2 size-8 opacity-50" />
+            <p className="text-sm">{t("news.empty")}</p>
+            <p className="mt-1 text-xs opacity-70">{t("news.emptyHint")}</p>
+          </div>
+        )}
+
+        {visibleArticles.length > 0 && (
+          <motion.div
+            variants={containerVariants}
+            initial="hidden"
+            animate="visible"
+            className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {visibleArticles.map((article) => (
+              <motion.article
+                key={article.id}
+                variants={itemVariants}
+                className="glass group flex flex-col overflow-hidden rounded-2xl border border-border/50 transition-all hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5"
+              >
+                <Link href={`/news/${article.id}`} className="flex flex-1 flex-col">
+                  {article.image_url ? (
+                    <div className="relative aspect-[16/10] overflow-hidden">
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={article.image_url}
+                        alt={titleOf(article)}
+                        className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
+                      <div className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white/80 backdrop-blur-sm">
+                        <Clock className="size-3" />
+                        {new Date(article.published_at).toLocaleDateString(locale, {
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
+                        })}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="flex aspect-[16/10] items-center justify-center bg-muted/40">
+                      <Newspaper className="size-10 text-muted-foreground/40" />
+                    </div>
+                  )}
+
+                  <div className="flex flex-1 flex-col gap-3 p-5">
+                    <h2 className="font-heading text-base font-semibold leading-relaxed text-foreground line-clamp-2">
+                      {titleOf(article)}
+                    </h2>
+                    <p className="text-sm leading-relaxed text-muted-foreground line-clamp-3">
+                      {lang === "ar"
+                        ? article.summary_ar || article.summary_en
+                        : article.summary_en || article.summary_ar}
+                    </p>
+                    <div className="flex items-center justify-between border-t border-border/30 pt-2 mt-auto">
+                      <span className="text-xs text-muted-foreground">
+                        {new Date(article.published_at).toLocaleDateString(locale, {
+                          year: "numeric",
+                          month: "long",
+                          day: "numeric",
+                        })}
+                      </span>
+                      <span className="flex items-center gap-1 text-xs font-medium text-gold">
+                        {t("news.readMore")}
+                        <ArrowRight className="size-3 rtl:rotate-180" />
+                      </span>
+                    </div>
+                  </div>
+                </Link>
+              </motion.article>
+            ))}
+          </motion.div>
+        )}
 
         {hasMore && (
           <motion.div
@@ -208,7 +160,7 @@ export default function NewsContent() {
               onClick={loadMore}
               className="gap-2 border-gold/30 text-gold hover:bg-gold/10 hover:text-gold"
             >
-              <ChevronLeft className="size-4" />
+              <ChevronLeft className="size-4 rtl:rotate-180" />
               {t("news.loadMore")}
             </Button>
           </motion.div>
