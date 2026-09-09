@@ -1,22 +1,12 @@
 "use client"
 
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useState } from "react"
 import Link from "next/link"
 import { Megaphone, ChevronDown, ChevronUp } from "lucide-react"
 import { useGoldPrices } from "@/hooks/use-gold"
 import { useLanguage } from "@/contexts/language-context"
 import type { Announcement } from "@/types"
 import { cn } from "@/lib/utils"
-
-const DEFAULT_VISIBLE = 4
-
-function intervalMs(enabled: boolean, settings: Record<string, string>): number {
-  if (!enabled) return 0
-  const raw = Number(settings.announcements_scroll_interval_value ?? "5")
-  const unit = settings.announcements_scroll_interval_unit === "minutes" ? "minutes" : "seconds"
-  const value = Number.isFinite(raw) && raw > 0 ? raw : 5
-  return Math.round(value * (unit === "minutes" ? 60_000 : 1_000))
-}
 
 function isContentAd(ann: Announcement): boolean {
   return Boolean(
@@ -33,56 +23,76 @@ function localized(ann: Announcement, lang: "ar" | "en") {
   return { title, content }
 }
 
-function AdItem({
+function Banner({
   ann,
   lang,
-  asLink,
-  className,
+  compact = false,
 }: {
   ann: Announcement
   lang: "ar" | "en"
-  asLink: boolean
-  className?: string
+  compact?: boolean
 }) {
   const { title, content } = localized(ann, lang)
-  const clickable = asLink && isContentAd(ann)
-  const inner = (
+  const clickable = isContentAd(ann)
+  const badge = lang === "ar" ? "إعلان ممول" : "Sponsored"
+
+  const panel = (
     <div
       className={cn(
-        "group flex h-full min-w-0 items-center gap-3 border border-border/40 bg-card/40 p-2 transition-colors",
-        clickable && "hover:border-gold/40"
+        "relative h-full w-full overflow-hidden rounded-2xl border border-border/40 bg-card/40 transition-colors",
+        clickable && "group-hover:border-gold/40"
       )}
     >
-      {ann.image_url && (
+      {ann.image_url && ann.image_url.trim() ? (
         <>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={ann.image_url}
-            alt={title || (lang === "ar" ? "إعلان" : "Advertisement")}
-            className="h-12 w-12 shrink-0 rounded-md border border-border/40 object-cover"
+            alt={title || badge}
+            className="h-full w-full object-cover"
           />
+          <span className="absolute left-3 top-3 rounded-md bg-black/50 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
+            {badge}
+          </span>
+          {(title || content) && (
+            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent p-4 pt-10">
+              {title ? (
+                <p className="text-sm font-bold text-white sm:text-base">{title}</p>
+              ) : null}
+              {content ? (
+                <p className="mt-0.5 line-clamp-2 text-xs text-white/85 sm:text-sm">
+                  {content}
+                </p>
+              ) : null}
+            </div>
+          )}
         </>
+      ) : (
+        <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-gold/15 to-gold/5 p-6 text-center">
+          <Megaphone className="size-6 text-gold" />
+          {title ? <p className="font-semibold text-foreground">{title}</p> : null}
+          {content ? (
+            <p className="line-clamp-3 text-xs text-muted-foreground sm:text-sm">
+              {content}
+            </p>
+          ) : null}
+          {!title && !content ? (
+            <p className="text-xs text-muted-foreground">
+              {lang === "ar" ? "إعلان" : "Advertisement"}
+            </p>
+          ) : null}
+        </div>
       )}
-      <div className="min-w-0">
-        {title ? (
-          <p className="truncate text-xs font-semibold text-foreground">{title}</p>
-        ) : null}
-        {content ? (
-          <p className="truncate text-xs text-muted-foreground">{content}</p>
-        ) : !title ? (
-          <p className="text-xs text-muted-foreground">
-            {lang === "ar" ? "إعلان" : "Advertisement"}
-          </p>
-        ) : null}
-      </div>
     </div>
   )
+
+  const wrapper = cn("group", compact ? "h-40" : "h-44 sm:h-56")
   return clickable ? (
-    <Link href={`/advertisement/${ann.id}`} className={cn("block h-full", className)}>
-      {inner}
+    <Link href={`/advertisement/${ann.id}`} className={wrapper}>
+      {panel}
     </Link>
   ) : (
-    <div className={cn("h-full", className)}>{inner}</div>
+    <div className={wrapper}>{panel}</div>
   )
 }
 
@@ -90,39 +100,16 @@ export function Advertisements() {
   const { data } = useGoldPrices()
   const { lang, t } = useLanguage()
   const [expanded, setExpanded] = useState(false)
-  const trackRef = useRef<HTMLDivElement>(null)
-  const stepRef = useRef(0)
 
-  const announcements = useMemo(() => data?.announcements ?? [], [data?.announcements])
-  const settings = useMemo(() => data?.settings ?? {}, [data?.settings])
-
-  const hasMore = announcements.length > DEFAULT_VISIBLE
-  const visibleAnnouncements = expanded ? announcements : announcements.slice(0, DEFAULT_VISIBLE)
-
-  useEffect(() => {
-    if (expanded) return
-    const scrollEnabled = settings.announcements_scroll_enabled !== "0"
-    const ms = intervalMs(scrollEnabled, settings)
-    const autoScroll = scrollEnabled && visibleAnnouncements.length > 1
-    if (!autoScroll || ms <= 0) {
-      stepRef.current = 0
-      return
-    }
-    const id = setInterval(() => {
-      const el = trackRef.current
-      const child = el?.children[stepRef.current] as HTMLElement | undefined
-      if (el && child) {
-        el.scrollTo({ left: child.offsetLeft, behavior: "smooth" })
-      }
-      stepRef.current = (stepRef.current + 1) % visibleAnnouncements.length
-    }, ms)
-    return () => clearInterval(id)
-  }, [expanded, settings, visibleAnnouncements.length])
-
+  const announcements = data?.announcements ?? []
   if (announcements.length === 0) return null
 
+  const featured = announcements[0]
+  const rest = announcements.slice(1)
+  const hasMore = rest.length > 0
+
   return (
-    <section aria-label={t("advertisements.title")} className="space-y-2">
+    <section aria-label={t("advertisements.title")} className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
           <Megaphone className="size-4 text-gold" />
@@ -148,31 +135,15 @@ export function Advertisements() {
         )}
       </div>
 
-      <div className="overflow-hidden rounded-xl border border-border/40 bg-gold/5">
-        {expanded ? (
-          <div className="grid gap-2 p-2 sm:grid-cols-2 lg:grid-cols-4">
-            {announcements.map((ann) => (
-              <AdItem key={ann.id} ann={ann} lang={lang} asLink />
-            ))}
-          </div>
-        ) : (
-          <div className="flex items-center gap-2 p-2">
-            <div
-              ref={trackRef}
-              className="scrollbar-none flex min-w-0 flex-1 snap-x snap-mandatory items-center gap-2 overflow-x-auto"
-            >
-              {visibleAnnouncements.map((ann) => (
-                <div
-                  key={ann.id}
-                  className="w-full snap-start sm:w-56 md:w-64"
-                >
-                  <AdItem ann={ann} lang={lang} asLink />
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
+      {expanded ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {announcements.map((ann) => (
+            <Banner key={ann.id} ann={ann} lang={lang} compact />
+          ))}
+        </div>
+      ) : (
+        <Banner ann={featured} lang={lang} />
+      )}
     </section>
   )
 }

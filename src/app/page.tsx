@@ -28,6 +28,8 @@ export default function Home() {
         transition={{ duration: 0.5 }}
         className="space-y-8"
       >
+        <Advertisements />
+
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
@@ -241,8 +243,6 @@ export default function Home() {
             </Card>
           </>
         )}
-
-        <Advertisements />
 
         <HomeQuickTools />
 

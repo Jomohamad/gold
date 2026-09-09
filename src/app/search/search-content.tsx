@@ -345,47 +345,49 @@ function ResultCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay: index * 0.05 }}
     >
-      <Card className="glass group overflow-hidden border-border/50 transition-all hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5">
-        <CardContent className="flex items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h3 className="font-heading text-sm font-semibold text-foreground">
-              {item.name_ar}
-            </h3>
-            <p className="text-xs text-muted-foreground">{item.name_en}</p>
-            {typeof change === "number" && (
-              <div className="flex items-center gap-1">
-                {change >= 0 ? (
-                  <TrendingUp className="size-3 text-emerald-500" />
-                ) : (
-                  <TrendingDown className="size-3 text-red-500" />
-                )}
-                <span
-                  className={`text-xs font-medium ${
-                    change >= 0 ? "text-emerald-500" : "text-red-500"
-                  }`}
-                >
-                  {change >= 0 ? "+" : ""}
-                  {change.toFixed(1)}%
-                </span>
+      <Link href={`/item/${item.karat}`} className="block">
+        <Card className="glass group overflow-hidden border-border/50 transition-all hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5">
+          <CardContent className="flex items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="font-heading text-sm font-semibold text-foreground">
+                {item.name_ar}
+              </h3>
+              <p className="text-xs text-muted-foreground">{item.name_en}</p>
+              {typeof change === "number" && (
+                <div className="flex items-center gap-1">
+                  {change >= 0 ? (
+                    <TrendingUp className="size-3 text-emerald-500" />
+                  ) : (
+                    <TrendingDown className="size-3 text-red-500" />
+                  )}
+                  <span
+                    className={`text-xs font-medium ${
+                      change >= 0 ? "text-emerald-500" : "text-red-500"
+                    }`}
+                  >
+                    {change >= 0 ? "+" : ""}
+                    {change.toFixed(1)}%
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="text-left space-y-1">
+              <div>
+                <p className="text-[10px] text-muted-foreground">{t("search.sell")}</p>
+                <p className="font-mono text-sm font-bold">
+                  <PriceDisplay value={item.sell_price} locale={locale} baseClass="text-gold" />
+                </p>
               </div>
-            )}
-          </div>
-          <div className="text-left space-y-1">
-            <div>
-              <p className="text-[10px] text-muted-foreground">{t("search.sell")}</p>
-              <p className="font-mono text-sm font-bold">
-                <PriceDisplay value={item.sell_price} locale={locale} baseClass="text-gold" />
-              </p>
+              <div>
+                <p className="text-[10px] text-muted-foreground">{t("search.buy")}</p>
+                <p className="font-mono text-sm font-semibold text-foreground">
+                  <PriceDisplay value={item.buy_price} locale={locale} baseClass="text-foreground" />
+                </p>
+              </div>
             </div>
-            <div>
-              <p className="text-[10px] text-muted-foreground">{t("search.buy")}</p>
-              <p className="font-mono text-sm font-semibold text-foreground">
-                <PriceDisplay value={item.buy_price} locale={locale} baseClass="text-foreground" />
-              </p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+          </CardContent>
+        </Card>
+      </Link>
     </motion.div>
   );
 }
