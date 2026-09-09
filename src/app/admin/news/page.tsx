@@ -12,6 +12,12 @@ import {
   AlertCircle,
   ExternalLink,
   ImageUp,
+  Bold,
+  Italic,
+  Link2,
+  Image as ImageIcon,
+  Music,
+  Video,
 } from "lucide-react";
 import Link from "next/link";
 import { Button, buttonVariants } from "@/components/ui/button";
@@ -67,6 +73,149 @@ function fileToDataUrl(file: File, maxWidth = 1200): Promise<string> {
     reader.onerror = () => reject(new Error("read failed"));
     reader.readAsDataURL(file);
   });
+}
+
+function RichTextArea({
+  value,
+  onChange,
+  label,
+  t,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  t: (key: string) => string;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const imageInputRef = useRef<HTMLInputElement>(null);
+
+  const insert = (text: string) => {
+    const el = ref.current;
+    if (!el) return;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const next = value.slice(0, start) + text + value.slice(end);
+    onChange(next);
+    window.requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + text.length, start + text.length);
+    });
+  };
+
+  const wrap = (token: string, placeholder: string) => {
+    const el = ref.current;
+    if (!el) return;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const sel = value.slice(start, end);
+    const text = sel || placeholder;
+    const out = `${token}${text}${token}`;
+    const next = value.slice(0, start) + out + value.slice(end);
+    onChange(next);
+    window.requestAnimationFrame(() => {
+      el.focus();
+      el.setSelectionRange(start + token.length, start + token.length + text.length);
+    });
+  };
+
+  const insertLink = () => {
+    const el = ref.current;
+    if (!el) return;
+    const selected = value.slice(el.selectionStart, el.selectionEnd);
+    const url = window.prompt(t("admin.news.linkUrl"));
+    if (!url) return;
+    const text = selected || window.prompt(t("admin.news.linkText"), t("admin.news.linkTextDefault")) || t("admin.news.linkTextDefault");
+    insert(`[${text}](${url})`);
+  };
+
+  const insertImage = () => {
+    const url = window.prompt(t("admin.news.mediaUrl"));
+    if (!url) return;
+    const alt = window.prompt(t("admin.news.altText")) || "";
+    insert(`![${alt}](${url})`);
+  };
+
+  const insertAudio = () => {
+    const url = window.prompt(t("admin.news.mediaUrl"));
+    if (url) insert(`{audio:${url}}`);
+  };
+
+  const insertVideo = () => {
+    const url = window.prompt(t("admin.news.mediaUrl"));
+    if (url) insert(`{video:${url}}`);
+  };
+
+  const handleImageUpload = async (file: File | undefined) => {
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      window.alert(t("admin.news.imageTooLarge"));
+      return;
+    }
+    try {
+      const url = await fileToDataUrl(file);
+      insert(`![image](${url})`);
+    } catch {
+      window.alert(t("admin.news.imageTooLarge"));
+    }
+  };
+
+  const ToolButton = ({ onClick, title, children }: { onClick: () => void; title: string; children: React.ReactNode }) => (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      {children}
+    </button>
+  );
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <label className="text-xs font-medium text-muted-foreground">{label}</label>
+      <div className="flex flex-wrap items-center gap-0.5 rounded-lg border border-input bg-transparent px-1 py-1 dark:bg-input/30">
+        <ToolButton onClick={() => wrap("**", t("admin.news.bold"))} title={t("admin.news.bold")}>
+          <Bold className="size-3.5" />
+        </ToolButton>
+        <ToolButton onClick={() => wrap("*", t("admin.news.italic"))} title={t("admin.news.italic")}>
+          <Italic className="size-3.5" />
+        </ToolButton>
+        <ToolButton onClick={insertLink} title={t("admin.news.link")}>
+          <Link2 className="size-3.5" />
+        </ToolButton>
+        <ToolButton onClick={insertImage} title={t("admin.news.addImage")}>
+          <ImageIcon className="size-3.5" />
+        </ToolButton>
+        <ToolButton
+          onClick={() => imageInputRef.current?.click()}
+          title={t("admin.news.upload")}
+        >
+          <ImageUp className="size-3.5" />
+        </ToolButton>
+        <ToolButton onClick={insertAudio} title={t("admin.news.addAudio")}>
+          <Music className="size-3.5" />
+        </ToolButton>
+        <ToolButton onClick={insertVideo} title={t("admin.news.addVideo")}>
+          <Video className="size-3.5" />
+        </ToolButton>
+        <input
+          ref={imageInputRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={(e) => handleImageUpload(e.target.files?.[0])}
+        />
+      </div>
+      <textarea
+        ref={ref}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        rows={7}
+        className="flex w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+      />
+    </div>
+  );
 }
 
 export default function NewsAdminPage() {
@@ -294,25 +443,20 @@ export default function NewsAdminPage() {
                 />
               </div>
             </div>
+            <p className="text-[11px] text-muted-foreground">{t("admin.news.editorHint")}</p>
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">{t("admin.news.contentAr")}</label>
-                <textarea
-                  value={form.content_ar}
-                  onChange={(e) => setForm((f) => ({ ...f, content_ar: e.target.value }))}
-                  rows={6}
-                  className="flex w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">{t("admin.news.contentEn")}</label>
-                <textarea
-                  value={form.content_en}
-                  onChange={(e) => setForm((f) => ({ ...f, content_en: e.target.value }))}
-                  rows={6}
-                  className="flex w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
-                />
-              </div>
+              <RichTextArea
+                value={form.content_ar}
+                onChange={(v) => setForm((f) => ({ ...f, content_ar: v }))}
+                label={t("admin.news.contentAr")}
+                t={t}
+              />
+              <RichTextArea
+                value={form.content_en}
+                onChange={(v) => setForm((f) => ({ ...f, content_en: v }))}
+                label={t("admin.news.contentEn")}
+                t={t}
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-medium text-muted-foreground">{t("admin.news.image")}</label>

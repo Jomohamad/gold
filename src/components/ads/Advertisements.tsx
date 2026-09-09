@@ -1,112 +1,219 @@
-"use client"
+"use client";
 
-import { useState } from "react"
-import Link from "next/link"
-import { Megaphone, ChevronDown, ChevronUp } from "lucide-react"
-import { useGoldPrices } from "@/hooks/use-gold"
-import { useLanguage } from "@/contexts/language-context"
-import type { Announcement } from "@/types"
-import { cn } from "@/lib/utils"
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { Megaphone, ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
+import { useGoldPrices } from "@/hooks/use-gold";
+import { useLanguage } from "@/contexts/language-context";
+import { AdvertisementCard } from "./AdvertisementCard";
+import { cn } from "@/lib/utils";
 
-function isContentAd(ann: Announcement): boolean {
-  return Boolean(
-    (ann.title_ar && ann.title_ar.trim()) ||
-      (ann.title_en && ann.title_en.trim()) ||
-      (ann.content_ar && ann.content_ar.trim()) ||
-      (ann.content_en && ann.content_en.trim())
-  )
-}
+const SLIDE_HEIGHT = "h-60 sm:h-72";
 
-function localized(ann: Announcement, lang: "ar" | "en") {
-  const title = (lang === "ar" ? ann.title_ar : ann.title_en) || ""
-  const content = (lang === "ar" ? ann.content_ar : ann.content_en) || ""
-  return { title, content }
-}
-
-function Banner({
-  ann,
-  lang,
-  compact = false,
-}: {
-  ann: Announcement
-  lang: "ar" | "en"
-  compact?: boolean
-}) {
-  const { title, content } = localized(ann, lang)
-  const clickable = isContentAd(ann)
-  const badge = lang === "ar" ? "إعلان ممول" : "Sponsored"
-
-  const panel = (
-    <div
-      className={cn(
-        "relative h-full w-full overflow-hidden rounded-2xl border border-border/40 bg-card/40 transition-colors",
-        clickable && "group-hover:border-gold/40"
-      )}
-    >
-      {ann.image_url && ann.image_url.trim() ? (
-        <>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={ann.image_url}
-            alt={title || badge}
-            className="h-full w-full object-cover"
-          />
-          <span className="absolute left-3 top-3 rounded-md bg-black/50 px-2 py-0.5 text-[10px] font-semibold text-white backdrop-blur-sm">
-            {badge}
-          </span>
-          {(title || content) && (
-            <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent p-4 pt-10">
-              {title ? (
-                <p className="text-sm font-bold text-white sm:text-base">{title}</p>
-              ) : null}
-              {content ? (
-                <p className="mt-0.5 line-clamp-2 text-xs text-white/85 sm:text-sm">
-                  {content}
-                </p>
-              ) : null}
-            </div>
-          )}
-        </>
-      ) : (
-        <div className="flex h-full flex-col items-center justify-center gap-2 bg-gradient-to-br from-gold/15 to-gold/5 p-6 text-center">
-          <Megaphone className="size-6 text-gold" />
-          {title ? <p className="font-semibold text-foreground">{title}</p> : null}
-          {content ? (
-            <p className="line-clamp-3 text-xs text-muted-foreground sm:text-sm">
-              {content}
-            </p>
-          ) : null}
-          {!title && !content ? (
-            <p className="text-xs text-muted-foreground">
-              {lang === "ar" ? "إعلان" : "Advertisement"}
-            </p>
-          ) : null}
-        </div>
-      )}
-    </div>
-  )
-
-  const wrapper = cn("group", compact ? "h-40" : "h-44 sm:h-56")
-  return clickable ? (
-    <Link href={`/advertisement/${ann.id}`} className={wrapper}>
-      {panel}
-    </Link>
-  ) : (
-    <div className={wrapper}>{panel}</div>
-  )
+function intervalMs(enabled: boolean, settings: Record<string, string>): number {
+  if (!enabled) return 0;
+  const raw = Number(settings.announcements_scroll_interval_value ?? "5");
+  const unit = settings.announcements_scroll_interval_unit === "minutes" ? "minutes" : "seconds";
+  const value = Number.isFinite(raw) && raw > 0 ? raw : 5;
+  return Math.round(value * (unit === "minutes" ? 60_000 : 1_000));
 }
 
 export function Advertisements() {
-  const { data } = useGoldPrices()
-  const { lang, t } = useLanguage()
-  const [expanded, setExpanded] = useState(false)
+  const { data } = useGoldPrices();
+  const { t } = useLanguage();
 
-  const announcements = data?.announcements ?? []
-  if (announcements.length === 0) return null
+  const announcements = data?.announcements ?? [];
+  const settings = data?.settings ?? {};
 
-  const featured = announcements[0]
-  const rest = announcements.slice(1)
-  const hasMore = rest.length > 0
+  const count = announcements.length;
+  const [index, setIndex] = useState(0);
+  const [slideW, setSlideW] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const [restartToken, setRestartToken] = useState(0);
+  const [dragging, setDragging] = useState(false);
+  const [dragOff, setDragOff] = useState(0);
+
+  const indexRef = useRef(0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  const dragStartRef = useRef<number | null>(null);
+  const draggedRef = useRef(false);
+
+  useEffect(() => {
+    indexRef.current = index;
+  }, [index]);
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const update = () => setSlideW(el.clientWidth);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    if (count > 0 && index >= count) setIndex(0);
+  }, [count, index]);
+
+  const goTo = useCallback(
+    (i: number) => {
+      if (count === 0) return;
+      const next = ((i % count) + count) % count;
+      setIndex(next);
+    },
+    [count]
+  );
+
+  const restartTimer = useCallback(() => {
+    setRestartToken((v) => v + 1);
+  }, []);
+
+  const ms = count > 1 ? intervalMs(settings.announcements_scroll_enabled !== "0", settings) : 0;
+
+  useEffect(() => {
+    if (ms <= 0 || count <= 1 || paused) return;
+    const id = setInterval(() => {
+      goTo(indexRef.current + 1);
+    }, ms);
+    return () => clearInterval(id);
+  }, [ms, count, paused, restartToken, goTo]);
+
+  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType === "mouse" && e.button !== 0) return;
+    dragStartRef.current = e.clientX;
+    draggedRef.current = false;
+    setDragOff(0);
+    setDragging(true);
+    restartTimer();
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+
+  const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragStartRef.current === null) return;
+    const dx = e.clientX - dragStartRef.current;
+    setDragOff(dx);
+    if (Math.abs(dx) > 6) draggedRef.current = true;
+  };
+
+  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (dragStartRef.current === null) return;
+    const dx = e.clientX - dragStartRef.current;
+    dragStartRef.current = null;
+    const threshold = Math.max(30, slideW * 0.25);
+    if (Math.abs(dx) >= threshold) {
+      goTo(indexRef.current + (dx > 0 ? -1 : 1));
+    }
+    setDragging(false);
+    setDragOff(0);
+    restartTimer();
+    window.setTimeout(() => {
+      draggedRef.current = false;
+    }, 0);
+  };
+
+  const cancelDrag = () => {
+    dragStartRef.current = null;
+    setDragging(false);
+    setDragOff(0);
+  };
+
+  if (count === 0) return null;
+
+  const x = dragging ? -index * slideW + dragOff : -index * slideW;
+
+  const renderSingle = (
+    <AdvertisementCard ann={announcements[0]} className={SLIDE_HEIGHT} />
+  );
+
+  const renderCarousel = (
+    <div
+      className="relative"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => {
+        setPaused(false);
+        restartTimer();
+      }}
+    >
+      <div
+        ref={containerRef}
+        className="group relative touch-pan-y overflow-hidden rounded-2xl border border-border/40 bg-gold/5"
+      >
+        <div
+          className="flex cursor-grab select-none items-stretch active:cursor-grabbing"
+          style={{
+            transform: `translateX(${x}px)`,
+            transition: dragging || dragOff !== 0 ? "none" : "transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+            willChange: "transform",
+          }}
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
+          onPointerUp={endDrag}
+          onPointerCancel={cancelDrag}
+          onClickCapture={(e) => {
+            if (draggedRef.current) {
+              e.preventDefault();
+              e.stopPropagation();
+            }
+          }}
+        >
+          {announcements.map((ann) => (
+            <div key={ann.id} className={cn("w-full shrink-0 px-1", SLIDE_HEIGHT)}>
+              <AdvertisementCard ann={ann} />
+            </div>
+          ))}
+        </div>
+
+        {count > 1 && (
+          <>
+            <button
+              type="button"
+              aria-label={t("advertisements.prev")}
+              onClick={() => {
+                goTo(indexRef.current - 1);
+                restartTimer();
+              }}
+              className="absolute start-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border/50 bg-black/40 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
+            >
+              <ChevronLeft className="size-4 rtl:rotate-180" />
+            </button>
+            <button
+              type="button"
+              aria-label={t("advertisements.next")}
+              onClick={() => {
+                goTo(indexRef.current + 1);
+                restartTimer();
+              }}
+              className="absolute end-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border/50 bg-black/40 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
+            >
+              <ChevronRight className="size-4 rtl:rotate-180" />
+            </button>
+          </>
+        )}
+      </div>
+
+      {count > 1 && (
+        <div className="mt-2 flex items-center justify-center gap-1.5" role="tablist" aria-label={t("advertisements.title")}>
+          {announcements.map((ann, i) => (
+            <button
+              key={ann.id}
+              type="button"
+              aria-label={`${t("advertisements.title")} ${i + 1}`}
+              aria-current={i === index ? "true" : undefined}
+              onClick={() => {
+                goTo(i);
+                restartTimer();
+              }}
+              className={cn(
+                "h-1.5 rounded-full transition-all",
+                i === index ? "w-5 bg-gold" : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50"
+              )}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
 
   return (
     <section aria-label={t("advertisements.title")} className="space-y-3">
@@ -115,35 +222,18 @@ export function Advertisements() {
           <Megaphone className="size-4 text-gold" />
           {t("advertisements.title")}
         </span>
-        {hasMore && (
-          <button
-            onClick={() => setExpanded((v) => !v)}
+        {count > 1 && (
+          <Link
+            href="/advertisements"
             className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-gold transition-colors hover:bg-gold/10"
           >
-            {expanded ? (
-              <>
-                {t("advertisements.viewLess")}
-                <ChevronUp className="size-3.5" />
-              </>
-            ) : (
-              <>
-                {t("advertisements.viewMore")}
-                <ChevronDown className="size-3.5" />
-              </>
-            )}
-          </button>
+            {t("advertisements.viewMore")}
+            <ArrowRight className="size-3.5 rtl:rotate-180" />
+          </Link>
         )}
       </div>
 
-      {expanded ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {announcements.map((ann) => (
-            <Banner key={ann.id} ann={ann} lang={lang} compact />
-          ))}
-        </div>
-      ) : (
-        <Banner ann={featured} lang={lang} />
-      )}
+      {count > 1 ? renderCarousel : renderSingle}
     </section>
-  )
+  );
 }

@@ -7,8 +7,11 @@ import { Newspaper, Clock, ChevronLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNews } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+import type { GoldNews } from "@/types";
 
 const ITEMS_PER_PAGE = 6;
+
+type PublicArticle = GoldNews & { excerpt_ar?: string; excerpt_en?: string };
 
 const containerVariants = {
   hidden: { opacity: 0 },
@@ -29,7 +32,7 @@ export default function NewsContent() {
   const { lang, t } = useLanguage();
   const locale = lang === "ar" ? "ar-EG" : "en-US";
 
-  const visibleArticles = articles?.slice(0, visibleCount) ?? [];
+  const visibleArticles = (articles as PublicArticle[] | undefined)?.slice(0, visibleCount) ?? [];
   const hasMore = (articles?.length ?? 0) > visibleCount;
 
   function loadMore() {
@@ -77,7 +80,6 @@ export default function NewsContent() {
           <div className="flex flex-col items-center justify-center py-16 text-center text-muted-foreground">
             <Newspaper className="mb-2 size-8 opacity-50" />
             <p className="text-sm">{t("news.empty")}</p>
-            <p className="mt-1 text-xs opacity-70">{t("news.emptyHint")}</p>
           </div>
         )}
 

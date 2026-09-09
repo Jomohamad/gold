@@ -216,7 +216,7 @@ const translations: TranslationDict = {
   "news.back": { ar: "العودة للأخبار", en: "Back to news" },
   "news.source": { ar: "المصدر", en: "Source" },
   "news.readSource": { ar: "زيارة المصدر", en: "Visit source" },
-  "news.empty": { ar: "لا توجد أخبار بعد", en: "No news yet" },
+  "news.empty": { ar: "لا توجد أخبار حالياً", en: "No news available at the moment" },
   "news.emptyHint": { ar: "أضف مقالات إخبارية من لوحة التحكم لتظهر هنا.", en: "Add news articles from the admin panel to display them here." },
 
   // ── Advertisements ──
@@ -225,6 +225,12 @@ const translations: TranslationDict = {
   "advertisements.viewLess": { ar: "عرض أقل", en: "View less" },
   "advertisements.back": { ar: "العودة للرئيسية", en: "Back to home" },
   "advertisements.detailTitle": { ar: "إعلان", en: "Advertisement" },
+  "advertisements.sponsored": { ar: "إعلان ممول", en: "Sponsored" },
+  "advertisements.pageTitle": { ar: "الإعلانات", en: "Advertisements" },
+  "advertisements.pageSubtitle": { ar: "جميع الإعلانات المتاحة حالياً", en: "All currently available advertisements" },
+  "advertisements.empty": { ar: "لا توجد إعلانات حالياً", en: "No advertisements at the moment" },
+  "advertisements.prev": { ar: "الإعلان السابق", en: "Previous advertisement" },
+  "advertisements.next": { ar: "الإعلان التالي", en: "Next advertisement" },
 
   // ── Contact Page ──
   "contact.title": { ar: "تواصل معنا", en: "Contact Us" },
@@ -624,6 +630,18 @@ const translations: TranslationDict = {
   "admin.news.validation.arContent": { ar: "العنوان العربي يتطلب ملخصاً ومحتوى عربيين.", en: "An Arabic title requires Arabic summary and content." },
   "admin.news.validation.enContent": { ar: "العنوان الإنجليزي يتطلب ملخصاً ومحتوى إنجليزيين.", en: "An English title requires English summary and content." },
   "admin.news.viewOnSite": { ar: "عرض في الموقع", en: "View on site" },
+  "admin.news.editorHint": { ar: "استخدم أزرار التنسيق لإضافة روابط وصور وصوت وفيديو داخل المحتوى.", en: "Use the formatting buttons to add links, images, audio and video inside the content." },
+  "admin.news.bold": { ar: "عريض", en: "Bold" },
+  "admin.news.italic": { ar: "مائل", en: "Italic" },
+  "admin.news.link": { ar: "رابط", en: "Link" },
+  "admin.news.linkUrl": { ar: "رابط الوجهة (URL)", en: "Destination URL" },
+  "admin.news.linkText": { ar: "نص الرابط", en: "Link text" },
+  "admin.news.linkTextDefault": { ar: "اضغط هنا", en: "click here" },
+  "admin.news.addImage": { ar: "إدراج صورة", en: "Insert image" },
+  "admin.news.addAudio": { ar: "إدراج صوت", en: "Insert audio" },
+  "admin.news.addVideo": { ar: "إدراج فيديو", en: "Insert video" },
+  "admin.news.mediaUrl": { ar: "الرابط (URL)", en: "URL" },
+  "admin.news.altText": { ar: "نص بديل للصورة (اختياري)", en: "Image alt text (optional)" },
 
   "admin.settings.secIdentity": { ar: "هوية الموقع", en: "Site identity" },
   "admin.settings.secAppearance": { ar: "اللغة والمظهر", en: "Language & appearance" },
