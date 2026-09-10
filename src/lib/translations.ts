@@ -580,6 +580,7 @@ const translations: TranslationDict = {
   "admin.settings.changeFailed": { ar: "فشل تغيير كلمة المرور", en: "Failed to change password" },
 
   "admin.announcements.image": { ar: "صورة الإعلان", en: "Announcement Image" },
+  "admin.announcements.imageRecommended": { ar: "الأبعاد الموصى بها: 1600 × 500 بكسل (16:5)", en: "Recommended size: 1600 × 500 px (16:5)" },
   "admin.announcements.imagePlaceholder": { ar: "رابط صورة (اختياري)", en: "Image URL (optional)" },
   "admin.announcements.uploadOrUrl": { ar: "أدخل رابطاً أو ارفع صورة", en: "Enter a URL or upload an image" },
   "admin.announcements.upload": { ar: "رفع صورة", en: "Upload Image" },

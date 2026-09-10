@@ -58,12 +58,12 @@ export default function AdvertisementDetailClient({ ad }: { ad: AdDetail }) {
 
         <Card className="glass overflow-hidden border-border/50">
           {ad.image_url ? (
-            <div className="relative aspect-[16/9] w-full overflow-hidden bg-muted">
+            <div className="w-full bg-muted">
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img
                 src={ad.image_url}
                 alt={title}
-                className="h-full w-full object-contain"
+                className="mx-auto block h-auto max-w-full"
               />
             </div>
           ) : null}

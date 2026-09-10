@@ -416,6 +416,7 @@ export default function AnnouncementsPage() {
             </div>
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-medium text-muted-foreground">{t("admin.announcements.image")}</label>
+              <p className="text-[11px] text-muted-foreground">{t("admin.announcements.imageRecommended")}</p>
               <div className="flex gap-2">
                 <Input
                   value={form.image_url}
