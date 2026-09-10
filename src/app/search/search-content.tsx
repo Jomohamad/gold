@@ -204,7 +204,7 @@ export default function SearchContent() {
           )}
 
           {hasMounted && focused && recentSearches.length > 0 && !query && (
-            <div className="glass absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-xl border border-border/50 p-2 shadow-lg shadow-black/10">
+            <div className="absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-xl border border-border/60 bg-card/95 p-2 shadow-xl shadow-black/20 backdrop-blur-md">
               <div className="flex items-center justify-between px-2 py-1.5">
                 <h3 className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
                   <Clock className="size-3.5" />

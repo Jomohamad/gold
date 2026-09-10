@@ -38,7 +38,7 @@ const ITALIC_RE = /\*([^*]+)\*/g;
 
 function parseInline(text: string): RichInlineSegment[] {
   const segments: RichInlineSegment[] = [];
-  let rest = text;
+  const rest = text;
   const linkMatch = rest.match(LINK_RE);
   if (linkMatch) {
     const before = rest.slice(0, linkMatch.index);

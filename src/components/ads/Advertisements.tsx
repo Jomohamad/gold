@@ -1,14 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { Megaphone, ChevronLeft, ChevronRight, ArrowRight } from "lucide-react";
 import { useGoldPrices } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
-import { AdvertisementCard } from "./AdvertisementCard";
+import { AdvertisementCard, sortAnnouncements } from "./AdvertisementCard";
 import { cn } from "@/lib/utils";
 
-const SLIDE_HEIGHT = "h-60 sm:h-72";
+const RESTART_DELAY = 800;
 
 function intervalMs(enabled: boolean, settings: Record<string, string>): number {
   if (!enabled) return 0;
@@ -20,145 +20,135 @@ function intervalMs(enabled: boolean, settings: Record<string, string>): number 
 
 export function Advertisements() {
   const { data } = useGoldPrices();
-  const { t } = useLanguage();
+  const { lang, t } = useLanguage();
 
-  const announcements = data?.announcements ?? [];
+  const announcements = useMemo(
+    () => sortAnnouncements(data?.announcements ?? []),
+    [data?.announcements]
+  );
   const settings = data?.settings ?? {};
 
   const count = announcements.length;
   const [index, setIndex] = useState(0);
-  const [slideW, setSlideW] = useState(0);
-  const [paused, setPaused] = useState(false);
   const [restartToken, setRestartToken] = useState(0);
-  const [dragging, setDragging] = useState(false);
-  const [dragOff, setDragOff] = useState(0);
 
+  const viewportRef = useRef<HTMLDivElement>(null);
   const indexRef = useRef(0);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const dragStartRef = useRef<number | null>(null);
-  const draggedRef = useRef(false);
+  const interactingRef = useRef(false);
+  const dragRef = useRef<{ startX: number; startLeft: number } | null>(null);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     indexRef.current = index;
   }, [index]);
 
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
-    const update = () => setSlideW(el.clientWidth);
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(el);
-    return () => ro.disconnect();
+    return () => {
+      if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    };
   }, []);
 
   useEffect(() => {
-    if (count > 0 && index >= count) setIndex(0);
+    if (count > 0 && index >= count) {
+      const el = viewportRef.current;
+      if (el) el.scrollTo({ left: 0 });
+    }
   }, [count, index]);
-
-  const goTo = useCallback(
-    (i: number) => {
-      if (count === 0) return;
-      const next = ((i % count) + count) % count;
-      setIndex(next);
-    },
-    [count]
-  );
 
   const restartTimer = useCallback(() => {
     setRestartToken((v) => v + 1);
   }, []);
 
+  const scrollToIndex = useCallback(
+    (i: number, smooth = true) => {
+      const el = viewportRef.current;
+      if (!el || count === 0) return;
+      const rail = el.firstElementChild;
+      const firstSlide = rail?.children?.[0] as HTMLElement | undefined;
+      const width = firstSlide?.clientWidth ?? el.clientWidth;
+      if (width <= 0) return;
+      const normalized = ((i % count) + count) % count;
+      el.scrollTo({ left: normalized * width, behavior: smooth ? "smooth" : "auto" });
+    },
+    [count]
+  );
+
   const ms = count > 1 ? intervalMs(settings.announcements_scroll_enabled !== "0", settings) : 0;
 
   useEffect(() => {
-    if (ms <= 0 || count <= 1 || paused) return;
+    if (ms <= 0 || count <= 1) return;
     const id = setInterval(() => {
-      goTo(indexRef.current + 1);
+      if (interactingRef.current) return;
+      scrollToIndex(indexRef.current + 1, true);
     }, ms);
     return () => clearInterval(id);
-  }, [ms, count, paused, restartToken, goTo]);
+  }, [ms, count, restartToken, scrollToIndex]);
 
-  const startDrag = (e: React.PointerEvent<HTMLDivElement>) => {
+  const handleScroll = () => {
+    const el = viewportRef.current;
+    if (!el || count === 0) return;
+    const rail = el.firstElementChild;
+    const firstSlide = rail?.children?.[0] as HTMLElement | undefined;
+    const width = firstSlide?.clientWidth ?? el.clientWidth;
+    if (width <= 0) return;
+    const next = Math.round(el.scrollLeft / width);
+    setIndex(Math.min(Math.max(next, 0), count - 1));
+    if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+    restartTimerRef.current = setTimeout(restartTimer, RESTART_DELAY);
+  };
+
+  const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
-    dragStartRef.current = e.clientX;
-    draggedRef.current = false;
-    setDragOff(0);
-    setDragging(true);
-    restartTimer();
-    e.currentTarget.setPointerCapture(e.pointerId);
-  };
-
-  const moveDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (dragStartRef.current === null) return;
-    const dx = e.clientX - dragStartRef.current;
-    setDragOff(dx);
-    if (Math.abs(dx) > 6) draggedRef.current = true;
-  };
-
-  const endDrag = (e: React.PointerEvent<HTMLDivElement>) => {
-    if (dragStartRef.current === null) return;
-    const dx = e.clientX - dragStartRef.current;
-    dragStartRef.current = null;
-    const threshold = Math.max(30, slideW * 0.25);
-    if (Math.abs(dx) >= threshold) {
-      goTo(indexRef.current + (dx > 0 ? -1 : 1));
+    interactingRef.current = true;
+    dragRef.current = {
+      startX: e.clientX,
+      startLeft: viewportRef.current?.scrollLeft ?? 0,
+    };
+    if (e.pointerType === "mouse") {
+      e.currentTarget.setPointerCapture(e.pointerId);
     }
-    setDragging(false);
-    setDragOff(0);
-    restartTimer();
-    window.setTimeout(() => {
-      draggedRef.current = false;
-    }, 0);
   };
 
-  const cancelDrag = () => {
-    dragStartRef.current = null;
-    setDragging(false);
-    setDragOff(0);
+  const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse" || !dragRef.current) return;
+    const el = viewportRef.current;
+    if (!el) return;
+    el.scrollLeft = dragRef.current.startLeft - (e.clientX - dragRef.current.startX);
   };
+
+  useEffect(() => {
+    const endInteraction = () => {
+      dragRef.current = null;
+      interactingRef.current = false;
+      restartTimer();
+    };
+    window.addEventListener("pointerup", endInteraction);
+    window.addEventListener("pointercancel", endInteraction);
+    return () => {
+      window.removeEventListener("pointerup", endInteraction);
+      window.removeEventListener("pointercancel", endInteraction);
+    };
+  }, [restartTimer]);
 
   if (count === 0) return null;
 
-  const x = dragging ? -index * slideW + dragOff : -index * slideW;
+  const safeIndex = count > 1 ? Math.min(index, count - 1) : 0;
 
-  const renderSingle = (
-    <AdvertisementCard ann={announcements[0]} className={SLIDE_HEIGHT} />
-  );
+  const renderSingle = <AdvertisementCard ann={announcements[0]} />;
 
   const renderCarousel = (
-    <div
-      className="relative"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => {
-        setPaused(false);
-        restartTimer();
-      }}
-    >
+    <div className="relative">
       <div
-        ref={containerRef}
-        className="group relative touch-pan-y overflow-hidden rounded-2xl border border-border/40 bg-gold/5"
+        ref={viewportRef}
+        dir="ltr"
+        className="group scrollbar-none relative snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl border border-border/40 bg-gold/5"
+        onScroll={handleScroll}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
       >
-        <div
-          className="flex cursor-grab select-none items-stretch active:cursor-grabbing"
-          style={{
-            transform: `translateX(${x}px)`,
-            transition: dragging || dragOff !== 0 ? "none" : "transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94)",
-            willChange: "transform",
-          }}
-          onPointerDown={startDrag}
-          onPointerMove={moveDrag}
-          onPointerUp={endDrag}
-          onPointerCancel={cancelDrag}
-          onClickCapture={(e) => {
-            if (draggedRef.current) {
-              e.preventDefault();
-              e.stopPropagation();
-            }
-          }}
-        >
+        <div className="flex items-start">
           {announcements.map((ann) => (
-            <div key={ann.id} className={cn("w-full shrink-0 px-1", SLIDE_HEIGHT)}>
+            <div key={ann.id} dir={lang} className="w-full shrink-0 snap-start px-1">
               <AdvertisementCard ann={ann} />
             </div>
           ))}
@@ -170,7 +160,7 @@ export function Advertisements() {
               type="button"
               aria-label={t("advertisements.prev")}
               onClick={() => {
-                goTo(indexRef.current - 1);
+                scrollToIndex(indexRef.current - 1, true);
                 restartTimer();
               }}
               className="absolute start-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border/50 bg-black/40 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
@@ -181,7 +171,7 @@ export function Advertisements() {
               type="button"
               aria-label={t("advertisements.next")}
               onClick={() => {
-                goTo(indexRef.current + 1);
+                scrollToIndex(indexRef.current + 1, true);
                 restartTimer();
               }}
               className="absolute end-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border/50 bg-black/40 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
@@ -199,14 +189,14 @@ export function Advertisements() {
               key={ann.id}
               type="button"
               aria-label={`${t("advertisements.title")} ${i + 1}`}
-              aria-current={i === index ? "true" : undefined}
+              aria-current={i === safeIndex ? "true" : undefined}
               onClick={() => {
-                goTo(i);
+                scrollToIndex(i, true);
                 restartTimer();
               }}
               className={cn(
                 "h-1.5 rounded-full transition-all",
-                i === index ? "w-5 bg-gold" : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50"
+                i === safeIndex ? "w-5 bg-gold" : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50"
               )}
             />
           ))}

@@ -27,6 +27,16 @@ export function localizedContent(ann: Announcement, lang: "ar" | "en"): string {
     "";
 }
 
+export function sortAnnouncements(list: Announcement[]): Announcement[] {
+  return [...list].sort((a, b) => {
+    const priority = (Number(a.priority) || 0) - (Number(b.priority) || 0);
+    if (priority !== 0) return priority;
+    const created = (a.created_at || "").localeCompare(b.created_at || "");
+    if (created !== 0) return created;
+    return a.id - b.id;
+  });
+}
+
 export function SponsoredLabel({ className }: { className?: string }) {
   const { t } = useLanguage();
   return (
@@ -52,55 +62,28 @@ export function AdvertisementCard({
   const { lang } = useLanguage();
   const clickable = isContentAd(ann);
   const title = localizedTitle(ann, lang);
-  const content = localizedContent(ann, lang);
+  const alt = title || (lang === "ar" ? "إعلان" : "Advertisement");
   const hasImage = Boolean(ann.image_url && ann.image_url.trim());
 
   const panel = (
-    <div
-      className={cn(
-        "flex h-full w-full flex-col overflow-hidden rounded-2xl border border-border/40 bg-card/40 transition-colors",
-        clickable && "group-hover:border-gold/40"
-      )}
-    >
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-border/40 bg-card/40 transition-colors">
       {hasImage ? (
-        <div
-          className={cn(
-            "relative w-full shrink-0 overflow-hidden bg-muted",
-            clickable ? "h-36 sm:h-40" : "min-h-0 flex-1"
-          )}
-        >
+        <div className="relative w-full overflow-hidden bg-muted">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={ann.image_url as string}
-            alt={title || (lang === "ar" ? "إعلان" : "Advertisement")}
-            className="h-full w-full object-cover"
+            alt={alt}
+            className="block h-auto w-full"
           />
         </div>
       ) : (
-        <div className="flex h-24 shrink-0 items-center justify-center bg-gold/10">
+        <div className="flex aspect-[4/3] w-full items-center justify-center bg-gold/10">
           <Megaphone className="size-6 text-gold" />
         </div>
       )}
-
-      {clickable ? (
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-1 p-4">
-          {title ? (
-            <p className="truncate text-sm font-semibold text-foreground">{title}</p>
-          ) : null}
-          {content ? (
-            <p className="line-clamp-3 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-              {content}
-            </p>
-          ) : null}
-          <div className="mt-auto flex items-center justify-between gap-2 pt-2">
-            <SponsoredLabel />
-          </div>
-        </div>
-      ) : (
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/40 bg-card/60 px-4 py-2">
-          <SponsoredLabel />
-        </div>
-      )}
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/40 bg-card/60 px-4 py-2">
+        <SponsoredLabel />
+      </div>
     </div>
   );
 

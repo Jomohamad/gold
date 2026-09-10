@@ -75,6 +75,28 @@ function fileToDataUrl(file: File, maxWidth = 1200): Promise<string> {
   });
 }
 
+function ToolButton({
+  onClick,
+  title,
+  children,
+}: {
+  onClick: () => void;
+  title: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      title={title}
+      aria-label={title}
+      className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+    >
+      {children}
+    </button>
+  );
+}
+
 function RichTextArea({
   value,
   onChange,
@@ -158,18 +180,6 @@ function RichTextArea({
       window.alert(t("admin.news.imageTooLarge"));
     }
   };
-
-  const ToolButton = ({ onClick, title, children }: { onClick: () => void; title: string; children: React.ReactNode }) => (
-    <button
-      type="button"
-      onClick={onClick}
-      title={title}
-      aria-label={title}
-      className="flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-    >
-      {children}
-    </button>
-  );
 
   return (
     <div className="flex flex-col gap-1.5">

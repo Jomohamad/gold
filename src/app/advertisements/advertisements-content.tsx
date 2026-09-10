@@ -1,11 +1,12 @@
 "use client";
 
+import { useMemo } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { Megaphone } from "lucide-react";
 import { useGoldPrices } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
-import { AdvertisementCard } from "@/components/ads/AdvertisementCard";
+import { AdvertisementCard, sortAnnouncements } from "@/components/ads/AdvertisementCard";
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -13,7 +14,10 @@ export default function AdvertisementsContent() {
   const { data } = useGoldPrices();
   const { t } = useLanguage();
 
-  const announcements = data?.announcements ?? [];
+  const announcements = useMemo(
+    () => sortAnnouncements(data?.announcements ?? []),
+    [data?.announcements]
+  );
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -45,7 +49,7 @@ export default function AdvertisementsContent() {
           <motion.div
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
-            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid items-start gap-4 sm:grid-cols-2 lg:grid-cols-3"
           >
             {announcements.map((ann, i) => (
               <motion.div
@@ -54,7 +58,7 @@ export default function AdvertisementsContent() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.05 }}
               >
-                <AdvertisementCard ann={ann} className="h-72" />
+                <AdvertisementCard ann={ann} />
               </motion.div>
             ))}
           </motion.div>
