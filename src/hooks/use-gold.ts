@@ -512,7 +512,7 @@ export function useAdminStores() {
   });
 
   const createStore = useMutation({
-    mutationFn: async (store: Omit<Store, "id" | "created_at" | "updated_at">) => {
+    mutationFn: async (store: Partial<Omit<Store, "id" | "created_at" | "updated_at">>) => {
       const { data } = await api.post("/admin/stores", store);
       return data;
     },

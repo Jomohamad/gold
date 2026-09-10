@@ -1,8 +1,23 @@
 ﻿"use client";
 
 import { useState, useEffect } from "react";
-import { motion } from "framer-motion";
-import { Settings, Loader2, Save, Lock, Eye, EyeOff } from "lucide-react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  Loader2,
+  Save,
+  Lock,
+  Eye,
+  EyeOff,
+  Globe,
+  Palette,
+  Search,
+  Wrench,
+  Megaphone,
+  TrendingUp,
+  Coins,
+  Home,
+  ChevronDown,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -12,22 +27,65 @@ import api from "@/lib/api";
 import toast from "react-hot-toast";
 
 function Section({
+  id,
+  icon: Icon,
   label,
   description,
+  collapsed,
+  onToggle,
   children,
 }: {
+  id: string;
+  icon: React.ComponentType<{ className?: string }>;
   label: string;
   description?: string;
+  collapsed: boolean;
+  onToggle: () => void;
   children: React.ReactNode;
 }) {
   return (
-    <section className="flex flex-col gap-4 rounded-lg border border-border/40 bg-card/40 p-4 sm:p-5">
-      <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-foreground">{label}</h3>
-        {description && <p className="text-xs text-muted-foreground">{description}</p>}
-      </div>
-      <div className="flex flex-col gap-4">{children}</div>
-    </section>
+    <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={!collapsed}
+        aria-controls={`settings-section-${id}`}
+        className="flex w-full items-center justify-between gap-3 p-4 text-start sm:p-5"
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#FBBF24]/10">
+            <Icon className="size-4 text-[#FBBF24]" />
+          </div>
+          <div className="space-y-0.5">
+            <h3 className="text-sm font-semibold text-foreground">{label}</h3>
+            {description && <p className="text-xs text-muted-foreground">{description}</p>}
+          </div>
+        </div>
+        <ChevronDown
+          className={
+            "size-4 shrink-0 text-muted-foreground transition-transform duration-200 " +
+            (collapsed ? "" : "rotate-180")
+          }
+        />
+      </button>
+      <AnimatePresence initial={false}>
+        {!collapsed && (
+          <motion.div
+            id={`settings-section-${id}`}
+            key="content"
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: "auto", opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            transition={{ duration: 0.2, ease: "easeInOut" }}
+            className="overflow-hidden"
+          >
+            <div className="flex flex-col gap-4 border-t border-border/50 px-5 pb-5 pt-4">
+              {children}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </Card>
   );
 }
 
@@ -77,7 +135,20 @@ export default function SettingsPage() {
   const { data: settings, isLoading, updateSettings } = useAdminSettings();
   const [form, setForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
+    identity: false,
+    appearance: false,
+    seo: false,
+    maintenance: false,
+    announcements: false,
+    ticker: false,
+    prices: false,
+    homepage: false,
+  });
   const { t } = useLanguage();
+
+  const toggleSection = (id: string) =>
+    setCollapsed((c) => ({ ...c, [id]: !c[id] }));
 
   const durationUnits = [
     { value: "seconds", label: t("admin.settings.unitSeconds") },
@@ -126,17 +197,14 @@ export default function SettingsPage() {
         <p className="text-sm text-muted-foreground">{t("admin.settings.subtitle")}</p>
       </div>
 
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm">
-            <Settings className="size-4 text-[#FBBF24]" />
-            {t("admin.settings.siteSettings")}
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-6">
+      <div className="flex flex-col gap-4">
           <Section
+            id="identity"
+            icon={Globe}
             label={t("admin.settings.secIdentity")}
             description={t("admin.settings.descIdentity")}
+            collapsed={collapsed.identity}
+            onToggle={() => toggleSection("identity")}
           >
             <Field label={t("admin.settings.siteTitle")}>
               <Input
@@ -163,8 +231,12 @@ export default function SettingsPage() {
           </Section>
 
           <Section
+            id="appearance"
+            icon={Palette}
             label={t("admin.settings.secAppearance")}
             description={t("admin.settings.descAppearance")}
+            collapsed={collapsed.appearance}
+            onToggle={() => toggleSection("appearance")}
           >
             <Field label={t("admin.settings.defaultLanguage")}>
               <Select
@@ -189,8 +261,12 @@ export default function SettingsPage() {
           </Section>
 
           <Section
+            id="seo"
+            icon={Search}
             label={t("admin.settings.secSeo")}
             description={t("admin.settings.descSeo")}
+            collapsed={collapsed.seo}
+            onToggle={() => toggleSection("seo")}
           >
             <Field
               label={t("admin.settings.robotsNoindex")}
@@ -215,8 +291,12 @@ export default function SettingsPage() {
           </Section>
 
           <Section
+            id="maintenance"
+            icon={Wrench}
             label={t("admin.settings.secMaintenance")}
             description={t("admin.settings.descMaintenance")}
+            collapsed={collapsed.maintenance}
+            onToggle={() => toggleSection("maintenance")}
           >
             <Field
               label={t("admin.settings.maintenanceCountdownDirection")}
@@ -276,8 +356,12 @@ export default function SettingsPage() {
           </Section>
 
           <Section
+            id="announcements"
+            icon={Megaphone}
             label={t("admin.settings.secAnnouncements")}
             description={t("admin.settings.descAnnouncements")}
+            collapsed={collapsed.announcements}
+            onToggle={() => toggleSection("announcements")}
           >
             <Field label={t("admin.announcements.scrollEnabled")}>
               <Select
@@ -313,8 +397,12 @@ export default function SettingsPage() {
           </Section>
 
           <Section
+            id="ticker"
+            icon={TrendingUp}
             label={t("admin.settings.secTicker")}
             description={t("admin.settings.descTicker")}
+            collapsed={collapsed.ticker}
+            onToggle={() => toggleSection("ticker")}
           >
             <Field label={t("admin.settings.tickerEnabled")}>
               <Select
@@ -389,8 +477,12 @@ export default function SettingsPage() {
           </Section>
 
           <Section
+            id="prices"
+            icon={Coins}
             label={t("admin.settings.secPrices")}
             description={t("admin.settings.descPrices")}
+            collapsed={collapsed.prices}
+            onToggle={() => toggleSection("prices")}
           >
             <Field label={t("admin.settings.priceRefresh")} hint={t("admin.settings.priceRefreshHint")}>
               <Input
@@ -405,8 +497,12 @@ export default function SettingsPage() {
           </Section>
 
           <Section
+            id="homepage"
+            icon={Home}
             label={t("admin.settings.secHomepage")}
             description={t("admin.settings.descHomepage")}
+            collapsed={collapsed.homepage}
+            onToggle={() => toggleSection("homepage")}
           >
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label={t("admin.settings.homeShowAds")}>
@@ -455,7 +551,7 @@ export default function SettingsPage() {
           {Object.keys(form).length === 0 && (
             <p className="text-sm text-muted-foreground">{t("admin.settings.empty")}</p>
           )}
-          <div className="pt-2">
+          <div className="flex flex-col items-start gap-2">
             <Button
               onClick={handleSave}
               disabled={saving || updateSettings.isPending}
@@ -469,8 +565,7 @@ export default function SettingsPage() {
               {t("admin.settings.save")}
             </Button>
           </div>
-        </CardContent>
-      </Card>
+        </div>
 
       <ChangePassword />
     </motion.div>

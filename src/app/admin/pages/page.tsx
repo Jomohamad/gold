@@ -17,17 +17,18 @@ function PageToggle({ def, enabled, onToggle }: { def: PageDef; enabled: boolean
       role="switch"
       aria-checked={enabled}
       onClick={onToggle}
-      className={
-        "relative inline-flex h-6 w-11 items-center rounded-full transition-colors " +
-        (enabled ? "bg-[#FBBF24]" : "bg-muted border border-border/50")
-      }
-      title={def.togglable ? undefined : "Always visible"}
       disabled={!def.togglable}
+      title={def.togglable ? undefined : "Always visible"}
+      className={
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 " +
+        (enabled ? "bg-emerald-500" : "bg-muted border border-border/50") +
+        (def.togglable ? "" : " cursor-not-allowed opacity-40")
+      }
     >
       <span
         className={
-          "inline-block size-4 transform rounded-full bg-white shadow transition-transform " +
-          (enabled ? "translate-x-5" : "translate-x-1")
+          "absolute start-1 top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform duration-200 " +
+          (enabled ? "ltr:translate-x-5 rtl:-translate-x-5" : "translate-x-0")
         }
       />
     </button>

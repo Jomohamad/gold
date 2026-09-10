@@ -41,8 +41,8 @@ const navLinks = [
   { href: "/news", key: "nav.news", icon: Newspaper, slug: "news" },
   { href: "/compare", key: "nav.compare", icon: GitCompareArrows, slug: "compare" },
   { href: "/currency", key: "nav.currency", icon: Globe, slug: "currency" },
-  { href: "/search", key: "nav.search", icon: Search, slug: "search" },
   { href: "/store", key: "nav.store", icon: Store, slug: "store" },
+  { href: "/search", key: "nav.search", icon: Search, slug: "search" },
 ]
 
 export function Navbar() {

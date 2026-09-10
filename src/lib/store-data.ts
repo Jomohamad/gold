@@ -52,7 +52,7 @@ export async function getStoresData(onlyId?: number): Promise<StoreView[]> {
 
   const idFilter = onlyId ? `AND id = ${Number(onlyId)}` : "";
   const storesResult = await db.execute(
-    `SELECT * FROM stores WHERE is_active = 1 ${idFilter} ORDER BY sort_order ASC, name_en ASC`
+    `SELECT * FROM stores WHERE is_active = 1 ${idFilter} ORDER BY sort_order ASC, id ASC`
   );
   const storeIds = storesResult.rows.map((r) => Number(r.id));
 

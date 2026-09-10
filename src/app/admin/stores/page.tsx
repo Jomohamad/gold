@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Plus,
@@ -9,6 +9,7 @@ import {
   Store,
   Loader2,
   Package,
+  ImageUp,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
@@ -32,8 +33,33 @@ const EMPTY_FORM = {
   description_ar: "",
   description_en: "",
   is_active: 1,
-  sort_order: 0,
 };
+
+function fileToDataUrl(file: File, maxWidth = 1200): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, maxWidth / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          reject(new Error("canvas unsupported"));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = () => reject(new Error("invalid image"));
+      img.src = reader.result as string;
+    };
+    reader.onerror = () => reject(new Error("read failed"));
+    reader.readAsDataURL(file);
+  });
+}
 
 interface StoreRow {
   id: number;
@@ -53,12 +79,17 @@ export default function AdminStoresPage() {
   const [editing, setEditing] = useState<StoreRow | null>(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
+  const [imageError, setImageError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const { t } = useLanguage();
 
   const openAdd = () => {
     setEditing(null);
     setForm(EMPTY_FORM);
+    setImageBusy(false);
+    setImageError("");
     setShowForm(true);
   };
 
@@ -71,9 +102,28 @@ export default function AdminStoresPage() {
       description_ar: s.description_ar,
       description_en: s.description_en,
       is_active: s.is_active,
-      sort_order: s.sort_order,
     });
+    setImageBusy(false);
+    setImageError("");
     setShowForm(true);
+  };
+
+  const handleImageFile = async (file: File | undefined) => {
+    if (!file) return;
+    setImageError("");
+    if (file.size > 5 * 1024 * 1024) {
+      setImageError(t("admin.stores.imageTooLarge"));
+      return;
+    }
+    setImageBusy(true);
+    try {
+      const url = await fileToDataUrl(file);
+      setForm((f) => ({ ...f, image_url: url }));
+    } catch {
+      setImageError(t("admin.stores.imageTooLarge"));
+    } finally {
+      setImageBusy(false);
+    }
   };
 
   const handleSubmit = () => {
@@ -223,13 +273,50 @@ export default function AdminStoresPage() {
               </div>
             </div>
             <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground">{t("admin.stores.imageUrl")}</label>
-              <Input
-                value={form.image_url}
-                onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
-                placeholder="https://..."
-                className="h-9"
-              />
+              <label className="text-xs font-medium text-muted-foreground">{t("admin.stores.image")}</label>
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={imageBusy}
+                  onClick={() => fileInputRef.current?.click()}
+                  className="gap-1 text-xs"
+                >
+                  {imageBusy ? (
+                    <Loader2 className="size-3.5 animate-spin" />
+                  ) : (
+                    <ImageUp className="size-3.5" />
+                  )}
+                  {imageBusy ? t("admin.stores.uploading") : t("admin.stores.upload")}
+                </Button>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/*"
+                  className="hidden"
+                  onChange={(e) => handleImageFile(e.target.files?.[0])}
+                />
+              </div>
+              {form.image_url ? (
+                <div className="relative mt-1 inline-flex w-fit overflow-hidden rounded-lg border border-border/50">
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src={form.image_url}
+                    alt={t("admin.stores.image")}
+                    className="h-16 w-24 object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setForm((f) => ({ ...f, image_url: "" }))}
+                    aria-label={t("admin.stores.removeImage")}
+                    className="absolute end-1 top-1 rounded bg-black/60 px-1.5 py-0.5 text-[10px] text-white hover:bg-black/80"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ) : null}
+              {imageError && <p className="text-xs text-destructive">{imageError}</p>}
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="flex flex-col gap-1.5">
@@ -251,17 +338,7 @@ export default function AdminStoresPage() {
                 />
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">{t("admin.sections.sortOrder")}</label>
-                <Input
-                  type="number"
-                  value={form.sort_order}
-                  onChange={(e) => setForm((f) => ({ ...f, sort_order: Number(e.target.value) }))}
-                  className="h-9"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
+            <div className="flex flex-col gap-1.5">
                 <label className="text-xs font-medium text-muted-foreground">{t("admin.common.status")}</label>
                 <select
                   value={form.is_active}
@@ -272,7 +349,6 @@ export default function AdminStoresPage() {
                   <option value={0}>{t("admin.common.inactive")}</option>
                 </select>
               </div>
-            </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setShowForm(false)}>
