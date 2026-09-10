@@ -4,6 +4,8 @@ import Link from "next/link"
 import { Coins, Globe } from "lucide-react"
 import { X } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
+import { useGoldPrices } from "@/hooks/use-gold"
+import { pageEnabled } from "@/lib/pages"
 
 const socialLinks = [
   { platform: "Instagram", href: "https://www.instagram.com/im_notxyter?igsh=azJmZXN0cnZ1YWdz", icon: Globe },
@@ -12,15 +14,21 @@ const socialLinks = [
 
 export function Footer() {
   const { lang, t } = useLanguage()
+  const { data } = useGoldPrices()
 
-  const quickLinks = [
-    { href: "/", label: t("nav.home") },
-    { href: "/charts", label: t("nav.charts") },
-    { href: "/calculators", label: t("nav.calculators") },
-    { href: "/news", label: t("nav.news") },
-    { href: "/compare", label: t("nav.compare") },
-    { href: "/currency", label: t("nav.currency") },
+  const quickLinkDefs = [
+    { href: "/", slug: "home" },
+    { href: "/charts", slug: "charts" },
+    { href: "/calculators", slug: "calculators" },
+    { href: "/news", slug: "news" },
+    { href: "/compare", slug: "compare" },
+    { href: "/currency", slug: "currency" },
+    { href: "/store", slug: "store" },
   ]
+
+  const quickLinks = quickLinkDefs
+    .filter((def) => pageEnabled(data?.settings, def.slug))
+    .map((def) => ({ href: def.href, label: t(`nav.${def.slug}`) }))
 
   const legalLinks = [
     { href: "/privacy", label: lang === "ar" ? "سياسة الخصوصية" : "Privacy Policy" },

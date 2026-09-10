@@ -19,6 +19,11 @@ export default function Home() {
   const { lang, t } = useLanguage()
   const prices = data?.prices ?? []
   const locale = lang === "ar" ? "ar-EG" : "en-US"
+  const s = data?.settings
+  const showAds = (s?.home_show_ads ?? "1") !== "0"
+  const showPrices = (s?.home_show_prices ?? "1") !== "0"
+  const showQuickTools = (s?.home_show_quick_tools ?? "1") !== "0"
+  const showInfoSections = (s?.home_show_info_sections ?? "1") !== "0"
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -28,8 +33,10 @@ export default function Home() {
         transition={{ duration: 0.5 }}
         className="space-y-8"
       >
-        <Advertisements />
+        {showAds && <Advertisements />}
 
+        {showPrices && (
+          <>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
             <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
@@ -243,12 +250,14 @@ export default function Home() {
             </Card>
           </>
         )}
+          </>
+        )}
 
-        <HomeQuickTools />
+        {showQuickTools && <HomeQuickTools />}
 
-        <HomeInfoSections />
+        {showInfoSections && <HomeInfoSections />}
 
-        {data?.lastUpdate && (
+        {showPrices && data?.lastUpdate && (
           <p className="flex items-center justify-center gap-2 text-center text-xs font-medium text-muted-foreground">
             <span
               aria-hidden

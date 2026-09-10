@@ -12,6 +12,8 @@ import type {
   Section,
   Translation,
   HomepageBlock,
+  Store,
+  StoreProduct,
 } from "@/types";
 
 interface PricesApiResponse {
@@ -496,4 +498,90 @@ export function useAdminSettings() {
   });
 
   return { ...settings, updateSettings };
+}
+
+export function useAdminStores() {
+  const queryClient = useQueryClient();
+
+  const stores = useQuery({
+    queryKey: ["admin", "stores"],
+    queryFn: async () => {
+      const { data } = await api.get("/admin/stores");
+      return data.stores as Array<Store & { product_count: number }>;
+    },
+  });
+
+  const createStore = useMutation({
+    mutationFn: async (store: Omit<Store, "id" | "created_at" | "updated_at">) => {
+      const { data } = await api.post("/admin/stores", store);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "stores"] });
+    },
+  });
+
+  const updateStore = useMutation({
+    mutationFn: async ({ id, updates }: { id: number; updates: Partial<Store> }) => {
+      const { data } = await api.put("/admin/stores", { id, ...updates });
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "stores"] });
+    },
+  });
+
+  const deleteStore = useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await api.delete(`/admin/stores?id=${id}`);
+      return data;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["admin", "stores"] });
+    },
+  });
+
+  return { ...stores, createStore, updateStore, deleteStore };
+}
+
+export function useAdminStoreProducts(storeId: number | null) {
+  const queryClient = useQueryClient();
+
+  const products = useQuery({
+    queryKey: ["admin", "stores", "products", storeId],
+    queryFn: async () => {
+      const { data } = await api.get(`/admin/stores/products?store_id=${storeId}`);
+      return data.products as StoreProduct[];
+    },
+    enabled: !!storeId,
+  });
+
+  const invalidate = () =>
+    queryClient.invalidateQueries({ queryKey: ["admin", "stores", "products", storeId] });
+
+  const createProduct = useMutation({
+    mutationFn: async (product: Omit<StoreProduct, "id" | "created_at" | "updated_at">) => {
+      const { data } = await api.post("/admin/stores/products", product);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+
+  const updateProduct = useMutation({
+    mutationFn: async ({ id, updates }: { id: number; updates: Partial<StoreProduct> }) => {
+      const { data } = await api.put("/admin/stores/products", { id, ...updates });
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+
+  const deleteProduct = useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await api.delete(`/admin/stores/products?id=${id}`);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+
+  return { ...products, createProduct, updateProduct, deleteProduct };
 }

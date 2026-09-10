@@ -171,6 +171,40 @@ export async function initDb(): Promise<void> {
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
 
+  await db.execute(`CREATE TABLE IF NOT EXISTS stores (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name_ar TEXT NOT NULL DEFAULT '',
+    name_en TEXT NOT NULL DEFAULT '',
+    image_url TEXT NOT NULL DEFAULT '',
+    description_ar TEXT NOT NULL DEFAULT '',
+    description_en TEXT NOT NULL DEFAULT '',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS store_products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    store_id INTEGER NOT NULL,
+    name_ar TEXT NOT NULL DEFAULT '',
+    name_en TEXT NOT NULL DEFAULT '',
+    description_ar TEXT NOT NULL DEFAULT '',
+    description_en TEXT NOT NULL DEFAULT '',
+    image_url TEXT NOT NULL DEFAULT '',
+    category_ar TEXT NOT NULL DEFAULT '',
+    category_en TEXT NOT NULL DEFAULT '',
+    price_type TEXT NOT NULL DEFAULT 'manual',
+    price REAL NOT NULL DEFAULT 0,
+    gold_karat TEXT NOT NULL DEFAULT '',
+    gold_amount REAL NOT NULL DEFAULT 0,
+    gold_markup_percent REAL NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
   try {
     await db.execute("ALTER TABLE gold_prices ADD COLUMN is_active INTEGER NOT NULL DEFAULT 1");
   } catch {}
@@ -245,6 +279,22 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   ticker_speed_value: "30",
   ticker_content_mode: "prices",
   ticker_custom_text: "",
+  home_show_prices: "1",
+  home_show_ads: "1",
+  home_show_quick_tools: "1",
+  home_show_info_sections: "1",
+  calculator_gold_enabled: "1",
+  calculator_manufacturing_enabled: "1",
+  calculator_used_enabled: "1",
+  calculator_investment_enabled: "1",
+  calculator_weight_enabled: "1",
+  page_charts_enabled: "1",
+  page_calculators_enabled: "1",
+  page_news_enabled: "1",
+  page_compare_enabled: "1",
+  page_currency_enabled: "1",
+  page_search_enabled: "1",
+  page_store_enabled: "1",
 };
 
 export async function expireTransientSettings(db: LibsqlClient): Promise<void> {

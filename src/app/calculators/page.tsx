@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getDb, initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
+import { CALCULATORS, calculatorEnabled } from "@/lib/calculators";
 import CalculatorsPageContent from "./calculators-page-content";
 
 export const dynamic = "force-dynamic";
@@ -48,5 +49,18 @@ async function getPrices() {
 
 export default async function CalculatorsPage() {
   const prices = await getPrices();
-  return <CalculatorsPageContent prices={prices} />;
+  const settingsMap: Record<string, string> = {};
+  try {
+    const db = getDb();
+    const settingsResult = await db.execute("SELECT * FROM settings");
+    settingsResult.rows.forEach((row: Record<string, unknown>) => {
+      settingsMap[row.key as string] = String(row.value);
+    });
+  } catch (error) {
+    console.error("[calculators/getSettings] Error:", (error as Error).message);
+  }
+  const enabledSlugs = CALCULATORS.filter((c) => calculatorEnabled(settingsMap, c.slug)).map(
+    (c) => c.slug
+  );
+  return <CalculatorsPageContent prices={prices} enabledSlugs={enabledSlugs} />;
 }

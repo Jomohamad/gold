@@ -19,6 +19,9 @@ import {
   Eye,
   EyeOff,
   Globe,
+  FileText,
+  Calculator,
+  Store,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,14 +31,38 @@ import { useLanguage } from "@/contexts/language-context";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { cn } from "@/lib/utils";
 
-const NAV_ITEMS = [
-  { href: "/admin/prices", labelKey: "admin.nav.prices", icon: DollarSign },
-  { href: "/admin/announcements", labelKey: "admin.nav.announcements", icon: Megaphone },
-  { href: "/admin/news", labelKey: "admin.nav.news", icon: Newspaper },
-  { href: "/admin/sections", labelKey: "admin.nav.sections", icon: LayoutGrid },
-  { href: "/admin/translations", labelKey: "admin.nav.translations", icon: Languages },
-  { href: "/admin/blocks", labelKey: "admin.nav.blocks", icon: Puzzle },
-  { href: "/admin/settings", labelKey: "admin.nav.settings", icon: Settings },
+const NAV_GROUPS = [
+  {
+    labelKey: "admin.nav.groupContent",
+    items: [
+      { href: "/admin/announcements", labelKey: "admin.nav.announcements", icon: Megaphone },
+      { href: "/admin/news", labelKey: "admin.nav.news", icon: Newspaper },
+      { href: "/admin/sections", labelKey: "admin.nav.sections", icon: LayoutGrid },
+      { href: "/admin/blocks", labelKey: "admin.nav.blocks", icon: Puzzle },
+    ],
+  },
+  {
+    labelKey: "admin.nav.groupPages",
+    items: [
+      { href: "/admin/pages", labelKey: "admin.nav.pages", icon: FileText },
+      { href: "/admin/calculators", labelKey: "admin.nav.calculators", icon: Calculator },
+    ],
+  },
+  {
+    labelKey: "admin.nav.groupStore",
+    items: [{ href: "/admin/stores", labelKey: "admin.nav.stores", icon: Store }],
+  },
+  {
+    labelKey: "admin.nav.groupPrices",
+    items: [{ href: "/admin/prices", labelKey: "admin.nav.prices", icon: DollarSign }],
+  },
+  {
+    labelKey: "admin.nav.groupManagement",
+    items: [
+      { href: "/admin/translations", labelKey: "admin.nav.translations", icon: Languages },
+      { href: "/admin/settings", labelKey: "admin.nav.settings", icon: Settings },
+    ],
+  },
 ];
 
 export default function AdminLayout({
@@ -264,41 +291,50 @@ function Sidebar({
         </Button>
       </div>
 
-      <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
-        <Link
-          href="/admin"
-          onClick={onClose}
-          className={cn(
-            "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-            pathname === "/admin"
-              ? "bg-[#FBBF24]/10 text-[#FBBF24]"
-              : "text-muted-foreground hover:bg-muted hover:text-foreground"
-          )}
-        >
-          <Shield className="size-4" />
-          {t("admin.nav.dashboard")}
-        </Link>
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = pathname.startsWith(item.href);
-          return (
-            <Link
-              key={item.href}
-              href={item.href}
-              onClick={onClose}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                active
-                  ? "bg-[#FBBF24]/10 text-[#FBBF24]"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
-            >
-              <Icon className="size-4" />
-              {t(item.labelKey)}
-            </Link>
-          );
-        })}
-      </nav>
+<nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
+          <Link
+            href="/admin"
+            onClick={onClose}
+            className={cn(
+              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+              pathname === "/admin"
+                ? "bg-[#FBBF24]/10 text-[#FBBF24]"
+                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+            )}
+          >
+            <Shield className="size-4" />
+            {t("admin.nav.dashboard")}
+          </Link>
+          {NAV_GROUPS.map((group) => (
+            <div key={group.labelKey} className="pt-3">
+              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">
+                {t(group.labelKey)}
+              </p>
+              <div className="space-y-1">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = pathname.startsWith(item.href);
+                  return (
+                    <Link
+                      key={item.href}
+                      href={item.href}
+                      onClick={onClose}
+                      className={cn(
+                        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                        active
+                          ? "bg-[#FBBF24]/10 text-[#FBBF24]"
+                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                      )}
+                    >
+                      <Icon className="size-4" />
+                      {t(item.labelKey)}
+                    </Link>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </nav>
 
       <div className="border-t border-border p-3">
         <button

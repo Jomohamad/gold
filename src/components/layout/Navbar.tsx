@@ -12,11 +12,13 @@ import {
   Newspaper,
   GitCompareArrows,
   Search,
+  Store,
   Menu,
   Globe,
   Sun,
   Moon,
 } from "lucide-react"
+import { pageEnabled } from "@/lib/pages"
 import { Button } from "@/components/ui/button"
 import {
   Sheet,
@@ -33,13 +35,14 @@ import { useGoldPrices } from "@/hooks/use-gold"
 const THEME_KEY = "theme"
 
 const navLinks = [
-  { href: "/", key: "nav.home", icon: Home },
-  { href: "/charts", key: "nav.charts", icon: BarChart3 },
-  { href: "/calculators", key: "nav.calculators", icon: Calculator },
-  { href: "/news", key: "nav.news", icon: Newspaper },
-  { href: "/compare", key: "nav.compare", icon: GitCompareArrows },
-  { href: "/currency", key: "nav.currency", icon: Globe },
-  { href: "/search", key: "nav.search", icon: Search },
+  { href: "/", key: "nav.home", icon: Home, slug: "home" },
+  { href: "/charts", key: "nav.charts", icon: BarChart3, slug: "charts" },
+  { href: "/calculators", key: "nav.calculators", icon: Calculator, slug: "calculators" },
+  { href: "/news", key: "nav.news", icon: Newspaper, slug: "news" },
+  { href: "/compare", key: "nav.compare", icon: GitCompareArrows, slug: "compare" },
+  { href: "/currency", key: "nav.currency", icon: Globe, slug: "currency" },
+  { href: "/search", key: "nav.search", icon: Search, slug: "search" },
+  { href: "/store", key: "nav.store", icon: Store, slug: "store" },
 ]
 
 export function Navbar() {
@@ -48,6 +51,7 @@ export function Navbar() {
   const [dark, setDark] = useState(true)
   const { lang, setLang, t } = useLanguage()
   const { data } = useGoldPrices()
+  const visibleNavLinks = navLinks.filter((link) => pageEnabled(data?.settings, link.slug))
   const defaultTheme = useMemo(
     () => data?.settings?.default_theme ?? "dark",
     [data?.settings?.default_theme]
@@ -116,7 +120,7 @@ export function Navbar() {
         </Link>
 
         <div className="hidden items-center gap-1 md:flex">
-          {navLinks.map((link) => {
+          {visibleNavLinks.map((link) => {
             const Icon = link.icon
             const isActive = pathname === link.href
             return (
@@ -186,7 +190,7 @@ export function Navbar() {
                   </SheetTitle>
                 </SheetHeader>
                 <div className="flex flex-col gap-1 px-4">
-                  {navLinks.map((link) => {
+                  {visibleNavLinks.map((link) => {
                     const Icon = link.icon
                     const isActive = pathname === link.href
                     return (

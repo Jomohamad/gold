@@ -1,0 +1,157 @@
+"use client";
+
+import { useMemo } from "react";
+import { motion } from "framer-motion";
+import Link from "next/link";
+import { FileText, Eye, EyeOff, ExternalLink, Loader2 } from "lucide-react";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { PUBLIC_PAGES, type PageDef } from "@/lib/pages";
+import { useAdminSettings } from "@/hooks/use-gold";
+import { useLanguage } from "@/contexts/language-context";
+
+function PageToggle({ def, enabled, onToggle }: { def: PageDef; enabled: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={enabled}
+      onClick={onToggle}
+      className={
+        "relative inline-flex h-6 w-11 items-center rounded-full transition-colors " +
+        (enabled ? "bg-[#FBBF24]" : "bg-muted border border-border/50")
+      }
+      title={def.togglable ? undefined : "Always visible"}
+      disabled={!def.togglable}
+    >
+      <span
+        className={
+          "inline-block size-4 transform rounded-full bg-white shadow transition-transform " +
+          (enabled ? "translate-x-5" : "translate-x-1")
+        }
+      />
+    </button>
+  );
+}
+
+export default function AdminPagesPage() {
+  const { t, lang } = useLanguage();
+  const { data: settings, isLoading, updateSettings } = useAdminSettings();
+
+  const groups = useMemo(() => {
+    const order = ["tools", "info", "main"] as const;
+    const groupTitles: Record<string, string> = {
+      tools: t("admin.pages.groupTools"),
+      info: t("admin.pages.groupInfo"),
+      main: t("admin.pages.groupMain"),
+    };
+    return order.map((g) => ({
+      title: groupTitles[g],
+      pages: PUBLIC_PAGES.filter((p) => p.group === g),
+    }));
+  }, [t]);
+
+  if (isLoading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+      </div>
+    );
+  }
+
+  const handleToggle = (def: PageDef) => {
+    const enabled = (settings?.[def.setting ?? ""] ?? "1") !== "0";
+    void updateSettings.mutate({ [def.setting as string]: enabled ? "0" : "1" });
+  };
+
+  const isPending = settings === undefined || updateSettings.isPending;
+
+  return (
+    <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-xl font-bold text-foreground">{t("admin.pages.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("admin.pages.subtitle")}</p>
+      </div>
+
+      {groups.map((group) => (
+        <section key={group.title} className="flex flex-col gap-3">
+          <h2 className="text-sm font-semibold text-muted-foreground">{group.title}</h2>
+          <div className="grid gap-3">
+            {group.pages.map((def) => {
+              const enabled = (settings?.[def.setting ?? ""] ?? "1") !== "0";
+              return (
+                <motion.div
+                  key={def.slug}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                >
+                  <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+                    <CardContent className="flex items-center justify-between gap-4 p-4">
+                      <div className="flex items-center gap-3">
+                        <div className="flex size-9 items-center justify-center rounded-lg bg-[#FBBF24]/10">
+                          <FileText className="size-4 text-[#FBBF24]" />
+                        </div>
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-semibold text-foreground">{t(def.labelKey)}</p>
+                            <span className="text-[11px] text-muted-foreground" dir="ltr">
+                              {def.href}
+                            </span>
+                          </div>
+                          <div className="mt-0.5 flex items-center gap-2">
+                            {!def.togglable && (
+                              <Badge variant="secondary" className="text-[10px]">
+                                {t("admin.pages.alwaysVisible")}
+                              </Badge>
+                            )}
+                            {def.manageHref && (
+                              <Link
+                                href={def.manageHref}
+                                className="flex items-center gap-0.5 text-[11px] font-medium text-[#FBBF24] hover:underline"
+                              >
+                                <ExternalLink className="size-3" />
+                                {t("admin.pages.manage")}
+                              </Link>
+                            )}
+                            <Link
+                              href={def.href}
+                              className="flex items-center gap-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                            >
+                              <Eye className="size-3" />
+                              {t("admin.pages.view")}
+                            </Link>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        {def.togglable && (
+                          <span
+                            className={
+                              "flex items-center gap-1 text-xs " +
+                              (enabled ? "text-emerald-400" : "text-muted-foreground")
+                            }
+                          >
+                            {enabled ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+                            {enabled
+                              ? lang === "ar"
+                                ? "ظاهر"
+                                : "Visible"
+                              : lang === "ar"
+                                ? "مخفي"
+                                : "Hidden"}
+                          </span>
+                        )}
+                        <PageToggle def={def} enabled={enabled} onToggle={() => handleToggle(def)} />
+                        {isPending && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              );
+            })}
+          </div>
+        </section>
+      ))}
+    </motion.div>
+  );
+}

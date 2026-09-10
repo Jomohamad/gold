@@ -137,6 +137,54 @@ export interface PriceAlert {
   updated_at: string;
 }
 
+export type StoreProductPriceType = "manual" | "gold";
+
+export interface Store {
+  id: number;
+  name_ar: string;
+  name_en: string;
+  image_url: string;
+  description_ar: string;
+  description_en: string;
+  is_active: number;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StoreProduct {
+  id: number;
+  store_id: number;
+  name_ar: string;
+  name_en: string;
+  description_ar: string;
+  description_en: string;
+  image_url: string;
+  category_ar: string;
+  category_en: string;
+  price_type: StoreProductPriceType;
+  price: number;
+  gold_karat: string;
+  gold_amount: number;
+  gold_markup_percent: number;
+  is_active: number;
+  sort_order: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface StoreProductView extends StoreProduct {
+  display_price: number | null;
+  gold_basis_ar?: string;
+  gold_basis_en?: string;
+  gold_unit_ar?: string;
+  gold_unit_en?: string;
+}
+
+export interface StoreView extends Store {
+  products: StoreProductView[];
+}
+
 export interface CalculatorInput {
   karat: string;
   weight: number;

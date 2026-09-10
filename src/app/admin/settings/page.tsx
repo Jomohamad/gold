@@ -404,6 +404,54 @@ export default function SettingsPage() {
             </Field>
           </Section>
 
+          <Section
+            label={t("admin.settings.secHomepage")}
+            description={t("admin.settings.descHomepage")}
+          >
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label={t("admin.settings.homeShowAds")}>
+                <Select
+                  value={form.home_show_ads ?? "1"}
+                  onChange={(e) => setField("home_show_ads", e.target.value)}
+                  options={[
+                    { value: "1", label: t("admin.common.enabled") },
+                    { value: "0", label: t("admin.common.disabled") },
+                  ]}
+                />
+              </Field>
+              <Field label={t("admin.settings.homeShowPrices")}>
+                <Select
+                  value={form.home_show_prices ?? "1"}
+                  onChange={(e) => setField("home_show_prices", e.target.value)}
+                  options={[
+                    { value: "1", label: t("admin.common.enabled") },
+                    { value: "0", label: t("admin.common.disabled") },
+                  ]}
+                />
+              </Field>
+              <Field label={t("admin.settings.homeShowQuickTools")}>
+                <Select
+                  value={form.home_show_quick_tools ?? "1"}
+                  onChange={(e) => setField("home_show_quick_tools", e.target.value)}
+                  options={[
+                    { value: "1", label: t("admin.common.enabled") },
+                    { value: "0", label: t("admin.common.disabled") },
+                  ]}
+                />
+              </Field>
+              <Field label={t("admin.settings.homeShowInfoSections")}>
+                <Select
+                  value={form.home_show_info_sections ?? "1"}
+                  onChange={(e) => setField("home_show_info_sections", e.target.value)}
+                  options={[
+                    { value: "1", label: t("admin.common.enabled") },
+                    { value: "0", label: t("admin.common.disabled") },
+                  ]}
+                />
+              </Field>
+            </div>
+          </Section>
+
           {Object.keys(form).length === 0 && (
             <p className="text-sm text-muted-foreground">{t("admin.settings.empty")}</p>
           )}
