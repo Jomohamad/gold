@@ -36,6 +36,7 @@ export function Advertisements() {
   const indexRef = useRef(0);
   const interactingRef = useRef(false);
   const dragRef = useRef<{ startX: number; startLeft: number } | null>(null);
+  const draggedRef = useRef(false);
   const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -100,20 +101,28 @@ export function Advertisements() {
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
     interactingRef.current = true;
+    draggedRef.current = false;
     dragRef.current = {
       startX: e.clientX,
       startLeft: viewportRef.current?.scrollLeft ?? 0,
     };
-    if (e.pointerType === "mouse") {
-      e.currentTarget.setPointerCapture(e.pointerId);
-    }
   };
 
   const handlePointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (e.pointerType !== "mouse" || !dragRef.current) return;
     const el = viewportRef.current;
     if (!el) return;
-    el.scrollLeft = dragRef.current.startLeft - (e.clientX - dragRef.current.startX);
+    const dx = e.clientX - dragRef.current.startX;
+    if (Math.abs(dx) > 6) draggedRef.current = true;
+    el.scrollLeft = dragRef.current.startLeft - dx;
+  };
+
+  const handleClickCapture = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (draggedRef.current) {
+      draggedRef.current = false;
+      e.preventDefault();
+      e.stopPropagation();
+    }
   };
 
   useEffect(() => {
@@ -134,10 +143,14 @@ export function Advertisements() {
 
   const safeIndex = count > 1 ? Math.min(index, count - 1) : 0;
 
-  const renderSingle = <AdvertisementCard ann={announcements[0]} />;
+  const renderSingle = (
+    <div className="mx-auto w-full max-w-2xl">
+      <AdvertisementCard ann={announcements[0]} />
+    </div>
+  );
 
   const renderCarousel = (
-    <div className="relative">
+    <div className="relative mx-auto w-full max-w-2xl">
       <div
         ref={viewportRef}
         dir="ltr"
@@ -145,6 +158,7 @@ export function Advertisements() {
         onScroll={handleScroll}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
+        onClickCapture={handleClickCapture}
       >
         <div className="flex items-start">
           {announcements.map((ann) => (

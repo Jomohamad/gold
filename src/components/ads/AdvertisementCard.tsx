@@ -68,16 +68,16 @@ export function AdvertisementCard({
   const panel = (
     <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-border/40 bg-card/40 transition-colors">
       {hasImage ? (
-        <div className="relative w-full overflow-hidden bg-muted">
+        <div className="relative aspect-video w-full overflow-hidden bg-muted">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src={ann.image_url as string}
             alt={alt}
-            className="block h-auto w-full"
+            className="h-full w-full object-contain"
           />
         </div>
       ) : (
-        <div className="flex aspect-[4/3] w-full items-center justify-center bg-gold/10">
+        <div className="flex aspect-video w-full items-center justify-center bg-gold/10">
           <Megaphone className="size-6 text-gold" />
         </div>
       )}
