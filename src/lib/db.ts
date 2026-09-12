@@ -517,27 +517,22 @@ async function fetchWithRetry(
   throw lastError ?? new Error(`Failed to fetch ${url}`);
 }
 
-interface BtcTableItem {
-  id: number;
-  formatted_name: string;
-  ask: string;
-  bid: string;
+interface DaleelakDirection {
+  best?: { value?: unknown };
 }
 
-interface BtcApiResponse {
-  success?: boolean;
-  msg?: string;
-  data?: {
-    obj?: {
-      table?: BtcTableItem[];
-      table_heads?: {
-        gold?: { ask: string };
-        silver?: { ask: string };
-      };
-      updated_date?: string;
-      updated_time?: string;
-    };
+interface DaleelakAsset {
+  id?: string;
+  directions?: {
+    buy?: DaleelakDirection;
+    sell?: DaleelakDirection;
   };
+}
+
+interface DaleelakFeed {
+  schemaVersion?: unknown;
+  generatedAt?: string;
+  assets?: DaleelakAsset[];
 }
 
 interface EgyptGoldPrices {
@@ -555,53 +550,66 @@ interface EgyptGoldPrices {
   karatPrices: Record<string, { buy: number; sell: number }>;
 }
 
+const DALEELAK_FEED_URL = "https://getdaleelak.com/api/v1/feed.json";
+
+function directionValue(asset: DaleelakAsset | undefined, side: "buy" | "sell"): number | null {
+  const value = asset?.directions?.[side]?.best?.value;
+  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
+  return value;
+}
+
+// Maps one Daleelak asset to the app's buy/sell pair. The best per-direction
+// quotes can be lower or higher on either side depending on the asset, so the
+// higher quote is kept as the app's sell price and the lower as the app's buy
+// price (the app always presents sell price above buy price).
+function daleelakQuote(asset: DaleelakAsset | undefined): { buy: number; sell: number } | null {
+  const buy = directionValue(asset, "buy");
+  const sell = directionValue(asset, "sell");
+  if (buy === null || sell === null) return null;
+  return { buy: Math.min(buy, sell), sell: Math.max(buy, sell) };
+}
+
 async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
-  const url = "https://bulliontradingcenter.com/wp-admin/admin-ajax.php";
-
   try {
-    const res = await fetchWithRetry(
-      url,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "action=btc_get_stock_ajax",
-      },
-      0,
-      0,
-      4000
-    );
+    const res = await fetchWithRetry(DALEELAK_FEED_URL);
 
-    console.log("[fetchEgyptGoldPrices] BTC API ->", res.status);
+    const json = (await res.json().catch(() => null)) as DaleelakFeed | null;
 
-    if (!res.ok) return null;
-
-    const json = (await res.json()) as BtcApiResponse;
-
-    if (!json.success || !json.data?.obj?.table) return null;
-
-    const table = json.data.obj.table;
-    const heads = json.data.obj.table_heads;
-
-    const gold24Item = table.find((i) => i.formatted_name.includes("24K"));
-    const gold21Item = table.find((i) => i.formatted_name.includes("21K"));
-    const poundItem = table.find((i) => i.formatted_name === "Gold Pound");
-    const ounceItem = table.find((i) => i.formatted_name === "Gold Ounce");
-
-    const silverSpotUsd = parseFloat(heads?.silver?.ask ?? "0");
-
-    if (!gold24Item) {
-      console.error("[fetchEgyptGoldPrices] 24K item not found in BTC response");
+    if (json?.schemaVersion === undefined || !Array.isArray(json.assets)) {
+      console.error("[fetchEgyptGoldPrices] Invalid Daleelak feed response");
       return null;
     }
 
-    const gold24Sell = parseFloat(gold24Item.ask);
-    const gold24Buy = parseFloat(gold24Item.bid);
-    const gold21Sell = gold21Item ? parseFloat(gold21Item.ask) : gold24Sell * KARAT_PURITY["21K"];
-    const gold21Buy = gold21Item ? parseFloat(gold21Item.bid) : gold24Buy * KARAT_PURITY["21K"];
-    const gold22Sell = gold24Sell * (KARAT_PURITY["22K"] / KARAT_PURITY["24K"]);
-    const gold22Buy = gold24Buy * (KARAT_PURITY["22K"] / KARAT_PURITY["24K"]);
+    const assets = new Map<string, DaleelakAsset>();
+    for (const asset of json.assets) {
+      if (asset?.id) assets.set(asset.id, asset);
+    }
 
-    console.log("[fetchEgyptGoldPrices] 24K sell:", gold24Sell, "21K sell:", gold21Sell, "22K sell:", gold22Sell.toFixed(2));
+    const q24 = daleelakQuote(assets.get("GOLD24K-EGP"));
+    if (!q24) {
+      console.error("[fetchEgyptGoldPrices] Required asset GOLD24K-EGP is missing or invalid");
+      return null;
+    }
+
+    const gold24Buy = q24.buy;
+    const gold24Sell = q24.sell;
+
+    const q21 = daleelakQuote(assets.get("GOLD21K-EGP"));
+    const gold21Buy = q21 ? q21.buy : Math.round(gold24Buy * KARAT_PURITY["21K"] * 100) / 100;
+    const gold21Sell = q21 ? q21.sell : Math.round(gold24Sell * KARAT_PURITY["21K"] * 100) / 100;
+
+    const q18 = daleelakQuote(assets.get("GOLD18K-EGP"));
+    const gold18Buy = q18 ? q18.buy : Math.round(gold24Buy * KARAT_PURITY["18K"] * 100) / 100;
+    const gold18Sell = q18 ? q18.sell : Math.round(gold24Sell * KARAT_PURITY["18K"] * 100) / 100;
+
+    const gold22Buy = gold24Buy * (KARAT_PURITY["22K"] / KARAT_PURITY["24K"]);
+    const gold22Sell = gold24Sell * (KARAT_PURITY["22K"] / KARAT_PURITY["24K"]);
+
+    console.log(
+      "[fetchEgyptGoldPrices] Daleelak 24K sell:", gold24Sell,
+      "21K sell:", gold21Sell,
+      "18K sell:", gold18Sell
+    );
 
     const karatPrices: Record<string, { buy: number; sell: number }> = {};
 
@@ -610,6 +618,8 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
         karatPrices[karat] = { buy: gold24Buy, sell: gold24Sell };
       } else if (karat === "21K") {
         karatPrices[karat] = { buy: gold21Buy, sell: gold21Sell };
+      } else if (karat === "18K") {
+        karatPrices[karat] = { buy: gold18Buy, sell: gold18Sell };
       } else if (karat === "22K") {
         karatPrices[karat] = { buy: gold22Buy, sell: gold22Sell };
       } else {
@@ -620,26 +630,21 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
       }
     }
 
-    const poundSell = poundItem ? parseFloat(poundItem.ask) : gold21Sell * COIN_WEIGHTS_GRAMS.pound;
-    const poundBuy = poundItem ? parseFloat(poundItem.bid) : gold21Buy * COIN_WEIGHTS_GRAMS.pound;
+    const qPound = daleelakQuote(assets.get("GOLDPOUND-EGP"));
+    const poundSell = qPound ? qPound.sell : Math.round(gold21Sell * COIN_WEIGHTS_GRAMS.pound * 100) / 100;
+    const poundBuy = qPound ? qPound.buy : Math.round(gold21Buy * COIN_WEIGHTS_GRAMS.pound * 100) / 100;
 
-    const ounceSell = ounceItem ? parseFloat(ounceItem.ask) : gold24Sell * TROY_OZ_GRAMS;
-    const ounceBuy = ounceItem ? parseFloat(ounceItem.bid) : gold24Buy * TROY_OZ_GRAMS;
+    const ounceSell = gold24Sell * TROY_OZ_GRAMS;
+    const ounceBuy = gold24Buy * TROY_OZ_GRAMS;
 
-    let silverPerGramEgp: number;
-    if (silverSpotUsd > 0) {
-      const goldSpotUsd = parseFloat(heads?.gold?.ask ?? "0");
-      if (goldSpotUsd > 0) {
-        const egpRate = (gold24Sell * TROY_OZ_GRAMS) / goldSpotUsd;
-        silverPerGramEgp = Math.round((silverSpotUsd * egpRate / TROY_OZ_GRAMS) * 100) / 100;
-      } else {
-        silverPerGramEgp = Math.round(gold24Sell * 0.01 * 100) / 100;
-      }
-    } else {
-      silverPerGramEgp = Math.round(gold24Sell * 0.01 * 100) / 100;
-    }
+    const qSilver = daleelakQuote(assets.get("SILVER999-EGP"));
+    const silverPerGramEgp = qSilver ? qSilver.buy : Math.round(gold24Sell * 0.01 * 100) / 100;
 
-    console.log("[fetchEgyptGoldPrices] Pound sell:", poundSell, "Ounce sell:", ounceSell, "Silver/gram:", silverPerGramEgp);
+    console.log(
+      "[fetchEgyptGoldPrices] Daleelak pound sell:", poundSell,
+      "ounce sell:", ounceSell.toFixed(2),
+      "silver/gram buy:", silverPerGramEgp
+    );
 
     return {
       gold24Buy,
@@ -656,8 +661,8 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
       karatPrices,
     };
   } catch (e) {
-    console.error("[fetchEgyptGoldPrices] BTC API failed:", {
-      url,
+    console.error("[fetchEgyptGoldPrices] Daleelak API failed:", {
+      url: DALEELAK_FEED_URL,
       message: (e as Error).message,
       timestamp: new Date().toISOString(),
     });
