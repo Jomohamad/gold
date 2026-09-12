@@ -789,7 +789,7 @@ async function doFetchLivePrices(): Promise<boolean> {
     let silverPerGramEgp: number;
 
     if (egyptPrices) {
-      console.log("[fetchLivePrices] Using Egyptian market prices from BTC (Bullion Trading Center)");
+      console.log("[fetchLivePrices] Using Egyptian market prices from Daleelak (live feed)");
       karatPrices = egyptPrices.karatPrices;
       poundBuy = egyptPrices.goldPoundBuy;
       poundSell = egyptPrices.goldPoundSell;
@@ -801,7 +801,7 @@ async function doFetchLivePrices(): Promise<boolean> {
       ounceSell = egyptPrices.goldOunceSell;
       silverPerGramEgp = egyptPrices.silverPerGramEgp;
     } else {
-      console.log("[fetchLivePrices] BTC unavailable, falling back to CDN API calculation");
+      console.log("[fetchLivePrices] Daleelak unavailable, falling back to CDN API calculation");
       const metals = await fetchMetalPrices();
       if (!metals || metals.goldPerOzUsd <= 0) {
         console.error("[fetchLivePrices] All price sources failed, aborting update");
