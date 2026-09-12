@@ -22,6 +22,9 @@ import {
   FileText,
   Calculator,
   Store,
+  MessagesSquare,
+  Lightbulb,
+  KeyRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,10 +60,23 @@ const NAV_GROUPS = [
     items: [{ href: "/admin/prices", labelKey: "admin.nav.prices", icon: DollarSign }],
   },
   {
+    labelKey: "admin.nav.groupCommunity",
+    items: [
+      { href: "/admin/community", labelKey: "admin.nav.community", icon: MessagesSquare },
+      { href: "/admin/suggestions", labelKey: "admin.nav.suggestions", icon: Lightbulb },
+    ],
+  },
+  {
     labelKey: "admin.nav.groupManagement",
     items: [
       { href: "/admin/translations", labelKey: "admin.nav.translations", icon: Languages },
       { href: "/admin/settings", labelKey: "admin.nav.settings", icon: Settings },
+    ],
+  },
+  {
+    labelKey: "admin.nav.groupSecurity",
+    items: [
+      { href: "/admin/security/change-password", labelKey: "admin.nav.changePassword", icon: KeyRound },
     ],
   },
 ];

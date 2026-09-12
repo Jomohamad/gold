@@ -89,7 +89,7 @@ export function parseRichContent(raw: string): NewsBlock[] {
 
     const imageMatch = line.match(IMAGE_LINE_RE);
     if (imageMatch) {
-      const url = sanitizeUrl(imageMatch[1], true);
+      const url = sanitizeUrl(imageMatch[2], true);
       if (url) blocks.push({ type: "image", url, alt: imageMatch[1] || "" });
       continue;
     }

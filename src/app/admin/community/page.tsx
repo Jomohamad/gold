@@ -1,0 +1,282 @@
+"use client";
+
+import { useState, useEffect, useCallback } from "react";
+import { MessagesSquare, Flag, Loader2, Eye, EyeOff, Trash2, CheckCircle2 } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { useLanguage } from "@/contexts/language-context";
+import api from "@/lib/api";
+import toast from "react-hot-toast";
+
+interface AdminPost {
+  id: number;
+  title: string;
+  author_name: string;
+  status: string;
+  is_hidden: number;
+  report_count: number;
+  created_at: string;
+}
+
+interface Report {
+  id: number;
+  post_id: number;
+  reason: string;
+  author_name: string;
+  created_at: string;
+}
+
+const STATUS_LABELS: Record<string, string> = {
+  pending: "قيد المراجعة",
+  approved: "منشور",
+  hidden: "مخفي",
+  deleted: "محذوف",
+};
+
+const FILTERS = [
+  { value: "", label: "الكل" },
+  { value: "pending", label: "قيد المراجعة" },
+  { value: "approved", label: "منشور" },
+  { value: "hidden", label: "مخفي" },
+  { value: "deleted", label: "محذوف" },
+];
+
+export default function AdminCommunityPage() {
+  const { lang, t } = useLanguage();
+  const [posts, setPosts] = useState<AdminPost[]>([]);
+  const [filter, setFilter] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [reports, setReports] = useState<Record<number, Report[]>>({});
+  const [expandedReports, setExpandedReports] = useState<Record<number, boolean>>({});
+  const [busy, setBusy] = useState<number | null>(null);
+
+  const loadPosts = useCallback(async (status: string) => {
+    setLoading(true);
+    try {
+      const { data } = await api.get("/admin/community", {
+        params: status ? { status } : {},
+      });
+      setPosts(data.posts as AdminPost[]);
+    } catch {
+      toast.error(lang === "ar" ? "تعذر تحميل المشاركات" : "Could not load posts");
+    } finally {
+      setLoading(false);
+    }
+  }, [lang]);
+
+  useEffect(() => {
+    loadPosts(filter);
+  }, [filter, loadPosts]);
+
+  const loadReports = async (postId: number) => {
+    const open = !expandedReports[postId];
+    setExpandedReports((r) => ({ ...r, [postId]: open }));
+    if (open) {
+      try {
+        const { data } = await api.get("/admin/community/reports", { params: { post_id: postId } });
+        setReports((r) => ({ ...r, [postId]: data.reports as Report[] }));
+      } catch {
+        toast.error(lang === "ar" ? "تعذر تحميل البلاغات" : "Could not load reports");
+      }
+    }
+  };
+
+  const setStatus = async (id: number, status: string) => {
+    setBusy(id);
+    try {
+      await api.patch("/admin/community", { id, status });
+      toast.success(lang === "ar" ? "تم تحديث المشاركة" : "Post updated");
+      await loadPosts(filter);
+    } catch {
+      toast.error(lang === "ar" ? "تعذر التحديث" : "Update failed");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const deletePost = async (id: number) => {
+    if (!window.confirm(lang === "ar" ? "حذف المشاركة نهائياً؟" : "Delete this post permanently?")) return;
+    setBusy(id);
+    try {
+      await api.delete(`/admin/community?id=${id}`);
+      toast.success(lang === "ar" ? "تم الحذف" : "Deleted");
+      await loadPosts(filter);
+    } catch {
+      toast.error(lang === "ar" ? "تعذر الحذف" : "Delete failed");
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const statusColor = (status: string) => {
+    if (status === "approved") return "bg-green-500/15 text-green-600 dark:text-green-400";
+    if (status === "pending") return "bg-amber-500/15 text-amber-600 dark:text-amber-400";
+    if (status === "deleted") return "bg-red-500/15 text-red-600 dark:text-red-400";
+    return "bg-muted text-muted-foreground";
+  };
+
+  return (
+    <div className="flex flex-col gap-6">
+      <div>
+        <h1 className="text-xl font-bold text-foreground">{t("admin.community.title")}</h1>
+        <p className="text-sm text-muted-foreground">{t("admin.community.subtitle")}</p>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        {FILTERS.map((f) => (
+          <button
+            key={f.value}
+            onClick={() => setFilter(f.value)}
+            className={
+              "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors " +
+              (filter === f.value
+                ? "bg-[#FBBF24] text-black"
+                : "bg-muted text-muted-foreground hover:text-foreground")
+            }
+          >
+            {f.label}
+          </button>
+        ))}
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center py-20">
+          <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+        </div>
+      ) : posts.length === 0 ? (
+        <Card className="glass">
+          <CardContent className="flex flex-col items-center justify-center py-16 text-center">
+            <MessagesSquare className="mb-3 size-8 text-muted-foreground/40" />
+            <p className="text-sm text-muted-foreground">
+              {lang === "ar" ? "لا توجد مشاركات بهذه الحالة" : "No posts in this state"}
+            </p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="flex flex-col gap-3">
+          {posts.map((post) => (
+            <Card key={post.id} className="glass border-border/50 bg-card/50">
+              <CardContent className="flex flex-col gap-3 p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="break-words font-semibold text-foreground">{post.title}</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      {post.author_name} · {new Date(post.created_at).toLocaleDateString("ar-EG")}
+                    </p>
+                  </div>
+                  <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + statusColor(post.status)}>
+                    {STATUS_LABELS[post.status] ?? post.status}
+                  </span>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={post.status}
+                    onChange={(e) => setStatus(post.id, e.target.value)}
+                    disabled={busy === post.id}
+                    className="flex h-8 rounded-lg border border-input bg-transparent px-2 text-xs outline-none dark:bg-input/30"
+                  >
+                    <option value="pending">قيد المراجعة</option>
+                    <option value="approved">منشور</option>
+                    <option value="hidden">مخفي</option>
+                    <option value="deleted">محذوف</option>
+                  </select>
+
+                  {post.status !== "approved" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1 text-xs"
+                      disabled={busy === post.id}
+                      onClick={() => setStatus(post.id, "approved")}
+                    >
+                      <CheckCircle2 className="size-3.5 text-green-500" />
+                      {lang === "ar" ? "موافقة" : "Approve"}
+                    </Button>
+                  )}
+
+                  {post.status === "approved" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1 text-xs"
+                      disabled={busy === post.id}
+                      onClick={() => setStatus(post.id, "hidden")}
+                    >
+                      <EyeOff className="size-3.5" />
+                      {lang === "ar" ? "إخفاء" : "Hide"}
+                    </Button>
+                  )}
+
+                  {post.status === "hidden" && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="gap-1 text-xs"
+                      disabled={busy === post.id}
+                      onClick={() => setStatus(post.id, "approved")}
+                    >
+                      <Eye className="size-3.5" />
+                      {lang === "ar" ? "إظهار" : "Show"}
+                    </Button>
+                  )}
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-1 text-xs"
+                    onClick={() => loadReports(post.id)}
+                  >
+                    <Flag className="size-3.5 text-red-400" />
+                    {lang === "ar" ? "بلاغات" : "Reports"} ({post.report_count})
+                  </Button>
+
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="gap-1 text-xs text-destructive hover:bg-destructive/10"
+                    disabled={busy === post.id}
+                    onClick={() => deletePost(post.id)}
+                  >
+                    <Trash2 className="size-3.5" />
+                    {lang === "ar" ? "حذف" : "Delete"}
+                  </Button>
+                </div>
+
+                {expandedReports[post.id] && (
+                  <div className="rounded-lg border border-border/40 bg-muted/30 p-3">
+                    {reports[post.id]?.length ? (
+                      <ul className="flex flex-col gap-2 text-xs">
+                        {reports[post.id].map((r) => (
+                          <li key={r.id} className="flex items-center justify-between gap-2">
+                            <span className="text-foreground/90">
+                              {r.reason}
+                              {r.author_name ? ` (بواسطة ${r.author_name})` : ""}
+                            </span>
+                            <button
+                              onClick={async () => {
+                                await api.delete(`/admin/community/reports?id=${r.id}`);
+                                await loadReports(post.id);
+                              }}
+                              className="text-muted-foreground transition-colors hover:text-destructive"
+                            >
+                              {lang === "ar" ? "حذف البلاغ" : "Remove report"}
+                            </button>
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">
+                        {lang === "ar" ? "لا توجد بلاغات" : "No reports"}
+                      </p>
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

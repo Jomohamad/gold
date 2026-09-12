@@ -10,6 +10,7 @@ import { Footer } from "@/components/layout/Footer"
 import { ScrollToTop } from "@/components/layout/ScrollToTop"
 import { RefreshButton } from "@/components/layout/RefreshButton"
 import { PriceAlertWatcher } from "@/components/layout/PriceAlertWatcher"
+import { ContentProtection } from "@/components/layout/ContentProtection"
 import { isMaintenanceActive, durationUnitMs } from "@/lib/settings-utils"
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
@@ -102,6 +103,11 @@ function PublicSite({ children }: { children: React.ReactNode }) {
       <ScrollToTop />
       <RefreshButton />
       <PriceAlertWatcher />
+
+      <ContentProtection
+        copyProtection={settings.security_copy_protection_enabled === "1"}
+        screenshotDeterrence={settings.security_screenshot_deterrence_enabled === "1"}
+      />
 
       {maintenanceOn && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background">

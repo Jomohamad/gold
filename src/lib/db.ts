@@ -228,6 +228,78 @@ export async function initDb(): Promise<void> {
   try {
     await db.execute("ALTER TABLE announcements ADD COLUMN image_url TEXT NOT NULL DEFAULT ''");
   } catch {}
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS community_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL DEFAULT '',
+    author_name TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'approved',
+    report_count INTEGER NOT NULL DEFAULT 0,
+    is_hidden INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS community_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER NOT NULL,
+    reason TEXT NOT NULL DEFAULT '',
+    author_name TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY (post_id) REFERENCES community_posts(id) ON DELETE CASCADE
+  )`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS suggestions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    author_name TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'new',
+    admin_note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+}
+
+let initPromise: Promise<void> | null = null;
+
+/**
+ * Runs initDb() + seedDefaultData() exactly once per process and returns the
+ * same promise for every concurrent caller, so page loads and API polls no
+ * longer re-run table creation and default seeding on each request.
+ */
+export function ensureInitialized(): Promise<void> {
+  if (!initPromise) {
+    initPromise = (async () => {
+      await initDb();
+      await seedDefaultData();
+    })().catch((error) => {
+      initPromise = null;
+      throw error;
+    });
+  }
+  return initPromise;
+}
+
+export async function getSetting(key: string): Promise<string | null> {
+  const db = getDb();
+  await ensureInitialized();
+  const result = await db.execute("SELECT value FROM settings WHERE key = ?", [key]);
+  const row = result.rows[0] as AnyRecord | undefined;
+  return row ? (row.value as string) : null;
+}
+
+export async function setSetting(key: string, value: string): Promise<void> {
+  const db = getDb();
+  await ensureInitialized();
+  await db.execute(
+    "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    [key, value]
+  );
+}
+
+export async function getSecurityNonce(): Promise<string> {
+  return (await getSetting("security_token_nonce")) ?? "";
 }
 
 export function contentBlockHiddenSql(nowParam: string): string {
@@ -295,6 +367,12 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   page_currency_enabled: "1",
   page_search_enabled: "1",
   page_store_enabled: "1",
+  page_community_enabled: "1",
+  page_suggestions_enabled: "1",
+  community_moderation_enabled: "0",
+  security_copy_protection_enabled: "1",
+  security_screenshot_deterrence_enabled: "0",
+  security_token_nonce: "",
 };
 
 export async function expireTransientSettings(db: LibsqlClient): Promise<void> {
@@ -332,11 +410,23 @@ export async function expireTransientSettings(db: LibsqlClient): Promise<void> {
 export async function ensureSettings(): Promise<void> {
   const db = getDb();
   await db.execute("CREATE TABLE IF NOT EXISTS settings (id INTEGER PRIMARY KEY AUTOINCREMENT, key TEXT UNIQUE NOT NULL, value TEXT NOT NULL DEFAULT '', updated_at TEXT NOT NULL DEFAULT (datetime('now')))");
-  for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
-    try {
-      await db.execute("INSERT INTO settings (key, value) VALUES (?, ?)", [key, value]);
-    } catch {}
+
+  const existingResult = await db.execute("SELECT key FROM settings");
+  const existing = new Set<string>();
+  for (const row of existingResult.rows) {
+    existing.add(row.key as string);
   }
+
+  const missing = Object.entries(DEFAULT_SETTINGS).filter(([key]) => !existing.has(key));
+  if (missing.length === 0) return;
+
+  await db.batch(
+    missing.map(([key, value]) => ({
+      sql: "INSERT INTO settings (key, value) VALUES (?, ?)",
+      args: [key, value],
+    })),
+    "write"
+  );
 }
 
 const HOME_SECTIONS: {

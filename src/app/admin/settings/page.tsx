@@ -1,13 +1,10 @@
 ﻿"use client";
 
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Loader2,
   Save,
-  Lock,
-  Eye,
-  EyeOff,
   Globe,
   Palette,
   Search,
@@ -17,13 +14,14 @@ import {
   Coins,
   Home,
   ChevronDown,
+  MessagesSquare,
+  Shield,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { useAdminSettings } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
-import api from "@/lib/api";
 import toast from "react-hot-toast";
 
 function Section({
@@ -43,6 +41,8 @@ function Section({
   onToggle: () => void;
   children: React.ReactNode;
 }) {
+  const reduceMotion = useReducedMotion();
+  const motionTransition = { duration: reduceMotion ? 0 : 0.2, ease: "easeInOut" as const };
   return (
     <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
       <button
@@ -76,7 +76,7 @@ function Section({
             initial={{ height: 0, opacity: 0 }}
             animate={{ height: "auto", opacity: 1 }}
             exit={{ height: 0, opacity: 0 }}
-            transition={{ duration: 0.2, ease: "easeInOut" }}
+            transition={motionTransition}
             className="overflow-hidden"
           >
             <div className="flex flex-col gap-4 border-t border-border/50 px-5 pb-5 pt-4">
@@ -136,17 +136,18 @@ export default function SettingsPage() {
   const [form, setForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
-    identity: false,
-    appearance: false,
-    seo: false,
-    maintenance: false,
-    announcements: false,
-    ticker: false,
-    prices: false,
-    homepage: false,
+    identity: true,
+    appearance: true,
+    seo: true,
+    maintenance: true,
+    announcements: true,
+    ticker: true,
+    prices: true,
+    homepage: true,
+    community: true,
+    security: true,
   });
   const { t } = useLanguage();
-
   const toggleSection = (id: string) =>
     setCollapsed((c) => ({ ...c, [id]: !c[id] }));
 
@@ -548,6 +549,102 @@ export default function SettingsPage() {
             </div>
           </Section>
 
+          <Section
+            id="community"
+            icon={MessagesSquare}
+            label={t("admin.settings.secCommunity")}
+            description={t("admin.settings.descCommunity")}
+            collapsed={collapsed.community}
+            onToggle={() => toggleSection("community")}
+          >
+            <Field
+              label={t("admin.settings.communityEnabled")}
+              hint={t("admin.settings.communityEnabledHint")}
+            >
+              <Select
+                value={form.page_community_enabled ?? "1"}
+                onChange={(e) => setField("page_community_enabled", e.target.value)}
+                options={[
+                  { value: "1", label: t("admin.common.enabled") },
+                  { value: "0", label: t("admin.common.disabled") },
+                ]}
+              />
+            </Field>
+            <Field
+              label={t("admin.settings.suggestionsEnabled")}
+              hint={t("admin.settings.suggestionsEnabledHint")}
+            >
+              <Select
+                value={form.page_suggestions_enabled ?? "1"}
+                onChange={(e) => setField("page_suggestions_enabled", e.target.value)}
+                options={[
+                  { value: "1", label: t("admin.common.enabled") },
+                  { value: "0", label: t("admin.common.disabled") },
+                ]}
+              />
+            </Field>
+            <Field
+              label={t("admin.settings.communityModeration")}
+              hint={t("admin.settings.communityModerationHint")}
+            >
+              <Select
+                value={form.community_moderation_enabled ?? "1"}
+                onChange={(e) => setField("community_moderation_enabled", e.target.value)}
+                options={[
+                  { value: "1", label: t("admin.settings.moderationOn") },
+                  { value: "0", label: t("admin.settings.moderationOff") },
+                ]}
+              />
+            </Field>
+          </Section>
+
+          <Section
+            id="security"
+            icon={Shield}
+            label={t("admin.settings.secSecurity")}
+            description={t("admin.settings.descSecurity")}
+            collapsed={collapsed.security}
+            onToggle={() => toggleSection("security")}
+          >
+            <Field
+              label={t("admin.settings.copyProtection")}
+              hint={t("admin.settings.copyProtectionHint")}
+            >
+              <Select
+                value={form.security_copy_protection_enabled ?? "1"}
+                onChange={(e) => setField("security_copy_protection_enabled", e.target.value)}
+                options={[
+                  { value: "1", label: t("admin.common.enabled") },
+                  { value: "0", label: t("admin.common.disabled") },
+                ]}
+              />
+            </Field>
+            <Field
+              label={t("admin.settings.screenshotDeterrence")}
+              hint={t("admin.settings.screenshotDeterrenceHint")}
+            >
+              <Select
+                value={form.security_screenshot_deterrence_enabled ?? "1"}
+                onChange={(e) => setField("security_screenshot_deterrence_enabled", e.target.value)}
+                options={[
+                  { value: "1", label: t("admin.common.enabled") },
+                  { value: "0", label: t("admin.common.disabled") },
+                ]}
+              />
+            </Field>
+            <Field
+              label={t("admin.settings.passwordChangeLink")}
+              hint={t("admin.settings.passwordChangeLinkHint")}
+            >
+              <a
+                href="/admin/security/change-password"
+                className="inline-flex w-fit items-center rounded-lg border border-input px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+              >
+                {t("admin.settings.openChangePassword")}
+              </a>
+            </Field>
+          </Section>
+
           {Object.keys(form).length === 0 && (
             <p className="text-sm text-muted-foreground">{t("admin.settings.empty")}</p>
           )}
@@ -566,120 +663,6 @@ export default function SettingsPage() {
             </Button>
           </div>
         </div>
-
-      <ChangePassword />
     </motion.div>
-  );
-}
-
-function ChangePassword() {
-  const [currentPassword, setCurrentPassword] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [confirmPassword, setConfirmPassword] = useState("");
-  const [showCurrent, setShowCurrent] = useState(false);
-  const [showNew, setShowNew] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const { t } = useLanguage();
-
-  const handleChangePassword = async () => {
-    if (newPassword !== confirmPassword) {
-      toast.error(t("admin.settings.mismatch"));
-      return;
-    }
-    if (newPassword.length < 6) {
-      toast.error(t("admin.settings.tooShort"));
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const { data } = await api.post("/admin/change-password", {
-        currentPassword,
-        newPassword,
-      });
-      toast.success(data.message || t("admin.settings.changeRequested"));
-      setCurrentPassword("");
-      setNewPassword("");
-      setConfirmPassword("");
-    } catch (error: unknown) {
-      const msg =
-        (error as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        t("admin.settings.changeFailed");
-      toast.error(msg);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  return (
-    <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2 text-sm">
-          <Lock className="size-4 text-[#FBBF24]" />
-          {t("admin.settings.changePassword")}
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-muted-foreground">{t("admin.settings.currentPassword")}</label>
-          <div className="relative">
-            <Input
-              type={showCurrent ? "text" : "password"}
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              className="h-9 pe-9"
-              placeholder={t("admin.settings.currentPlaceholder")}
-            />
-            <button
-              type="button"
-              onClick={() => setShowCurrent(!showCurrent)}
-              className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            >
-              {showCurrent ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
-          </div>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-muted-foreground">{t("admin.settings.newPassword")}</label>
-          <div className="relative">
-            <Input
-              type={showNew ? "text" : "password"}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              className="h-9 pe-9"
-              placeholder={t("admin.settings.newPlaceholder")}
-            />
-            <button
-              type="button"
-              onClick={() => setShowNew(!showNew)}
-              className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-            >
-              {showNew ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-            </button>
-          </div>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-muted-foreground">{t("admin.settings.confirmPassword")}</label>
-          <Input
-            type="password"
-            value={confirmPassword}
-            onChange={(e) => setConfirmPassword(e.target.value)}
-            className="h-9"
-            placeholder={t("admin.settings.confirmPlaceholder")}
-          />
-        </div>
-        <div className="pt-2">
-          <Button
-            onClick={handleChangePassword}
-            disabled={loading || !currentPassword || !newPassword || !confirmPassword}
-            variant="outline"
-            className="gap-1.5"
-          >
-            {loading ? <Loader2 className="size-4 animate-spin" /> : <Lock className="size-4" />}
-            {t("admin.settings.changePassword")}
-          </Button>
-        </div>
-      </CardContent>
-    </Card>
   );
 }

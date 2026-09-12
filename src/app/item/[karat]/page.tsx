@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getDb, initDb } from "@/lib/db";
+import { getDb, ensureInitialized } from "@/lib/db";
 import type { GoldPrice } from "@/types";
 import ItemDetailClient from "./item-detail-client";
 
@@ -9,7 +9,7 @@ type Props = { params: Promise<{ karat: string }> };
 
 async function getItem(slug: string): Promise<GoldPrice | null> {
   try {
-    await initDb();
+    await ensureInitialized();
     const db = getDb();
     const result = await db.execute(
       "SELECT id, karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, unit, updated_at, created_at FROM gold_prices WHERE karat = ? LIMIT 1",

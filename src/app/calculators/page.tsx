@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getDb, initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
+import { getDb, ensureInitialized, fetchLivePrices } from "@/lib/db";
 import { CALCULATORS, calculatorEnabled } from "@/lib/calculators";
 import CalculatorsPageContent from "./calculators-page-content";
 
@@ -13,9 +13,10 @@ export const metadata: Metadata = {
 
 async function getPrices() {
   try {
-    await initDb();
-    await seedDefaultData();
-    await fetchLivePrices().catch(() => {});
+    await ensureInitialized();
+    // Trigger a live refresh in the background so the page renders with the
+    // last cached prices instead of blocking on the external feed fetch.
+    void fetchLivePrices().catch(() => {});
     const db = getDb();
     const result = await db.execute(
       "SELECT karat, buy_price, sell_price FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
@@ -48,17 +49,16 @@ async function getPrices() {
 }
 
 export default async function CalculatorsPage() {
-  const prices = await getPrices();
+  const [prices, settingsResult] = await Promise.all([
+    getPrices(),
+    getDb()
+      .execute("SELECT * FROM settings")
+      .catch(() => ({ rows: [] as Record<string, unknown>[] })),
+  ]);
   const settingsMap: Record<string, string> = {};
-  try {
-    const db = getDb();
-    const settingsResult = await db.execute("SELECT * FROM settings");
-    settingsResult.rows.forEach((row: Record<string, unknown>) => {
-      settingsMap[row.key as string] = String(row.value);
-    });
-  } catch (error) {
-    console.error("[calculators/getSettings] Error:", (error as Error).message);
-  }
+  settingsResult.rows.forEach((row: Record<string, unknown>) => {
+    settingsMap[row.key as string] = String(row.value);
+  });
   const enabledSlugs = CALCULATORS.filter((c) => calculatorEnabled(settingsMap, c.slug)).map(
     (c) => c.slug
   );

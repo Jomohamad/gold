@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { contentBlockHiddenSql, getDb, initDb } from "@/lib/db";
+import { contentBlockHiddenSql, getDb, ensureInitialized } from "@/lib/db";
 import AdvertisementDetailClient from "./advertisement-detail-client";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export default async function AdvertisementPage({ params }: Props) {
   const numId = Number(id);
   if (!Number.isInteger(numId) || numId <= 0) notFound();
 
-  await initDb();
+  await ensureInitialized();
   const db = getDb();
   const nowIso = new Date().toISOString();
   const notBlocked = `AND NOT ${contentBlockHiddenSql("?")}`;

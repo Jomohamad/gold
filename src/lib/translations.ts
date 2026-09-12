@@ -780,6 +780,56 @@ const translations: TranslationDict = {
   "admin.settings.unitDays": { ar: "يوم", en: "Days" },
   "admin.settings.priceRefresh": { ar: "فاصل تحديث الأسعار (بالثواني)", en: "Price refresh interval (seconds)" },
   "admin.settings.priceRefreshHint": { ar: "المدة بين عمليات جلب الأسعار من المصدر (3–300 ثانية)", en: "Delay between fetching prices from the live source (3–300 seconds)" },
+
+  // ── Community / Suggestions / Security (new) ──
+  "nav.community": { ar: "المنتدى", en: "Community" },
+  "nav.suggestions": { ar: "اقتراحات وملاحظات", en: "Suggestions" },
+
+  "admin.nav.groupCommunity": { ar: "المجتمع", en: "Community" },
+  "admin.nav.community": { ar: "المنتدى", en: "Forum" },
+  "admin.nav.suggestions": { ar: "الاقتراحات", en: "Suggestions" },
+  "admin.nav.groupSecurity": { ar: "الأمان", en: "Security" },
+  "admin.nav.changePassword": { ar: "تغيير كلمة المرور", en: "Change password" },
+
+  "admin.community.title": { ar: "إدارة المنتدى", en: "Forum moderation" },
+  "admin.community.subtitle": { ar: "مراجعة وإدارة مشاركات الأعضاء", en: "Review and manage user posts" },
+
+  "admin.suggestions.title": { ar: "الاقتراحات والملاحظات", en: "Suggestions & feedback" },
+  "admin.suggestions.subtitle": { ar: "مراجعة اقتراحات المستخدمين وحالتها", en: "Review user suggestions and their status" },
+
+  "admin.security.title": { ar: "تغيير كلمة المرور", en: "Change password" },
+  "admin.security.current": { ar: "كلمة المرور الحالية", en: "Current password" },
+  "admin.security.new": { ar: "كلمة المرور الجديدة", en: "New password" },
+  "admin.security.confirm": { ar: "تأكيد كلمة المرور الجديدة", en: "Confirm new password" },
+  "admin.security.change": { ar: "تحديث كلمة المرور", en: "Update password" },
+  "admin.security.strength": { ar: "يجب أن تكون 8 أحرف على الأقل وتحتوي على حروف وأرقام", en: "Must be at least 8 characters and include letters and numbers" },
+  "admin.security.mismatch": { ar: "كلمتا المرور غير متطابقتين", en: "Passwords do not match" },
+  "admin.security.weak": { ar: "كلمة المرور ضعيفة. يجب أن تتضمن حروفاً وأرقاماً (8 أحرف على الأقل)", en: "Password is weak. Add letters and numbers (min 8 characters)" },
+  "admin.security.same": { ar: "يجب أن تكون كلمة المرور الجديدة مختلفة عن الحالية", en: "New password must be different from the current one" },
+  "admin.security.changed": { ar: "تم تغيير كلمة المرور. يُرجى تسجيل الدخول من جديد", en: "Password updated. Please sign in again" },
+  "admin.security.failed": { ar: "تعذر تغيير كلمة المرور. تأكد من كلمة المرور الحالية", en: "Password change failed. Please check your current password" },
+  "admin.security.reauthHint": { ar: "أدخل كلمة المرور الحالية للتأكيد ثم كلمة المرور الجديدة. بعد التغيير تُلغى جميع الجلسات القديمة.", en: "Enter your current password to confirm, then your new password. After the change, all previous sessions are signed out." },
+
+  "admin.settings.secCommunity": { ar: "المجتمع", en: "Community" },
+  "admin.settings.descCommunity": { ar: "تفعيل أو تعطيل صفحات المنتدى والاقتراحات", en: "Enable or disable community forum and suggestions" },
+  "admin.settings.communityEnabled": { ar: "صفحة المنتدى", en: "Forum page" },
+  "admin.settings.communityEnabledHint": { ar: "عرض صفحة المنتدى ومشاركات الأعضاء، مع رابط في الفوتر", en: "Show the community forum page and posts in the footer" },
+  "admin.settings.suggestionsEnabled": { ar: "صفحة الاقتراحات", en: "Suggestions page" },
+  "admin.settings.suggestionsEnabledHint": { ar: "عرض صفحة إرسال الاقتراحات في الفوتر", en: "Show the suggestions page in the footer" },
+  "admin.settings.communityModeration": { ar: "مراجعة المنشورات قبل النشر", en: "Moderate posts before publishing" },
+  "admin.settings.communityModerationHint": { ar: "يحتاج المنشورات الجديدة إلى موافقة الإداري قبل ظهورها للزوار", en: "New posts require admin approval before becoming visible" },
+  "admin.settings.moderationOn": { ar: "مراجعة قبل النشر", en: "Moderate (approve first)" },
+  "admin.settings.moderationOff": { ar: "نشر مباشر بدون مراجعة", en: "Publish immediately (no moderation)" },
+
+  "admin.settings.secSecurity": { ar: "الحماية", en: "Protection" },
+  "admin.settings.descSecurity": { ar: "حماية المحتوى من النسخ واللقطات، مع رابط لتغيير كلمة المرور", en: "Protect content from copying and screenshots, plus a change-password link" },
+  "admin.settings.copyProtection": { ar: "حماية من النسخ", en: "Copy protection" },
+  "admin.settings.copyProtectionHint": { ar: "يمنع نسخ النصوص من صفحات الموقع (لا يمنع حقول الإدخال)", en: "Prevents copying text from site pages (does not block input fields)" },
+  "admin.settings.screenshotDeterrence": { ar: "ردع التقاط لقطات الشاشة", en: "Screenshot deterrence" },
+  "admin.settings.screenshotDeterrenceHint": { ar: "يعرض تحذيراً مؤقتاً عند محاولة التقاط لقطة شاشة (حماية تُطبَّق بأقصى جهد فقط)", en: "Shows a brief warning overlay on PrintScreen (best-effort only)" },
+  "admin.settings.passwordChangeLink": { ar: "رابط تغيير كلمة المرور", en: "Change password" },
+  "admin.settings.passwordChangeLinkHint": { ar: "رابط مباشر إلى صفحة تغيير كلمة المرور في لوحة التحكم", en: "Direct link to the password change page in admin" },
+  "admin.settings.openChangePassword": { ar: "فتح صفحة تغيير كلمة المرور", en: "Open change-password page" },
 };
 
 export function getTranslation(key: string, lang: Language): string {

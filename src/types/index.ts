@@ -181,6 +181,40 @@ export interface StoreProductView extends StoreProduct {
   gold_unit_en?: string;
 }
 
+export type CommunityPostStatus = "pending" | "approved" | "hidden" | "deleted";
+
+export interface CommunityPost {
+  id: number;
+  title: string;
+  content: string;
+  author_name: string;
+  status: string;
+  report_count: number;
+  is_hidden: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface CommunityReport {
+  id: number;
+  post_id: number;
+  reason: string;
+  author_name: string;
+  created_at: string;
+}
+
+export type SuggestionStatus = "new" | "reviewing" | "accepted" | "rejected" | "archived";
+
+export interface Suggestion {
+  id: number;
+  author_name: string;
+  content: string;
+  status: string;
+  admin_note: string;
+  created_at: string;
+  updated_at: string;
+}
+
 export interface StoreView extends Store {
   products: StoreProductView[];
 }

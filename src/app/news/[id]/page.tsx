@@ -1,5 +1,5 @@
 import { notFound } from "next/navigation";
-import { getDb, initDb } from "@/lib/db";
+import { getDb, ensureInitialized } from "@/lib/db";
 import NewsArticleClient from "./news-article-client";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export default async function NewsArticlePage({ params }: Props) {
   const numId = Number(id);
   if (!Number.isInteger(numId) || numId <= 0) notFound();
 
-  await initDb();
+  await ensureInitialized();
   const db = getDb();
 
   const result = await db.execute(

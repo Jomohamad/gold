@@ -24,6 +24,8 @@ export function Footer() {
     { href: "/compare", slug: "compare" },
     { href: "/currency", slug: "currency" },
     { href: "/store", slug: "store" },
+    { href: "/community", slug: "community" },
+    { href: "/suggestions", slug: "suggestions" },
   ]
 
   const quickLinks = quickLinkDefs

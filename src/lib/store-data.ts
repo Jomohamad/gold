@@ -1,4 +1,5 @@
-import { getDb, initDb, seedDefaultData } from "@/lib/db";
+import { cache } from "react";
+import { getDb, ensureInitialized } from "@/lib/db";
 import type { StoreView, StoreProductView, StoreProduct } from "@/types";
 
 function round2(value: number): number {
@@ -32,14 +33,21 @@ function withPrice(product: StoreProduct, basis: GoldBasis | null): StoreProduct
   };
 }
 
-export async function getStoresData(onlyId?: number): Promise<StoreView[]> {
-  await initDb();
-  await seedDefaultData();
+async function loadStoresData(onlyId?: number): Promise<StoreView[]> {
+  await ensureInitialized();
   const db = getDb();
 
-  const priceResult = await db.execute(
-    "SELECT karat, name_ar, name_en, sell_price, unit FROM gold_prices WHERE is_active = 1"
-  );
+  const idFilter = onlyId ? `AND id = ${Number(onlyId)}` : "";
+
+  const [priceResult, storesResult] = await Promise.all([
+    db.execute(
+      "SELECT karat, name_ar, name_en, sell_price, unit FROM gold_prices WHERE is_active = 1"
+    ),
+    db.execute(
+      `SELECT * FROM stores WHERE is_active = 1 ${idFilter} ORDER BY sort_order ASC, id ASC`
+    ),
+  ]);
+
   const goldBasis = new Map<string, GoldBasis>();
   for (const row of priceResult.rows) {
     goldBasis.set(row.karat as string, {
@@ -50,10 +58,6 @@ export async function getStoresData(onlyId?: number): Promise<StoreView[]> {
     });
   }
 
-  const idFilter = onlyId ? `AND id = ${Number(onlyId)}` : "";
-  const storesResult = await db.execute(
-    `SELECT * FROM stores WHERE is_active = 1 ${idFilter} ORDER BY sort_order ASC, id ASC`
-  );
   const storeIds = storesResult.rows.map((r) => Number(r.id));
 
   const productsResult =
@@ -110,3 +114,5 @@ export async function getStoresData(onlyId?: number): Promise<StoreView[]> {
     };
   });
 }
+
+export const getStoresData = cache(loadStoresData);

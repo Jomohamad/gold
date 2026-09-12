@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies, headers } from "next/headers";
 import { verifyToken, checkAdminCredentials, generateToken } from "@/lib/auth";
-import { getDb, initDb, seedDefaultData } from "@/lib/db";
+import { getSecurityNonce, ensureInitialized } from "@/lib/db";
 
 export { checkAdminCredentials, generateToken };
 
@@ -9,8 +9,7 @@ let dbInitialized = false;
 
 export async function ensureDbInit(): Promise<void> {
   if (!dbInitialized) {
-    await initDb();
-    await seedDefaultData();
+    await ensureInitialized();
     dbInitialized = true;
   }
 }
@@ -43,6 +42,22 @@ export async function authCheck(
     return NextResponse.json(
       { error: "Invalid or expired token" },
       { status: 401 }
+    );
+  }
+
+  try {
+    const nonce = await getSecurityNonce();
+    const payloadNonce = (payload as { nonce?: string }).nonce ?? "";
+    if (nonce && payloadNonce !== nonce) {
+      return NextResponse.json(
+        { error: "Session revoked. Please sign in again." },
+        { status: 401 }
+      );
+    }
+  } catch {
+    return NextResponse.json(
+      { error: "Authentication error" },
+      { status: 500 }
     );
   }
 

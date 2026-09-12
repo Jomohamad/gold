@@ -12,7 +12,13 @@ function StoreLogoImage({ store }: { store: StoreView }) {
   const name = lang === "ar" ? store.name_ar || store.name_en : store.name_en || store.name_ar;
   return store.image_url ? (
     // eslint-disable-next-line @next/next/no-img-element
-    <img src={store.image_url} alt={name} className="h-full w-full object-contain" />
+    <img
+      src={store.image_url}
+      alt={name}
+      loading="lazy"
+      decoding="async"
+      className="h-full w-full object-contain"
+    />
   ) : (
     <div className="flex h-full w-full items-center justify-center bg-gold/10">
       <Store className="size-8 text-gold" />

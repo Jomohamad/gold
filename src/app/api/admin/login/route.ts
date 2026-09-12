@@ -2,10 +2,17 @@ import { NextRequest, NextResponse } from "next/server";
 import { ensureDbInit } from "@/lib/admin-auth";
 import { checkAdminCredentials, generateToken, getAdminEmail } from "@/lib/auth";
 import { verifyTurnstileToken } from "@/lib/turnstile";
+import { getSecurityNonce } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: NextRequest) {
   try {
     await ensureDbInit();
+
+    const ip = getClientIp(request);
+    if (!checkRateLimit(`login:${ip}`, 10, 15 * 60 * 1000)) {
+      return NextResponse.json({ error: "Too many attempts. Try again later." }, { status: 429 });
+    }
 
     const { email, password, turnstileToken } = await request.json();
 
@@ -13,7 +20,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Email and password required" }, { status: 400 });
     }
 
-    const remoteIp = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+    const remoteIp = ip || undefined;
     const verify = await verifyTurnstileToken(turnstileToken, remoteIp);
     if (!verify.ok) {
       return NextResponse.json(
@@ -22,11 +29,12 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!checkAdminCredentials(email, password)) {
+    if (!(await checkAdminCredentials(email, password))) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
     }
 
-    const token = generateToken(email);
+    const nonce = await getSecurityNonce();
+    const token = generateToken(email, nonce);
 
     return NextResponse.json({ token, email: getAdminEmail() });
   } catch (error) {

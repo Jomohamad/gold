@@ -30,6 +30,8 @@ function ProductCard({ product }: { product: StoreProductView }) {
           <img
             src={product.image_url}
             alt={name}
+            loading="lazy"
+            decoding="async"
             className="h-full w-full object-contain p-4"
           />
         ) : (
@@ -103,7 +105,13 @@ export default function StoreDetailContent({ store }: { store: StoreView }) {
           <div className="flex size-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-border/40 bg-muted sm:size-24">
             {store.image_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={store.image_url} alt={name} className="h-full w-full object-contain p-1" />
+              <img
+                src={store.image_url}
+                alt={name}
+                loading="lazy"
+                decoding="async"
+                className="h-full w-full object-contain p-1"
+              />
             ) : (
               <Store className="size-10 text-gold" />
             )}
