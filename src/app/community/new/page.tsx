@@ -1,20 +1,77 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
-import { ArrowRight, Bold, Italic, Heading2, ImageUp, Eye, EyeOff, Loader2, PenSquare } from "lucide-react";
+import {
+  ArrowRight,
+  Bold,
+  Italic,
+  Underline,
+  Strikethrough,
+  Heading2,
+  List,
+  ListOrdered,
+  Quote,
+  Link2,
+  Undo2,
+  Redo2,
+  ImageUp,
+  Eye,
+  EyeOff,
+  Loader2,
+  PenSquare,
+  Activity,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { CommunityRichContent } from "@/components/community/CommunityRichContent";
 import { fileToDataUrl } from "@/lib/image-utils";
-import { POST_TITLE_MAX, AUTHOR_NAME_MAX } from "@/lib/community";
+import { sanitizeUrl } from "@/lib/news-content";
+import { POST_TITLE_MAX, AUTHOR_NAME_MAX, POST_CONTENT_MAX } from "@/lib/community";
 import api from "@/lib/api";
 import toast from "react-hot-toast";
 
 const IMAGE_MAX_SIZE = 1_000_000;
+const CHARACTERS_PER_WORD_AR = 3.2;
+const DRAFT_KEY = "gold:community:draft:v1";
+const AUTOSAVE_DEBOUNCE_MS = 900国际;
+const HISTORY_LIMIT = 50;
 const TOOLBAR_BTN =
-  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground";
+  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-gold focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+const TOOLBAR_SEPARATOR = "mx-0.5 my-1 h-5 w-px bg-border";
+
+interface DraftState {
+  title: string;
+  authorName: string;
+  content: string;
+  savedAt: number;
+}
+
+function loadDraft(): DraftState | null {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as DraftState;
+    if (typeof parsed?.title !== "string" || typeof parsed?.content !== "string") return null;
+    return {
+      title: parsed.title,
+      authorName: typeof parsed.authorName === "string" ? parsed.authorName : "",
+      content: parsed.content,
+      savedAt: parsed.savedAt || Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+function saveDraft(draft: DraftState) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+  } catch {
+    // Storage full or unavailable — autosave fails silently.
+  }
+}
 
 export default function NewCommunityPostPage() {
   const [title, setTitle] = useState("");
@@ -24,43 +81,194 @@ export default function NewCommunityPostPage() {
   const [preview, setPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
+  const [pendingDraft, setPendingDraft] = useState(false);
+  const [savedAt, setSavedAt] = useState<number | null>(nullapsed);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
+  const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const historyRef = useRef<string[]>([]);
+  const redoRef = useRef<string[]>([]);
+  const skipHistoryRef = useRef(false);
   const turnstileConfigured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
+
+  useEffect(() => {
+    const draft = loadDraft();
+    if (draft) {
+      setTitle(draft.title);
+      setAuthorName(draft.authorName);
+      setContent(draft.content);
+      setSavedAt(draft.savedAt);
+    }
+  }, []);
+
+  const pushHistory = useCallback(() => {
+    if (skipHistoryRef.current) {
+      skipHistoryRef.current = false;
+      return;
+    }
+    historyRef.current.push(content);
+    if (historyRef.current.length > HISTORY_LIMIT) historyRef.current.shift();
+    redoRef.current = [];
+  }, [content]);
+
+  useEffect(() => {
+    if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    draftTimerRef.current = setTimeout(() => {
+      if (done) return;
+      setPendingDraft(true);
+      const draft: DraftState = {
+        title,
+        authorName,
+        content,
+        savedAt: Date.now(),
+      };
+      saveDraft(draft);
+      setPendingDraft(false);
+      setSavedAt(draft.savedAt);
+    }, AUTOSAVE_DEBOUNCE_MS);
+
+    return () => {
+      if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
+    };
+  }, [title, authorName, content, done]);
+
+  useEffect(() => {
+    const handler = (e: BeforeUnloadEvent) => {
+      const untouched =
+        !title.trim() && !authorName.trim() && !content.trim() && !historyRef.current.length;
+      if (untouched) return;
+      e.preventDefault();
+      e.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [title, authorName, content]);
 
   const insert = (text: string) => {
     const el = textareaRef.current;
     if (!el) return;
+    pushHistory();
     const start = el.selectionStart;
     const end = el.selectionEnd;
     const next = content.slice(0, start) + text + content.slice(end);
     setContent(next);
     requestAnimationFrame(() => {
       el.focus();
-      el.setSelectionRange(start + text.length, start + text.length);
+      const cursor = start + text.length;
+      el.setSelectionRange(cursor, cursor);
     });
   };
 
-  const wrap = (token: string, placeholder: string) => {
+  const wrapSelection = (token: string, placeholder: string, opts?: { cursorPlaceholder?: boolean }) => {
     const el = textareaRef.current;
     if (!el) return;
+    pushHistory();
     const start = el.selectionStart;
     const end = el.selectionEnd;
-    const sel = content.slice(start, end);
-    const out = `${token}${sel || placeholder}${token}`;
-    const next = content.slice(0, start) + out + content.slice(end);
+    const selected = content.slice(start, end) || placeholder;
+    const wrapped = `${token}${selected}${token}`;
+    const next = content.slice(0, start) + wrapped + content.slice(end);
     setContent(next);
     requestAnimationFrame(() => {
       el.focus();
-      const cursorStart = start + token.length + (sel || placeholder).length;
-      el.setSelectionRange(start + token.length, cursorStart);
+      if (opts?.cursorPlaceholder) {
+        const cursorStart = start + token.length + (content.slice(start, end) ? selected.length : 0);
+        el.setSelectionRange(start + token.length, cursorStart);
+      } else {
+        const cursor = start + token.length + selected.length + token.length;
+        el.setSelectionRange(cursor, cursor);
+      }
     });
+  };
+
+  const insertLinePrefix = (prefix: string) => {
+    const el = textareaRef.current;
+    if (!el) return;
+    pushHistory();
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+    const lineStart = content.lastIndexOf("\n", start - 1) + 1;
+    const lineEnd = content.indexOf("\n", end);
+    const line = content.slice(lineStart, lineEnd === -1 ? undefined : lineEnd);
+    const out = `${content.slice(0, lineStart)}${prefix}${line}${content.slice(lineEnd === -1 ? content.length : lineEnd)}`;
+    setContent(out);
+    requestAnimationFrame(() => {
+      el.focus();
+      const cursor = lineStart + prefix.length + line.length;
+      el.setSelectionRange(cursor, cursor);
+    });
+  };
+
+  const insertLink = () => {
+    const el = textareaRef.current;
+    if (!el) return;
+    const selected = content.slice(el.selectionStart, el.selectionEnd).trim();
+    const url = window.prompt("رابط الوجهة (http:// و https://)", selected.startsWith("http") ? selected : "");
+    if (!url) return;
+    const safe = sanitizeUrl(url);
+    if (!safe) {
+      toast.error("الرابط غير صالح. يُسمح فقط بروابط http و https.");
+      return;
+    }
+    const label = selected || "رابط";
+    wrapSelection("", "", { cursorPlaceholder: true });
+    insert(`[${label}](${safe})`);
+  };
+
+  const undo = () => {
+    if (!historyRef.current.length) return;
+    skipHistoryRef.current = true;
+    const previous = historyRef.current.pop() as string;
+    redoRef.current.push(content);
+    setContent(previous);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      const el = textareaRef.current;
+      if (el) el.setSelectionRange(el.value.length, el.value.length);
+    });
+  };
+
+  const redo = () => {
+    if (!redoRef.current.length) return;
+    skipHistoryRef.current = true;
+    const next = redoRef.current.pop() as string;
+    historyRef.current.push(content);
+    setContent(next);
+    requestAnimationFrame(() => {
+      textareaRef.current?.focus();
+      const el = textareaRef.current;
+      if (el) el.setSelectionRange(el.value.length, el.value.length);
+    });
+  };
+
+  const handleEditorKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (!(e.ctrlKey || e.metaKey)) return;
+    const k = e.key.toLowerCase();
+    if (k === "b" || k === "u" || k === "i") e.preventDefault();
+    if (k === "z") {
+      e.preventDefault();
+      if (e.shiftKey) redo();
+      else undo();
+    }
+    if (k === "y") {
+      e.preventDefault();
+      redo();
+    }
+    if (k === "k") {
+      e.preventDefault();
+      insertLink();
+    }
+  };
+
+  const handleContentChange = (next: string) => {
+    pushHistory();
+    setContent(next.slice(0, POST_CONTENT_MAX));
   };
 
   const handleImageUpload = async (file: File | undefined) => {
     if (!file) return;
-    if (file.size > 5 * 1024 * 1024) {
-      toast.error("الصورة كبيرة جداً. الحد الأقصى 5 ميجابايت.");
+    if (file.size > IMAGE_MAX_SIZE) {
+      toast.error("الصورة كبيرة جداً. الحد الأقصى 1 ميجابايت.");
       return;
     }
     try {
@@ -113,6 +321,13 @@ export default function NewCommunityPostPage() {
         }
         setDone(true);
       }
+      try {
+        localStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // ignore
+      }
+      historyRef.current = [];
+      redoRef.current = [];
     } catch (error: unknown) {
       const msg =
         (error as { response?: { data?: { error?: string } } })?.response?.data?.error ||
@@ -122,6 +337,11 @@ export default function NewCommunityPostPage() {
       setSubmitting(false);
     }
   };
+
+  const wordCount = content.trim()
+    ? Math.max(1, Math.round(content.trim().split(/\s+/).filter(Boolean).length * CHARACTERS_PER_WORD_AR))
+    : 0;
+  const charCount = content.length;
 
   if (done) {
     return (
@@ -171,7 +391,7 @@ export default function NewCommunityPostPage() {
         <div className="flex flex-col gap-1.5">
           <label className="text-xs font-medium text-muted-foreground">الاسم *</label>
           <Input
-            placeholder="اسمك التي يظهر للمستخدمين"
+            placeholder="اسمك الذي يظهر للمستخدمين"
             value={authorName}
             onChange={(e) => setAuthorName(e.target.value.slice(0, AUTHOR_NAME_MAX))}
             maxLength={AUTHOR_NAME_MAX}
@@ -182,78 +402,107 @@ export default function NewCommunityPostPage() {
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
             <label className="text-xs font-medium text-muted-foreground">المحتوى *</label>
-            <button
-              type="button"
-              onClick={() => setPreview(!preview)}
-              className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-gold"
-            >
-              {preview ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
-              {preview ? "تعديل" : "معاينة"}
-            </button>
+            <div className="flex items-center gap-2">
+              <span
+                className="inline-flex items-center gap-1 text-[11px] text-muted-foreground/70"
+                aria-live="polite"
+              >
+                {pendingDraft ? (
+                  <>
+                    <Loader2 className="size-3 animate-spin" />
+                    جارِ الحفظ...
+                  </>
+                ) : savedAt ? (
+                  <>
+                    <Activity className="size-3 text-gold" />
+                    تم الحفظ
+                  </>
+                ) : null}
+              </span>
+              <button
+                type="button"
+                onClick={() => setPreview(!preview)}
+                className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-gold"
+              >
+                {preview ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
+                {preview ? "تعديل" : "معاينة"}
+              </button>
+            </div>
           </div>
 
           {!preview && (
             <>
-              <div className="flex flex-wrap items-center gap-0.5 rounded-t-lg border border-b-0 border-input bg-transparent px-1 py-1 dark:bg-input/30">
-                <button
-                  type="button"
-                  onClick={() => wrap("**", "نص عريض")}
-                  className={TOOLBAR_BTN}
-                  title="نص عريض"
-                >
+              <div className="flex flex-wrap items-center gap-1 rounded-t-lg border border-b-0 border-input bg-transparent px-2 py-1 dark:bg-input/30">
+                <button type="button" onClick={() => undo()} disabled={!historyRef.current.length} className={TOOLBAR_BTN} title="تراجع (Ctrl+Z)">
+                  <Undo2 className="size-3.5" />
+                </button>
+                <button type="button" onClick={() => redo()} disabled={!redoRef.current.length} className={TOOLBAR_BTN} title="إعادة (Ctrl+Y)">
+                  <Redo2 className="size-3.5" />
+                </button>
+                <span className={TOOLBAR_SEPARATOR} />
+                <button type="button" onClick={() => wrapSelection("**", "نص عريض")} className={TOOLBAR_BTN} title="نص عريض (Ctrl+B)">
                   <Bold className="size-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => wrap("*", "نص مائل")}
-                  className={TOOLBAR_BTN}
-                  title="نص مائل"
-                >
+                <button type="button" onClick={() => wrapSelection("*", "نص مائل")} className={TOOLBAR_BTN} title="نص مائل (Ctrl+I)">
                   <Italic className="size-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    const el = textareaRef.current;
-                    if (!el) return;
-                    const sel = content.slice(el.selectionStart, el.selectionEnd);
-                    insert(`## ${sel || "عنوان رئيسي"}`);
-                  }}
-                  className={TOOLBAR_BTN}
-                  title="عنوان رئيسي"
-                >
+                <button type="button" onClick={() => wrapSelection("__", "نص تحته خط")} className={TOOLBAR_BTN} title="نص تحته خط">
+                  <Underline className="size-3.5" />
+                </button>
+                <button type="button" onClick={() => wrapSelection("~~", "نص مشطوب")} className={TOOLBAR_BTN} title="نص مشطوب">
+                  <Strikethrough className="size-3.5" />
+                </button>
+                <span className={TOOLBAR_SEPARATOR} />
+                <button type="button" onClick={() => wrapSelection("## ", "عنوان رئيسي")} className={TOOLBAR_BTN} title="عنوان رئيسي">
                   <Heading2 className="size-3.5" />
                 </button>
-                <button
-                  type="button"
-                  onClick={() => imageInputRef.current?.click()}
-                  className={TOOLBAR_BTN}
-                  title="إدراج صورة"
-                >
+                <button type="button" onClick={() => insertLinePrefix("- ")} className={TOOLBAR_BTN} title="قائمة نقطية">
+                  <List className="size-3.5" />
+                </button>
+                <button type="button" onClick={() => insertLinePrefix("1. ")} className={TOOLBAR_BTN} title="قائمة مرقمة">
+                  <ListOrdered className="size-3.5" />
+                </button>
+                <button type="button" onClick={() => insertLinePrefix("> ")} className={TOOLBAR_BTN} title="اقتباس">
+                  <Quote className="size-3.5" />
+                </button>
+                <button type="button" onClick={insertLink} className={TOOLBAR_BTN} title="إدراج رابط (Ctrl+K)">
+                  <Link2 className="size-3.5" />
+                </button>
+                <span className={TOOLBAR_SEPARATOR} />
+                <button type="button" onClick={() => imageInputRef.current?.click()} className={TOOLBAR_BTN} title="إدراج صورة">
                   <ImageUp className="size-3.5" />
                 </button>
-                <input
-                  ref={imageInputRef}
-                  type="file"
-                  accept="image/jpeg,image/png,image/gif,image/webp"
-                  className="hidden"
-                  onChange={(e) => handleImageUpload(e.target.files?.[0])}
-                />
               </div>
               <textarea
                 ref={textareaRef}
-                placeholder="اكتب محتوى مشاركتك هنا... يمكنك استخدام **نص عريض** و *نص مائل* و ## عنوان رئيسي"
+                placeholder="اكتب محتوى مشاركتك هنا... استخدم **نص عريض** و *نص مائل* و __نص تحته خط__ و ## عنوان"
                 value={content}
-                onChange={(e) => setContent(e.target.value)}
+                onChange={(e) => handleContentChange(e.target.value)}
+                onKeyDown={handleEditorKeyDown}
                 rows={12}
                 dir="auto"
-                className="flex w-full resize-none rounded-b-lg border border-input bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
+                className="flex w-full resize-none rounded-b-lg border border-input bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/25"
+              />
+              <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground/70">
+                <span>
+                  {charCount.toLocaleString("ar-EG")} حرف · {wordCount.toLocaleString("ar-EG")} كلمة
+                </span>
+                <span className={charCount >= POST_CONTENT_MAX - 200 ? "text-gold" : ""}>
+                  الحد الأقصى {POST_CONTENT_MAX.toLocaleString("ar-EG")}
+                </span>
+              </div>
+              <input
+                ref={imageInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/gif,image/webp"
+                className="hidden"
+                onChange={(e) => handleImageUpload(e.target.files?.[0])}
               />
             </>
           )}
 
           {preview && (
-            <div className="glass min-h-[300px] rounded-xl border border-border/40 p-5">
+            <div className="glass min-h-[300px] rounded-lg rounded-t-none border border-t-0 border-border/40 p-5">
               <CommunityRichContent raw={content} />
               {!content && (
                 <p className="text-sm text-muted-foreground/60">لم تكتب أي محتوى بعد</p>
