@@ -35,7 +35,7 @@ import toast from "react-hot-toast";
 const IMAGE_MAX_SIZE = 1_000_000;
 const CHARACTERS_PER_WORD_AR = 3.2;
 const DRAFT_KEY = "gold:community:draft:v1";
-const AUTOSAVE_DEBOUNCE_MS = 900国际;
+const AUTOSAVE_DEBOUNCE_MS = 900;
 const HISTORY_LIMIT = 50;
 const TOOLBAR_BTN =
   "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-gold focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
@@ -82,7 +82,7 @@ export default function NewCommunityPostPage() {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [pendingDraft, setPendingDraft] = useState(false);
-  const [savedAt, setSavedAt] = useState<number | null>(nullapsed);
+  const [savedAt, setSavedAt] = useState<number | null>(null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
