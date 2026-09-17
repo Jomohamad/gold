@@ -82,7 +82,7 @@ export default function NewCommunityPostPage() {
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [pendingDraft, setPendingDraft] = useState(false);
-  const [savedAt, setSavedAt] = useState<number | null>(null>(null);
+  const [savedAt, setSavedAt] = useState<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);

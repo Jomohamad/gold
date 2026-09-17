@@ -2,7 +2,13 @@ import jwt from "jsonwebtoken";
 import { getSetting, setSetting } from "./db";
 import { hashPassword, verifyPassword, generateNonce } from "./password";
 
-const JWT_SECRET = process.env.JWT_SECRET || "fallback-secret-key";
+const JWT_SECRET = process.env.JWT_SECRET || "";
+
+if (!JWT_SECRET) {
+  throw new Error(
+    "JWT_SECRET is not configured. Authentication is disabled because signing tokens with a predictable, hardcoded secret is unsafe. Set JWT_SECRET in the environment."
+  );
+}
 const TOKEN_EXPIRY = "24h";
 
 export interface JwtPayload {

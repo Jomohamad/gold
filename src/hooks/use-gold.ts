@@ -26,12 +26,12 @@ interface PricesApiResponse {
   blocks: HomepageBlock[];
 }
 
-const DEFAULT_REFRESH_MS = 10_000;
+const DEFAULT_REFRESH_MS = 1_000;
 
 function refreshIntervalFrom(data: PricesApiResponse | undefined): number {
   if (!data || !data.settings) return DEFAULT_REFRESH_MS;
   const seconds = Number(data.settings.price_refresh_interval_seconds);
-  if (Number.isFinite(seconds) && seconds >= 3 && seconds <= 300) {
+  if (Number.isFinite(seconds) && seconds >= 1 && seconds <= 300) {
     return Math.round(seconds * 1000);
   }
   return DEFAULT_REFRESH_MS;

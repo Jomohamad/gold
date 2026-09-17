@@ -198,6 +198,17 @@
   background: color-mix(in oklch, var(--color-gold) 50%, transparent);
 }
 
+/* Global scrollbar hiding (site-wide, incl. nested containers):
+   hides the visual scrollbar in WebKit/Blink and Firefox while keeping
+   scrolling fully functional (wheel, touch, keyboard, drag handles). */
+* {
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
+
 @keyframes shimmer {
   0% {
     transform: translateX(-100%);
@@ -283,4 +294,47 @@ html[dir="rtl"] .ticker-scroll {
 
 .maintenance-countdown {
   animation: maintenance-breathe 3s ease-in-out infinite;
+}
+
+/* ============================================
+   Hide scrollbars everywhere, keep scrolling.
+   Deliberately placed LAST so it wins over any
+   earlier scrollbar rules (incl. .custom-scrollbar).
+   ============================================ */
+html,
+body {
+  scrollbar-width: none;        /* Firefox */
+  -ms-overflow-style: none;     /* legacy Edge/IE */
+}
+
+* {
+  scrollbar-width: none;        /* Firefox (nested containers) */
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar,
+html::-webkit-scrollbar,
+body::-webkit-scrollbar,
+.custom-scrollbar::-webkit-scrollbar,
+.custom-scrollbar *::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  background: transparent;
+  -webkit-appearance: none;
+}
+
+*::-webkit-scrollbar-thumb,
+*::-webkit-scrollbar-track,
+*::-webkit-scrollbar-corner,
+.custom-scrollbar::-webkit-scrollbar-thumb,
+.custom-scrollbar::-webkit-scrollbar-track {
+  display: none;
+  background: transparent;
+}
+
+@supports (-moz-appearance: none) {
+  * {
+    scrollbar-width: none;
+  }
 }

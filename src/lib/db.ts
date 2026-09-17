@@ -128,6 +128,55 @@ export async function initDb(): Promise<void> {
     UNIQUE(key, lang)
   )`);
 
+  await db.execute(`CREATE TABLE IF NOT EXISTS analytics_sessions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    anon_id TEXT NOT NULL,
+    session_key TEXT NOT NULL UNIQUE,
+    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+    ended_at TEXT,
+    page_views INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1
+  )`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS analytics_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    session_key TEXT NOT NULL,
+    anon_id TEXT NOT NULL DEFAULT '',
+    name TEXT NOT NULL,
+    path TEXT NOT NULL DEFAULT '',
+    meta_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_analytics_events_name_created ON analytics_events (name, created_at)`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_analytics_events_path_created ON analytics_events (path, created_at)`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_analytics_sessions_last_seen ON analytics_sessions (last_seen_at)`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS admin_password_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    admin_email TEXT NOT NULL,
+    new_password_hash TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at TEXT NOT NULL DEFAULT (datetime('now', '+1 day')),
+    reviewed_at TEXT,
+    reviewed_by TEXT,
+    UNIQUE(id)
+  )`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_admin_password_requests_status ON admin_password_requests (status, created_at)`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS security_audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event_type TEXT NOT NULL,
+    actor TEXT NOT NULL DEFAULT '',
+    target TEXT NOT NULL DEFAULT '',
+    request_id INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_security_audit_created ON security_audit_log (created_at)`);
+
+
   await db.execute(`CREATE TABLE IF NOT EXISTS homepage_blocks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     key TEXT UNIQUE NOT NULL,
