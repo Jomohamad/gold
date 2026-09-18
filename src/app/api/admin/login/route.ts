@@ -29,12 +29,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!(await checkAdminCredentials(email, password))) {
+    const role = await checkAdminCredentials(email, password);
+    if (!role) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
     }
 
     const nonce = await getSecurityNonce();
-    const token = generateToken(email, nonce);
+    const token = generateToken(email, role, nonce);
 
     return NextResponse.json({ token, email: getAdminEmail() });
   } catch (error) {
