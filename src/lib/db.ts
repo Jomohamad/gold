@@ -813,7 +813,36 @@ function daleelakQuote(asset: DaleelakAsset | undefined): { buy: number; sell: n
 
 async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
   try {
-    const res = await fetchWithRetry(DALEELAK_FEED_URL);
+    const [cachedEtag, cachedLastModified] = await Promise.all([
+      getSetting("daleelak_feed_etag"),
+      getSetting("daleelak_feed_last_modified"),
+    ]);
+
+    const conditionalHeaders: HeadersInit = {
+      accept: "application/json",
+      ...(cachedEtag ? { "if-none-match": cachedEtag } : {}),
+      ...(cachedLastModified ? { "if-modified-since": cachedLastModified } : {}),
+    };
+
+    const res = await fetchWithRetry(DALEELAK_FEED_URL, {
+      headers: conditionalHeaders,
+      cache: "no-store",
+    });
+
+    // The official feed supports conditional requests. A 304 Not Modified means
+    // our stored ETag/Last-Modified already match the server's content, so we
+    // reuse the cached normalized data and do NOT spend a fetch from the
+    // per-minute Daleelak budget.
+    if (res.status === 304) {
+      const cachedJson = await getSetting("daleelak_feed_cached_json");
+      if (!cachedJson) return null;
+      try {
+        console.log("[fetchEgyptGoldPrices] 304 Not Modified - reusing cached Daleelak feed");
+        return JSON.parse(cachedJson) as EgyptGoldPrices;
+      } catch {
+        return null;
+      }
+    }
 
     const json = (await res.json().catch(() => null)) as DaleelakFeed | null;
 
