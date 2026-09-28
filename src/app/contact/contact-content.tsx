@@ -2,10 +2,14 @@
 
 import { useState } from "react"
 import { motion } from "framer-motion"
-import { Mail, MapPin, Send, Clock, ExternalLink } from "lucide-react"
+import { Mail, MapPin, Send, Clock, ExternalLink, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget"
 import { useLanguage } from "@/contexts/language-context"
+import { SUGGESTION_CONTENT_MAX, AUTHOR_NAME_MAX } from "@/lib/community"
+import api from "@/lib/api"
+import toast from "react-hot-toast"
 
 function InstagramIcon({ className }: { className?: string }) {
   return (
@@ -26,8 +30,14 @@ function InstagramIcon({ className }: { className?: string }) {
 }
 
 export function ContactContent() {
+  const { lang, t } = useLanguage()
   const [submitted, setSubmitted] = useState(false)
-  const { t } = useLanguage()
+  const [name, setName] = useState("")
+  const [subject, setSubject] = useState("")
+  const [message, setMessage] = useState("")
+  const [turnstileToken, setTurnstileToken] = useState("")
+  const [submitting, setSubmitting] = useState(false)
+  const turnstileConfigured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY)
 
   const infoCards = [
     {
@@ -42,6 +52,7 @@ export function ContactContent() {
       title: t("contact.email"),
       value: "eegoldlive@gmail.com",
       description: t("contact.emailDesc"),
+      href: "mailto:eegoldlive@gmail.com",
     },
     {
       icon: MapPin,
@@ -57,9 +68,57 @@ export function ContactContent() {
     },
   ]
 
-  function handleSubmit(e: React.FormEvent) {
+  async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-    setSubmitted(true)
+
+    if (!name.trim()) {
+      toast.error(lang === "ar" ? "الاسم مطلوب" : "Name is required")
+      return
+    }
+    if (message.trim().length < 5) {
+      toast.error(
+        lang === "ar" ? "يرجى كتابة رسالتك أولاً" : "Please write your message first",
+      )
+      return
+    }
+    if (turnstileConfigured && !turnstileToken) {
+      toast.error(
+        lang === "ar"
+          ? "يرجى إكمال التحقق البشري"
+          : "Please complete human verification",
+      )
+      return
+    }
+
+    setSubmitting(true)
+    try {
+      const subjectLine = subject.trim()
+      const body = subjectLine
+        ? `${subjectLine}\n\n${message.trim()}`
+        : message.trim()
+
+      await api.post("/suggestions", {
+        content: body.slice(0, SUGGESTION_CONTENT_MAX),
+        author_name: name.trim().slice(0, AUTHOR_NAME_MAX),
+        turnstileToken,
+      })
+      setSubmitted(true)
+      toast.success(
+        lang === "ar"
+          ? "شكراً لك! تم إرسال رسالتك"
+          : "Thank you! Your message has been sent.",
+      )
+    } catch (error: unknown) {
+      const msg =
+        (error as { response?: { data?: { error?: string } } })?.response?.data
+          ?.error ||
+        (lang === "ar"
+          ? "تعذر الإرسال. حاول مرة أخرى لاحقاً"
+          : "Could not send. Try again later.")
+      toast.error(msg)
+    } finally {
+      setSubmitting(false)
+    }
   }
 
   return (
@@ -158,6 +217,8 @@ export function ContactContent() {
                   </label>
                   <Input
                     required
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
                     placeholder={t("contact.namePlaceholder")}
                     className="h-10 bg-background/50"
                   />
@@ -168,6 +229,8 @@ export function ContactContent() {
                   </label>
                   <Input
                     required
+                    value={subject}
+                    onChange={(e) => setSubject(e.target.value)}
                     placeholder={t("contact.subjectPlaceholder")}
                     className="h-10 bg-background/50"
                   />
@@ -179,15 +242,29 @@ export function ContactContent() {
                   <textarea
                     required
                     rows={5}
+                    value={message}
+                    onChange={(e) => setMessage(e.target.value)}
                     placeholder={t("contact.messagePlaceholder")}
                     className="w-full rounded-lg border border-input bg-background/50 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-input/30"
                   />
                 </div>
+                {turnstileConfigured && (
+                  <TurnstileWidget
+                    onVerify={setTurnstileToken}
+                    onExpire={() => setTurnstileToken("")}
+                    language={lang}
+                  />
+                )}
                 <Button
                   type="submit"
+                  disabled={submitting}
                   className="w-full bg-gold text-black hover:bg-gold-dark sm:w-auto"
                 >
-                  <Send className="ml-2 h-4 w-4" />
+                  {submitting ? (
+                    <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Send className="ml-2 h-4 w-4" />
+                  )}
                   {t("contact.submit")}
                 </Button>
               </form>

@@ -269,8 +269,8 @@ const translations: TranslationDict = {
   "contact.message": { ar: "الرسالة", en: "Message" },
   "contact.messagePlaceholder": { ar: "اكتب رسالتك هنا...", en: "Write your message here..." },
   "contact.submit": { ar: "إرسال الرسالة", en: "Send Message" },
-  "contact.successTitle": { ar: "تم إرسال رسالتك بنجاح", en: "Your message has been sent successfully" },
-  "contact.successDesc": { ar: "سنتواصل معك في أقرب وقت ممكن", en: "We will get back to you as soon as possible" },
+  "contact.successTitle": { ar: "تم استلام رسالتك", en: "Your message has been received" },
+  "contact.successDesc": { ar: "شكراً لك. وصلتك رسالتك إلى فريق الموقع وستُراجَع، ويمكنك أيضاً مراسلتنا مباشرة على بريد التواصل المذكور أعلاه.", en: "Thank you. Your message reached the site team and will be reviewed. You can also email us directly at the contact address above." },
 
   // ── About Page ──
   "about.badge": { ar: "من نحن", en: "About Us" },

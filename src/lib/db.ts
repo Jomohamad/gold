@@ -917,7 +917,7 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
       "silver/gram buy:", silverPerGramEgp
     );
 
-    return {
+    const snapshot: EgyptGoldPrices = {
       gold24Buy,
       gold24Sell,
       gold21Buy,
@@ -931,6 +931,22 @@ async function fetchEgyptGoldPrices(): Promise<EgyptGoldPrices | null> {
       silverPerGramEgp,
       karatPrices,
     };
+
+    // Persist the validators and the normalized snapshot in durable storage
+    // (settings table) so conditional requests keep working across Vercel
+    // serverless instances and process restarts. Never rely on process memory
+    // for this: it is wiped between invocations.
+    const etag = res.headers.get("etag");
+    const lastModified = res.headers.get("last-modified");
+    await Promise.all([
+      setSetting("daleelak_feed_cached_json", JSON.stringify(snapshot)),
+      etag ? setSetting("daleelak_feed_etag", etag) : Promise.resolve(),
+      lastModified
+        ? setSetting("daleelak_feed_last_modified", lastModified)
+        : Promise.resolve(),
+    ]);
+
+    return snapshot;
   } catch (e) {
     console.error("[fetchEgyptGoldPrices] Daleelak API failed:", {
       url: DALEELAK_FEED_URL,

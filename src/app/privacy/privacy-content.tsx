@@ -7,8 +7,8 @@ const sections = [
   {
     titleEn: "Information We Collect",
     titleAr: "المعلومات التي نجمعها",
-    contentAr: "نقوم بجمع معلومات شخصية مثل اسمك وعنوان بريدك الإلكتروني ورقم هاتفك عند التواصل معنا. كما نجمع معلومات غير شخصية تلقائياً مثل نوع المتصفح ونظام التشغيل وعنوان IP لتحسين تجربتك.",
-    contentEn: "We collect personal information such as your name, email address, and phone number when you contact us. We also automatically collect non-personal information such as browser type, operating system, and IP address to improve your experience.",
+    contentAr: "نجمع الاسم والرسالة التي تكتبها في نموذج \"اتصل بنا\". كما نجمع معلومات غير شخصية تلقائياً مثل نوع المتصفح ونظام التشغيل وعنوان IP لتحسين تجربتك.",
+    contentEn: "We collect the name and message you submit through our contact form. We also automatically collect non-personal information such as browser type, operating system, and IP address to improve your experience.",
   },
   {
     titleEn: "How We Use Your Information",
@@ -23,6 +23,12 @@ const sections = [
     contentEn: "We use cookies to improve your experience on the website. These files help us remember your preferences and analyze website traffic. You can control cookie settings from your browser.",
   },
   {
+    titleEn: "Advertising and Google AdSense",
+    titleAr: "الإعلانات و Google AdSense",
+    contentAr: "يعرض هذا الموقع إعلانات عبر شبكة Google AdSense. وقد تستخدم Google وأقراصها ملفات تعريف ارتباط (Cookies) لعرض إعلانات بناءً على زياراتك السابقة لموقعنا أو لمواقع أخرى. يمكنك إلغاء الاشتراك في الإعلانات المخصصة من إعدادات إعلانات Google، أو تعطيل ملفات AdSense عبر إعدادات ملفات تعريف الارتباط في متصفحك.",
+    contentEn: "This site displays advertisements through the Google AdSense network. Google and its partners may use cookies to serve ads based on your prior visits to this or other websites. You can opt out of personalized advertising via Google Ads Settings, or disable AdSense cookies through your browser's cookie settings.",
+  },
+  {
     titleEn: "Data Security",
     titleAr: "أمان البيانات",
     contentAr: "نتخذ تدابير أمنية مناسبة لحماية معلوماتك الشخصية من الوصول غير المصرح به أو الاستخدام أو التغيير أو الإتلاف. ومع ذلك، لا يوجد طريقة نقل عبر الإنترنت آمنة بالكامل.",
@@ -31,8 +37,8 @@ const sections = [
   {
     titleEn: "Third-Party Services",
     titleAr: "خدمات الأطراف الثالثة",
-    contentAr: "قد نستخدم خدمات أطراف ثالثة لتحليل البيانات وتحسين الموقع. هذه الخدمات لها سياسات خصوصية خاصة بها ولا نتحمل مسؤولية ممارساتها.",
-    contentEn: "We may use third-party services to analyze data and improve the website. These services have their own privacy policies, and we are not responsible for their practices.",
+    contentAr: "نستخدم خدمات أطراف ثالثة لعرض الإعلانات وتحسين الموقع، منها Google AdSense وCloudflare. هذه الخدمات لها سياسات خصوصية خاصة بها ولا نتحمل مسؤولية ممارساتها.",
+    contentEn: "We use third-party services to serve advertising and improve the site, including Google AdSense and Cloudflare. These services have their own privacy policies, and we are not responsible for their practices.",
   },
   {
     titleEn: "Your Rights",
