@@ -1,5 +1,7 @@
 const TURNSTILE_VERIFY_URL = "https://challenges.cloudflare.com/turnstile/v0/siteverify";
 
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
 export interface TurnstileVerifyResult {
   configured: boolean;
   ok: boolean;
@@ -15,9 +17,10 @@ export function isTurnstileConfigured(): boolean {
  * official siteverify endpoint. The secret key is only ever read here on the
  * server and is never exposed to the client.
  *
- * - If Turnstile is not configured (no secret set), verification is skipped
- *   and returns { configured: false, ok: true } so the protected flow keeps
- *   its previous behaviour.
+ * - If Turnstile is not configured (no secret set) the flow is SKIPPED so local
+ *   development keeps working. In production this is fatal instead: assertSecureEnv
+ *   refuses to boot without the key, because silently skipping verification would
+ *   leave every protected endpoint open to bots.
  * - If a token is missing or invalid while Turnstile IS configured, the flow
  *   is rejected (fail-closed).
  */
@@ -26,6 +29,16 @@ export async function verifyTurnstileToken(
   remoteIp?: string
 ): Promise<TurnstileVerifyResult> {
   if (!isTurnstileConfigured()) {
+    if (IS_PRODUCTION) {
+      console.error(
+        "[turnstile] TURNSTILE_SECRET_KEY is missing in production; refusing to skip verification."
+      );
+      return {
+        configured: false,
+        ok: false,
+        error: "Human verification is unavailable.",
+      };
+    }
     return { configured: false, ok: true };
   }
 

@@ -8,7 +8,7 @@ const ALLOWED_STATUS = new Set(["new", "reviewing", "accepted", "rejected", "arc
 const ADMIN_NOTE_MAX = 2000;
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -48,12 +48,12 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("admin suggestions GET error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function PATCH(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -95,12 +95,12 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ message: "Suggestion updated" });
   } catch (error) {
     console.error("admin suggestions PATCH error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -116,6 +116,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ message: "Suggestion deleted" });
   } catch (error) {
     console.error("admin suggestions DELETE error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

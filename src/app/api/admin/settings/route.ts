@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authCheck, ensureDbInit } from "@/lib/admin-auth";
+import { authCheck, requireOwner, ensureDbInit } from "@/lib/admin-auth";
 import { getDb, expireTransientSettings } from "@/lib/db";
+import {
+  isWritableSettingKey,
+  isSensitiveSettingKey,
+  MAX_SETTING_VALUE_LENGTH,
+} from "@/lib/settings-keys";
 
 async function readSettings(db: ReturnType<typeof getDb>): Promise<Record<string, string>> {
   const result = await db.execute("SELECT * FROM settings");
@@ -12,7 +17,7 @@ async function readSettings(db: ReturnType<typeof getDb>): Promise<Record<string
 }
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -23,15 +28,23 @@ export async function GET(request: NextRequest) {
 
     const settings = await readSettings(db);
 
-    return NextResponse.json(settings);
+    // Never return authentication material (password hashes, session nonces) or
+    // internal cache state to the settings UI. It is not configuration and must
+    // not be exposed to a lower-privileged admin account.
+    const visible: Record<string, string> = {};
+    for (const [key, value] of Object.entries(settings)) {
+      if (isWritableSettingKey(key)) visible[key] = value;
+    }
+
+    return NextResponse.json(visible);
   } catch (error) {
     console.error("admin settings GET error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await requireOwner(request);
   if (authError) return authError;
 
   try {
@@ -40,32 +53,66 @@ export async function POST(request: NextRequest) {
 
     const { settings } = await request.json();
 
-    if (!settings || typeof settings !== "object") {
+    if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
       return NextResponse.json({ error: "Settings object required" }, { status: 400 });
+    }
+
+    // Reject auth material and unknown keys outright instead of silently
+    // ignoring them, so a crafted request can never write `admin_password_hash`
+    // or `security_token_nonce` through the settings form.
+    const rejected: string[] = [];
+    const accepted: Record<string, string> = {};
+
+    for (const [key, value] of Object.entries(settings as Record<string, unknown>)) {
+      if (isSensitiveSettingKey(key) || !isWritableSettingKey(key)) {
+        rejected.push(key);
+        continue;
+      }
+      if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
+        rejected.push(key);
+        continue;
+      }
+      const asString = String(value);
+      if (asString.length > MAX_SETTING_VALUE_LENGTH) {
+        rejected.push(key);
+        continue;
+      }
+      accepted[key] = asString;
+    }
+
+    if (Object.keys(accepted).length === 0) {
+      return NextResponse.json(
+        { error: "No writable settings supplied", rejected },
+        { status: 400 }
+      );
+    }
+
+    if (rejected.length > 0) {
+      console.warn("[admin settings] rejected non-writable keys:", rejected);
     }
 
     const current = await readSettings(db);
 
-    const maintenanceOn = String(settings.maintenance_mode ?? "") === "1";
-    settings.maintenance_started_at = maintenanceOn
-      ? (settings.maintenance_started_at || current.maintenance_started_at || new Date().toISOString())
+    const maintenanceOn = String(accepted.maintenance_mode ?? "") === "1";
+    accepted.maintenance_started_at = maintenanceOn
+      ? (accepted.maintenance_started_at || current.maintenance_started_at || new Date().toISOString())
       : "";
 
-    const tickerHidden = String(settings.ticker_temporarily_hidden ?? "") === "1";
-    settings.ticker_temporarily_hidden_started_at = tickerHidden
-      ? (settings.ticker_temporarily_hidden_started_at || current.ticker_temporarily_hidden_started_at || new Date().toISOString())
+    const tickerHidden = String(accepted.ticker_temporarily_hidden ?? "") === "1";
+    accepted.ticker_temporarily_hidden_started_at = tickerHidden
+      ? (accepted.ticker_temporarily_hidden_started_at || current.ticker_temporarily_hidden_started_at || new Date().toISOString())
       : "";
 
-    for (const [key, value] of Object.entries(settings)) {
+    for (const [key, value] of Object.entries(accepted)) {
       await db.execute(
         "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        [key, String(value)]
+        [key, value]
       );
     }
 
-    return NextResponse.json({ message: "Settings updated" });
+    return NextResponse.json({ message: "Settings updated", rejected });
   } catch (error) {
     console.error("admin settings POST error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -35,12 +35,12 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("admin community reports GET error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -61,6 +61,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ message: "Report(s) deleted" });
   } catch (error) {
     console.error("admin community reports DELETE error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -3,7 +3,7 @@ import { authCheck, ensureDbInit } from "@/lib/admin-auth";
 import { getDb } from "@/lib/db";
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -16,12 +16,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ translations: result.rows });
   } catch (error) {
     console.error("admin translations GET error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -42,12 +42,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "Translation saved" }, { status: 201 });
   } catch (error) {
     console.error("admin translations POST error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function PUT(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -75,12 +75,12 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ message: "Translation updated" });
   } catch (error) {
     console.error("admin translations PUT error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -98,6 +98,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ message: "Translation deleted" });
   } catch (error) {
     console.error("admin translations DELETE error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

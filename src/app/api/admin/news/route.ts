@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authCheck, ensureDbInit } from "@/lib/admin-auth";
 import { getDb } from "@/lib/db";
+import { sanitizeUrl } from "@/lib/news-content";
 
 function validateNewsFields(body: Record<string, unknown>): string | null {
   const title_ar = typeof body.title_ar === "string" ? body.title_ar.trim() : "";
@@ -30,12 +31,22 @@ function asNullableString(value: unknown): string | null {
   return typeof value === "string" && value ? value : null;
 }
 
+/**
+ * Image and article source URLs are rendered into `src`/`href` on public pages,
+ * so they must carry an allowed scheme. sanitizeUrl rejects `javascript:`,
+ * `data:` and everything else, which closes stored-XSS via source_url.
+ */
+function asSafeUrl(value: unknown, allowDataImage = true): string | null {
+  if (typeof value !== "string" || !value.trim()) return null;
+  return sanitizeUrl(value, allowDataImage);
+}
+
 function asNumber(value: unknown, fallback: number): number {
   return typeof value === "number" && Number.isFinite(value) ? value : fallback;
 }
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -45,12 +56,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ news: result.rows });
   } catch (error) {
     console.error("admin news GET error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -86,8 +97,8 @@ export async function POST(request: NextRequest) {
         asString(summary_en),
         asString(content_ar),
         asString(content_en),
-        asNullableString(image_url),
-        asNullableString(source_url),
+        asSafeUrl(image_url),
+        asSafeUrl(source_url),
         asNumber(is_active, 1),
         asNullableString(published_at),
       ]
@@ -96,12 +107,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ id: Number(result.lastInsertRowid), message: "News article added" }, { status: 201 });
   } catch (error) {
     console.error("admin news POST error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function PUT(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -144,8 +155,8 @@ export async function PUT(request: NextRequest) {
         asString(summary_en),
         asString(content_ar),
         asString(content_en),
-        asNullableString(image_url),
-        asNullableString(source_url),
+        asSafeUrl(image_url),
+        asSafeUrl(source_url),
         asNumber(is_active, 1),
         asNullableString(published_at),
         Number(id),
@@ -155,12 +166,12 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ message: "News article updated" });
   } catch (error) {
     console.error("admin news PUT error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -178,6 +189,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ message: "News article deleted" });
   } catch (error) {
     console.error("admin news DELETE error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

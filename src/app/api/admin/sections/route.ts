@@ -1,9 +1,9 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { authCheck, ensureDbInit } from "@/lib/admin-auth";
 import { getDb, normalizeBlockFields } from "@/lib/db";
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -14,12 +14,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ sections: result.rows });
   } catch (error) {
     console.error("admin sections GET error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -42,12 +42,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ id: Number(result.lastInsertRowid), message: "Section added" }, { status: 201 });
   } catch (error) {
     console.error("admin sections POST error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function PUT(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -70,12 +70,12 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ message: "Section updated" });
   } catch (error) {
     console.error("admin sections PUT error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -93,6 +93,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ message: "Section deleted" });
   } catch (error) {
     console.error("admin sections DELETE error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

@@ -1,6 +1,12 @@
 import jwt from "jsonwebtoken";
 import { getSetting, setSetting } from "./db";
 import { hashPassword, verifyPassword, generateNonce } from "./password";
+import { assertSecureEnv } from "./env";
+import { safeEqual } from "./safe-compare";
+
+// Fatal in production when JWT_SECRET/ADMIN_PASSWORD are missing, too short, or
+// still set to the example values from .env.example. Warns in development.
+assertSecureEnv();
 
 const JWT_SECRET = process.env.JWT_SECRET || "";
 
@@ -9,6 +15,9 @@ if (!JWT_SECRET) {
     "JWT_SECRET is not configured. Authentication is disabled because signing tokens with a predictable, hardcoded secret is unsafe. Set JWT_SECRET in the environment."
   );
 }
+
+/** Only ever sign/verify with HMAC-SHA256. Pinned so no other alg is accepted. */
+const JWT_ALGORITHM = "HS256" as const;
 const TOKEN_EXPIRY = "24h";
 
 export type AdminRole = "owner" | "admin";
@@ -41,12 +50,30 @@ export function roleForEmail(email: string): AdminRole | null {
 export function generateToken(email: string, role: AdminRole, nonce = ""): string {
   return jwt.sign({ email, role, nonce } as JwtPayload, JWT_SECRET, {
     expiresIn: TOKEN_EXPIRY,
+    algorithm: JWT_ALGORITHM,
   });
 }
 
 export function verifyToken(token: string): JwtPayload | null {
   try {
-    return jwt.verify(token, JWT_SECRET) as JwtPayload;
+    // Pin the algorithm and require the claims this app depends on, so a token
+    // signed with a different algorithm (or without an expiry) is rejected.
+    const payload = jwt.verify(token, JWT_SECRET, {
+      algorithms: [JWT_ALGORITHM],
+      maxAge: TOKEN_EXPIRY,
+      complete: false,
+    }) as JwtPayload | string;
+
+    if (typeof payload === "string" || !payload || typeof payload !== "object") {
+      return null;
+    }
+    if (typeof payload.email !== "string" || payload.email.length === 0) {
+      return null;
+    }
+    if (typeof payload.exp !== "number") {
+      return null;
+    }
+    return payload;
   } catch {
     return null;
   }
@@ -90,7 +117,8 @@ export async function checkAdminCredentials(
     } catch {
       // Fall through to the environment variable path below.
     }
-    return password === process.env.ADMIN_PASSWORD ? "owner" : null;
+    const envPassword = process.env.ADMIN_PASSWORD;
+    return envPassword && safeEqual(password, envPassword) ? "owner" : null;
   }
 
   // ADMIN (second account)
@@ -103,7 +131,7 @@ export async function checkAdminCredentials(
     // Fall through to the environment variable path below.
   }
   const secondPassword = process.env.ADMIN_SECOND_PASSWORD;
-  return secondPassword && password === secondPassword ? "admin" : null;
+  return secondPassword && safeEqual(password, secondPassword) ? "admin" : null;
 }
 
 /**

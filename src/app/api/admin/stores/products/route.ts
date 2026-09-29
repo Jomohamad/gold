@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authCheck, ensureDbInit } from "@/lib/admin-auth";
 import { getDb } from "@/lib/db";
+import { sanitizeUrl } from "@/lib/news-content";
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -24,12 +25,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ products: result.rows });
   } catch (error) {
     console.error("admin store products GET error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -55,7 +56,7 @@ export async function POST(request: NextRequest) {
         body.name_en ?? "",
         body.description_ar ?? "",
         body.description_en ?? "",
-        body.image_url ?? "",
+        sanitizeUrl(typeof body.image_url === "string" ? body.image_url : "", true) ?? "",
         body.category_ar ?? "",
         body.category_en ?? "",
         priceType,
@@ -73,12 +74,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ id: Number(result.lastInsertRowid), message: "Product created" }, { status: 201 });
   } catch (error) {
     console.error("admin store products POST error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function PUT(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -103,7 +104,7 @@ export async function PUT(request: NextRequest) {
         body.name_en ?? "",
         body.description_ar ?? "",
         body.description_en ?? "",
-        body.image_url ?? "",
+        sanitizeUrl(typeof body.image_url === "string" ? body.image_url : "", true) ?? "",
         body.category_ar ?? "",
         body.category_en ?? "",
         priceType,
@@ -121,12 +122,12 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ message: "Product updated" });
   } catch (error) {
     console.error("admin store products PUT error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -143,6 +144,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ message: "Product deleted" });
   } catch (error) {
     console.error("admin store products DELETE error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

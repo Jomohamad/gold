@@ -60,6 +60,6 @@ export async function POST(request: NextRequest, { params }: Props) {
     return NextResponse.json({ message: "Report submitted. Thank you for helping keep the community safe." }, { status: 201 });
   } catch (error) {
     console.error("community report POST error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

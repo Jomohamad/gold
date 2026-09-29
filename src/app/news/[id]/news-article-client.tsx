@@ -6,6 +6,7 @@ import { Newspaper, Clock, ArrowRight, ArrowLeft, ExternalLink } from "lucide-re
 import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/language-context";
+import { sanitizeUrl } from "@/lib/news-content";
 import { cn } from "@/lib/utils";
 
 interface NewsArticle {
@@ -42,6 +43,12 @@ export default function NewsArticleClient({ article }: { article: NewsArticle })
     day: "numeric",
   });
 
+  // Re-validate URLs at render time as well as on write. These values come from
+  // the database, so anything written before the write-side sanitization (or by
+  // any other writer) must not be trusted in an href/src.
+  const safeSourceUrl = sanitizeUrl(article.source_url ?? "");
+  const safeImageUrl = sanitizeUrl(article.image_url ?? "", true);
+
   return (
     <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
       <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5 }} className="space-y-6">
@@ -67,10 +74,10 @@ export default function NewsArticleClient({ article }: { article: NewsArticle })
           </div>
         </div>
 
-        {article.image_url && (
+        {safeImageUrl && (
           <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-border/50">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={article.image_url} alt={title} className="h-full w-full object-cover" />
+            <img src={safeImageUrl} alt={title} className="h-full w-full object-cover" />
           </div>
         )}
 
@@ -86,12 +93,12 @@ export default function NewsArticleClient({ article }: { article: NewsArticle })
           </Card>
         )}
 
-        {article.source_url && (
+        {safeSourceUrl && (
           <div className="flex justify-end">
             <a
-              href={article.source_url}
+              href={safeSourceUrl}
               target="_blank"
-              rel="noopener noreferrer"
+              rel="noopener noreferrer nofollow"
               className={cn(buttonVariants({ variant: "outline", size: "sm" }), "gap-1.5 border-gold/30 text-gold hover:bg-gold/10 hover:text-gold")}
             >
               <ExternalLink className="size-3.5" />

@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const ALLOWED_STATUS = new Set(["pending", "approved", "hidden", "deleted"]);
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -53,12 +53,12 @@ export async function GET(request: NextRequest) {
     });
   } catch (error) {
     console.error("admin community GET error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function PATCH(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -103,12 +103,12 @@ export async function PATCH(request: NextRequest) {
     return NextResponse.json({ message: "Post updated" });
   } catch (error) {
     console.error("admin community PATCH error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -125,7 +125,7 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ message: "Post deleted" });
   } catch (error) {
     console.error("admin community DELETE error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
@@ -134,7 +134,7 @@ export async function DELETE(request: NextRequest) {
  * the public POST route already sanitizes everything before it is stored.
  */
 export async function PUT(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -165,6 +165,6 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ message: "Post updated" });
   } catch (error) {
     console.error("admin community PUT error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

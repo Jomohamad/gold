@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { sanitizeUrl } from "@/lib/news-content";
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -18,12 +18,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ stores: result.rows });
   } catch (error) {
     console.error("admin stores GET error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -60,12 +60,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ id: Number(result.lastInsertRowid), message: "Store created" }, { status: 201 });
   } catch (error) {
     console.error("admin stores POST error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function PUT(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -98,12 +98,12 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ message: "Store updated" });
   } catch (error) {
     console.error("admin stores PUT error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -127,6 +127,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ message: "Store deleted" });
   } catch (error) {
     console.error("admin stores DELETE error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

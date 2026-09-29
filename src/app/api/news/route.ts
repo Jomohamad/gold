@@ -35,6 +35,6 @@ export async function GET() {
     return NextResponse.json({ news });
   } catch (error) {
     console.error("news GET error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

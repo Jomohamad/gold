@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authCheck, ensureDbInit } from "@/lib/admin-auth";
 import { getDb, normalizeBlockFields } from "@/lib/db";
+import { sanitizeUrl } from "@/lib/news-content";
 
 interface Validation {
   error?: string;
@@ -11,7 +12,7 @@ function validateAdFields(body: Record<string, unknown>): Validation {
   const title_en = typeof body.title_en === "string" ? body.title_en.trim() : "";
   const content_ar = typeof body.content_ar === "string" ? body.content_ar.trim() : "";
   const content_en = typeof body.content_en === "string" ? body.content_en.trim() : "";
-  const image_url = typeof body.image_url === "string" ? body.image_url.trim() : "";
+  const image_url = sanitizeUrl(typeof body.image_url === "string" ? body.image_url : "", true) ?? "";
 
   if (!(title_ar || title_en || content_ar || content_en || image_url)) {
     return { error: "At least one title or an image is required (title_ar / title_en / image_url)" };
@@ -45,7 +46,7 @@ function asNumber(value: unknown, fallback: number): number {
 }
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -56,12 +57,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ announcements: result.rows });
   } catch (error) {
     console.error("admin announcements GET error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -117,12 +118,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ id: Number(result.lastInsertRowid), message: "Announcement added" }, { status: 201 });
   } catch (error) {
     console.error("admin announcements POST error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function PUT(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -166,12 +167,12 @@ export async function PUT(request: NextRequest) {
     return NextResponse.json({ message: "Announcement updated" });
   } catch (error) {
     console.error("admin announcements PUT error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await authCheck(request, ["owner", "admin"]);
   if (authError) return authError;
 
   try {
@@ -189,6 +190,6 @@ export async function DELETE(request: NextRequest) {
     return NextResponse.json({ message: "Announcement deleted" });
   } catch (error) {
     console.error("admin announcements DELETE error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

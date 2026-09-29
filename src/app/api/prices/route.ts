@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { contentBlockHiddenSql, getDb, initDb, seedDefaultData, fetchLivePrices, expireTransientSettings } from "@/lib/db";
+import { isPublicSettingKey, PUBLIC_SETTING_KEYS } from "@/lib/settings-keys";
 
 let initialized = false;
 
@@ -24,13 +25,21 @@ export async function GET() {
     const nowIso = new Date().toISOString();
     const notBlocked = `AND NOT ${contentBlockHiddenSql("?")}`;
 
+    // Narrow the SELECT itself as well as filtering in JS, so auth rows are
+    // never even read into memory on a public endpoint.
+    const publicKeys = [...PUBLIC_SETTING_KEYS];
+    const publicSettingsSql =
+      publicKeys.length > 0
+        ? `SELECT key, value FROM settings WHERE key IN (${publicKeys.map(() => "?").join(", ")})`
+        : "SELECT key, value FROM settings WHERE 1 = 0";
+
     const [pricesResult, settingsResult, announcementsResult, sectionsResult, blocksResult, historyResult] =
       await Promise.all([
         db.execute(
           `SELECT id, karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, unit, updated_at FROM gold_prices WHERE is_active = 1 ${notBlocked} ORDER BY sort_order ASC`,
           [nowIso, nowIso]
         ),
-        db.execute("SELECT * FROM settings"),
+        db.execute(publicSettingsSql, publicKeys),
         db.execute(
           `SELECT * FROM announcements WHERE is_active = 1 ${notBlocked} AND (start_date IS NULL OR date(start_date) <= date('now')) AND (end_date IS NULL OR date(end_date) >= date('now')) ORDER BY priority DESC, created_at DESC`,
           [nowIso, nowIso]
@@ -46,9 +55,15 @@ export async function GET() {
         db.execute("SELECT id, karat, buy_price, sell_price, unit, recorded_at FROM price_history ORDER BY recorded_at DESC LIMIT 10000"),
       ]);
 
+    // This endpoint is public and unauthenticated. The settings table also holds
+    // authentication material (password hashes, session nonces) and internal
+    // cache state, so only keys on the public allowlist are ever serialized.
     const settings: Record<string, string> = {};
     settingsResult.rows.forEach((row: Record<string, unknown>) => {
-      settings[row.key as string] = row.value as string;
+      const key = row.key as string;
+      if (isPublicSettingKey(key)) {
+        settings[key] = row.value as string;
+      }
     });
 
     let lastUpdate = new Date().toISOString();
@@ -88,7 +103,7 @@ export async function GET() {
       timestamp: new Date().toISOString(),
     });
     return NextResponse.json(
-      { error: "Failed to fetch prices", details: (error as Error).message },
+      { error: "Failed to fetch prices" },
       { status: 500 }
     );
   }

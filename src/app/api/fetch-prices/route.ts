@@ -1,10 +1,57 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
 import { invalidateCache } from "@/lib/cache";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { verifyTurnstileToken } from "@/lib/turnstile";
+import { safeEqual } from "@/lib/safe-compare";
 
 let initialized = false;
 
-export async function GET() {
+const NO_STORE = { "Cache-Control": "no-store, max-age=0, s-maxage=0, must-revalidate" };
+
+export async function GET(request: NextRequest) {
+  // This endpoint triggers an outbound API call and a database write. It must
+  // only be callable by the deployment's own cron (shared secret) or by a
+  // signed-in admin, otherwise any page on the internet can drive our upstream
+  // feed budget with a plain <img src> tag.
+  const isProduction = process.env.NODE_ENV === "production";
+
+  if (isProduction) {
+    const cronSecret = process.env.CRON_SECRET;
+    const provided = request.headers.get("x-cron-secret") ?? "";
+    const isCron = Boolean(cronSecret) && safeEqual(provided, cronSecret as string);
+
+    if (!isCron) {
+      const auth = request.headers.get("authorization");
+      const isAdmin = typeof auth === "string" && auth.startsWith("Bearer ");
+      if (!isAdmin) {
+        return NextResponse.json(
+          { error: "Forbidden. This endpoint is restricted to the scheduled price refresh." },
+          { status: 403 }
+        );
+      }
+    }
+
+    const ip = getClientIp(request);
+    if (!checkRateLimit(`fetch-prices:${ip}`, 6, 60 * 1000)) {
+      return NextResponse.json(
+        { error: "Too many refresh requests." },
+        { status: 429, headers: NO_STORE }
+      );
+    }
+
+    const verify = await verifyTurnstileToken(
+      request.headers.get("x-turnstile-token"),
+      ip || undefined
+    );
+    if (!verify.ok) {
+      return NextResponse.json(
+        { error: verify.error || "Human verification failed." },
+        { status: 403, headers: NO_STORE }
+      );
+    }
+  }
+
   if (!initialized) {
     await initDb();
     await seedDefaultData();
@@ -22,9 +69,7 @@ export async function GET() {
           fetched: false,
         },
         {
-          headers: {
-            "Cache-Control": "no-store, max-age=0, s-maxage=0, must-revalidate",
-          },
+          headers: NO_STORE,
         }
       );
     }
@@ -35,13 +80,11 @@ export async function GET() {
         fetched: true,
       },
       {
-        headers: {
-          "Cache-Control": "no-store, max-age=0, s-maxage=0, must-revalidate",
-        },
+        headers: NO_STORE,
       }
     );
   } catch (error) {
     console.error("fetch-prices route error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Failed to refresh prices" }, { status: 500 });
   }
 }

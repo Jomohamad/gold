@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authCheck, ensureDbInit } from "@/lib/admin-auth";
+import { authCheck, requireOwner, ensureDbInit } from "@/lib/admin-auth";
 import { checkAdminCredentials, getAdminEmail, updateAdminPassword } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -13,7 +13,7 @@ function isStrongPassword(password: string): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await authCheck(request);
+  const authError = await requireOwner(request);
   if (authError) return authError;
 
   try {
@@ -66,6 +66,6 @@ export async function POST(request: NextRequest) {
     });
   } catch (error) {
     console.error("admin change-password error:", error);
-    return NextResponse.json({ error: (error as Error).message }, { status: 500 });
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

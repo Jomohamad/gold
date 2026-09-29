@@ -1,36 +1,138 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Gold Live (gold-next)
 
-## Getting Started
+Live gold and silver prices for the Egyptian market, with charts, calculators,
+news, community posts, a store directory, currency conversion and an admin
+panel.
 
-First, run the development server:
+- **Stack:** Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4
+- **Database:** libSQL / Turso (works with a local `local.db` file for development)
+- **Deployment:** Vercel-compatible
+
+## Requirements
+
+- Node.js 20 or newer (developed on 24.x)
+- npm 10 or newer
+- A libSQL/Turso database URL, and an auth token for remote databases
+
+## Getting started
 
 ```bash
+npm install
+cp .env.example .env.local
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open <http://localhost:3000>.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+For local development the database can be a plain file. Leave
+`TURSO_DATABASE_URL=file:local.db` and leave `TURSO_AUTH_TOKEN` empty. The schema
+is created and seeded automatically on first request, so there is no migration
+step to run.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Environment variables
 
-## Learn More
+Copy `.env.example` to `.env.local` and fill it in. Only `.env.example` is
+committed; every `.env*` file is git-ignored apart from that template.
 
-To learn more about Next.js, take a look at the following resources:
+| Variable | Required | Purpose |
+| --- | --- | --- |
+| `TURSO_DATABASE_URL` | yes | libSQL/Turso URL, or `file:local.db` locally |
+| `TURSO_AUTH_TOKEN` | remote DBs | libSQL auth token |
+| `JWT_SECRET` | yes | Signs admin session tokens. Minimum 32 characters |
+| `ADMIN_EMAIL` | yes | Email of the owner account |
+| `ADMIN_PASSWORD` | yes | Owner's initial password. Minimum 32 characters |
+| `ADMIN_SECOND_EMAIL` | no | Optional second admin account |
+| `ADMIN_SECOND_PASSWORD` | no | Password for the second account, if enabled |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | production | Cloudflare Turnstile site key (safe to expose) |
+| `TURNSTILE_SECRET_KEY` | production | Turnstile secret key, server-only |
+| `CRON_SECRET` | production | Shared secret for the scheduled price refresh |
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+### Startup validation
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+`src/lib/env.ts` runs at import time. In production the app **refuses to boot**
+when `JWT_SECRET` or `ADMIN_PASSWORD` is missing, shorter than 32 characters, or
+still equal to the example value from `.env.example`, and when
+`TURNSTILE_SECRET_KEY` is empty. In development the same problems only print a
+warning, so the example values keep working locally.
 
-## Deploy on Vercel
+This is deliberate: a deployment that starts with a guessable admin password is
+worse than one that does not start at all.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Admin panel
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- **Route:** `/admin` (disallowed in `robots.txt`, sends `X-Robots-Tag: noindex`)
+- **Accounts:** two roles, resolved from server-side environment configuration:
+  - `owner` — the `ADMIN_EMAIL` account. Can change passwords, approve admin
+    password requests, and write site settings.
+  - `admin` — the optional `ADMIN_SECOND_EMAIL` account. Can manage news,
+    announcements, stores, products, community, suggestions and translations,
+    but cannot write settings or change the owner password.
+- **Sessions:** HS256 JWT in an `admin_token` cookie, 24h expiry, pinned
+  algorithm, and a server-side nonce so a password change revokes existing
+  sessions.
+- **Password storage:** the owner's password is stored as a salted scrypt hash
+  once it is changed through the panel. Until then it is compared against the
+  environment variable in constant time.
+
+Login is rate limited per IP and protected by Cloudflare Turnstile.
+
+## API routes
+
+Public, unauthenticated:
+
+| Route | Notes |
+| --- | --- |
+| `GET /api/prices` | Prices, announcements, sections, blocks, history and **allowlisted** settings |
+| `GET /api/gold` | Compact price payload |
+| `GET /api/news` | Article list |
+| `POST /api/suggestions` | Turnstile + rate limit |
+| `POST /api/community` | Turnstile + rate limit + content sanitization |
+| `POST /api/analytics/track` | Anonymous, allowlisted events only |
+| `GET /api/fetch-prices` | Triggers the upstream price refresh. Restricted in production to the cron secret or an admin token |
+
+Admin, all under `/api/admin/*`, all require an authenticated session:
+
+- Each handler passes the required roles explicitly to `authCheck(request, [...])`.
+- Settings writes and password changes use `requireOwner(request)`.
+- The settings endpoint only accepts keys on an allowlist, so authentication
+  material stored in the same table can never be written or read through it.
+
+## Scripts
+
+```bash
+npm run dev     # development server
+npm run build   # production build (also type-checks)
+npm run start   # serve the production build
+npm run lint    # ESLint
+```
+
+## Security notes
+
+- **Parameterized SQL only.** Every query uses `?` placeholders; the few string
+  interpolations are built from hardcoded allowlists or `Number()`-coerced
+  values.
+- **Settings are not all public.** The `settings` table also stores password
+  hashes and session nonces, so `src/lib/settings-keys.ts` splits it into
+  public, writable and internal keys.
+- **URLs are sanitized on write and re-validated on render** via `sanitizeUrl`,
+  which rejects `javascript:` and non-http(s) schemes.
+- **Security headers** (CSP, HSTS, `X-Frame-Options`, `Referrer-Policy`,
+  `Permissions-Policy`, `nosniff`) are set in `next.config.ts` for all routes,
+  with stricter `no-store` and `noindex` rules under `/admin` and `/api/admin`.
+- **No secrets in the client bundle.** Server-only environment variables are
+  read exclusively from server modules.
+
+## Deployment
+
+Push to Vercel and set the environment variables in project settings, then
+configure a cron job that calls:
+
+```
+GET /api/fetch-prices
+x-cron-secret: <CRON_SECRET>
+```
+
+Vercel does not forward custom headers to cron invocations reliably, so prefer
+sending the secret as a query parameter supported by your cron provider, or
+allowlist the request in the platform's firewall if the cron cannot set headers.
+In development this route is open so the refresh can be triggered from a browser.

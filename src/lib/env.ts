@@ -1,0 +1,126 @@
+/**
+ * Startup environment validation.
+ *
+ * In production these checks are fatal: booting with a missing, too-short or
+ * example/default secret is worse than not booting at all, because it silently
+ * makes the whole admin surface guessable. In development they only warn, so
+ * `npm run dev` keeps working with the example values.
+ */
+
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+/**
+ * `next build` executes with NODE_ENV=production, so NODE_ENV alone cannot tell
+ * a deployable production server from a local build. Next.js exports the phase
+ * it is running in, which lets the check stay fatal where it matters (serving
+ * traffic) while still allowing a local `npm run build` to type-check a
+ * checkout that has not been given real secrets yet.
+ */
+const PHASE_PRODUCTION_BUILD = "phase-production-build";
+const IS_BUILD_PHASE = process.env.NEXT_PHASE === PHASE_PRODUCTION_BUILD;
+
+/** True only when real requests will be served with this configuration. */
+const ENFORCES_ENV = IS_PRODUCTION && !IS_BUILD_PHASE;
+
+/** Values shipped in .env.example. Deploying with these is a hard failure. */
+export const INSECURE_DEFAULTS: Readonly<Record<string, string>> = Object.freeze({
+  JWT_SECRET: "your-super-secret-jwt-key-change-in-production",
+  ADMIN_PASSWORD: "admin123",
+  ADMIN_SECOND_PASSWORD: "admin123",
+  TURSO_AUTH_TOKEN: "",
+});
+
+/** Minimum acceptable length for each secret, in characters. */
+export const MIN_SECRET_LENGTH = 32;
+
+function isWeak(value: string | undefined, name: string): string | null {
+  if (!value || value.trim().length === 0) return `${name} is missing or empty`;
+
+  const insecureDefault = INSECURE_DEFAULTS[name];
+  if (insecureDefault !== undefined && value === insecureDefault) {
+    return `${name} is still set to the example value from .env.example`;
+  }
+
+  if (value.trim().length < MIN_SECRET_LENGTH) {
+    return `${name} is too short (minimum ${MIN_SECRET_LENGTH} characters)`;
+  }
+
+  return null;
+}
+
+export interface SecretCheck {
+  name: string;
+  problem: string;
+}
+
+/**
+ * Validates the secrets that guard admin authentication.
+ * Returns every problem found instead of throwing on the first one, so a
+ * misconfigured deploy reports all of them at once.
+ */
+export function collectSecretProblems(
+  env: NodeJS.ProcessEnv = process.env,
+  isProd: boolean = ENFORCES_ENV
+): SecretCheck[] {
+  const problems: SecretCheck[] = [];
+
+  const jwt = isWeak(env.JWT_SECRET, "JWT_SECRET");
+  if (jwt) problems.push({ name: "JWT_SECRET", problem: jwt });
+
+  if (isProd) {
+    const admin = isWeak(env.ADMIN_PASSWORD, "ADMIN_PASSWORD");
+    if (admin) problems.push({ name: "ADMIN_PASSWORD", problem: admin });
+
+    // The second admin account is optional, but if it is enabled it must be
+    // just as strong as the owner's password.
+    if (env.ADMIN_SECOND_PASSWORD !== undefined) {
+      const second = isWeak(env.ADMIN_SECOND_PASSWORD, "ADMIN_SECOND_PASSWORD");
+      if (second) problems.push({ name: "ADMIN_SECOND_PASSWORD", problem: second });
+    }
+
+    // Human verification is a server-side gate. Leaving the secret empty makes
+    // every protected flow skip verification, so it is required in production.
+    if (!env.TURNSTILE_SECRET_KEY || env.TURNSTILE_SECRET_KEY.trim().length === 0) {
+      problems.push({
+        name: "TURNSTILE_SECRET_KEY",
+        problem: "is required in production (otherwise bot verification is skipped)",
+      });
+    }
+  }
+
+  return problems;
+}
+
+/**
+ * Throws when a required secret is missing, too short, or still set to the
+ * example value, in any context that will serve real traffic: the production
+ * server and the production build running on a deploy host.
+ *
+ * A local `next build` only warns, so a fresh checkout can be compiled before
+ * secrets are provisioned. Development always only warns.
+ */
+export function assertSecureEnv(
+  env: NodeJS.ProcessEnv = process.env,
+  isProd: boolean = ENFORCES_ENV
+): void {
+  const problems = collectSecretProblems(env, isProd);
+
+  if (problems.length === 0) return;
+
+  const details = problems.map((p) => `  - ${p.name} ${p.problem}`).join("\n");
+
+  if (!isProd) {
+    console.warn(
+      `[env] Insecure environment configuration detected (not enforced here):\n${details}`
+    );
+    return;
+  }
+
+  throw new Error(
+    `Refusing to start in production with an insecure environment:\n${details}\n\n` +
+      "Set strong, unique values in the deployment environment. " +
+      "See .env.example for the required variables."
+  );
+}
+
+assertSecureEnv();
