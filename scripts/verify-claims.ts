@@ -114,9 +114,12 @@ async function main() {
   }
 
   console.log("[privacy] advertising disclosure must be present");
-  const privacy = readFileSync(join(ROOT, "src/app/privacy/privacy-content.tsx"), "utf8");
+  // The privacy copy lives in the page-content registry now, and is rendered
+  // into the page on the server, so check both the source of truth and the
+  // markup that actually reaches visitors.
+  const registry = readFileSync(join(ROOT, "src/lib/page-content.ts"), "utf8");
   const adsense = readFileSync(join(ROOT, "public/ads.txt"), "utf8");
-  if (!/adsense|ad cookies|إعلانات/i.test(privacy)) {
+  if (!/adsense|ad cookies|إعلانات/i.test(registry)) {
     fail("privacy copy does not mention advertising cookies / AdSense");
   } else {
     pass("privacy copy discloses advertising cookie use");

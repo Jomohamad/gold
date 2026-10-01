@@ -1,4 +1,4 @@
-"use client"
+﻿"use client"
 
 import { useState } from "react"
 import { motion } from "framer-motion"
@@ -8,6 +8,8 @@ import { Input } from "@/components/ui/input"
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget"
 import { useLanguage } from "@/contexts/language-context"
 import { SUGGESTION_CONTENT_MAX, AUTHOR_NAME_MAX } from "@/lib/community"
+import { CONTACT_PAGE } from "@/lib/page-content"
+import { usePageContent, type PageFieldValue } from "@/hooks/use-page-content"
 import api from "@/lib/api"
 import toast from "react-hot-toast"
 
@@ -29,8 +31,9 @@ function InstagramIcon({ className }: { className?: string }) {
   )
 }
 
-export function ContactContent() {
-  const { lang, t } = useLanguage()
+export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) {
+  const { lang } = useLanguage()
+  const { get } = usePageContent(CONTACT_PAGE, fields)
   const [submitted, setSubmitted] = useState(false)
   const [name, setName] = useState("")
   const [subject, setSubject] = useState("")
@@ -39,32 +42,38 @@ export function ContactContent() {
   const [submitting, setSubmitting] = useState(false)
   const turnstileConfigured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY)
 
+  // The contact details are managed from Admin → Pages, so the handles, email
+  // address and descriptive text can all be updated without a code change.
+  const email = get("email", lang)
+  const instagramHandle = get("instagramHandle", lang)
+  const instagramUrl = get("instagramUrl", lang)
+
   const infoCards = [
     {
       icon: InstagramIcon,
-      title: t("contact.instagram"),
-      value: "im_notxyter",
-      description: t("contact.instagramDesc"),
-      href: "https://www.instagram.com/im_notxyter?igsh=azJmZXN0cnZ1YWdz",
+      title: lang === "ar" ? "انستجرام" : "Instagram",
+      value: instagramHandle,
+      description: get("instagramDesc", lang),
+      href: instagramUrl || undefined,
     },
     {
       icon: Mail,
-      title: t("contact.email"),
-      value: "eegoldlive@gmail.com",
-      description: t("contact.emailDesc"),
-      href: "mailto:eegoldlive@gmail.com",
+      title: lang === "ar" ? "البريد الإلكتروني" : "Email",
+      value: email,
+      description: get("emailDesc", lang),
+      href: email ? `mailto:${email}` : undefined,
     },
     {
       icon: MapPin,
-      title: t("contact.address"),
-      value: t("contact.addressValue"),
-      description: t("contact.addressStreet"),
+      title: lang === "ar" ? "العنوان" : "Address",
+      value: get("addressValue", lang),
+      description: get("addressStreet", lang),
     },
     {
       icon: Clock,
-      title: t("contact.hours"),
-      value: t("contact.hoursValue"),
-      description: t("contact.hoursDesc"),
+      title: lang === "ar" ? "ساعات العمل" : "Working Hours",
+      value: get("hoursValue", lang),
+      description: get("hoursDesc", lang),
     },
   ]
 
@@ -132,16 +141,16 @@ export function ContactContent() {
             transition={{ duration: 0.6 }}
           >
             <span className="mb-4 inline-block rounded-full border border-gold/20 bg-gold/10 px-4 py-1.5 text-sm font-medium text-gold">
-              {t("contact.title")}
+              {(lang === "ar" ? "تواصل معنا" : "Contact Us")}
             </span>
             <h1 className="mt-6 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
-              {t("contact.heroTitle")}{" "}
+              {get("heroTitle", lang)}{" "}
               <span className="bg-gradient-to-l from-gold to-gold-dark bg-clip-text text-transparent">
-                {t("contact.heroHighlight")}
+                {get("heroHighlight", lang)}
               </span>
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-muted-foreground">
-              {t("contact.heroSubtitle")}
+              {get("heroSubtitle", lang)}
             </p>
           </motion.div>
         </div>
@@ -203,48 +212,48 @@ export function ContactContent() {
                   <Send className="h-6 w-6" />
                 </div>
                 <h3 className="text-xl font-bold text-foreground">
-                  {t("contact.successTitle")}
+                  {get("successTitle", lang)}
                 </h3>
                 <p className="mt-2 text-muted-foreground">
-                  {t("contact.successDesc")}
+                  {get("successDesc", lang)}
                 </p>
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium text-foreground">
-                    {t("contact.name")}
+                    {get("name", lang)}
                   </label>
                   <Input
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder={t("contact.namePlaceholder")}
+                    placeholder={get("namePlaceholder", lang)}
                     className="h-10 bg-background/50"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium text-foreground">
-                    {t("contact.subject")}
+                    {get("subject", lang)}
                   </label>
                   <Input
                     required
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    placeholder={t("contact.subjectPlaceholder")}
+                    placeholder={get("subjectPlaceholder", lang)}
                     className="h-10 bg-background/50"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium text-foreground">
-                    {t("contact.message")}
+                    {get("message", lang)}
                   </label>
                   <textarea
                     required
                     rows={5}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder={t("contact.messagePlaceholder")}
+                    placeholder={get("messagePlaceholder", lang)}
                     className="w-full rounded-lg border border-input bg-background/50 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-input/30"
                   />
                 </div>
@@ -265,7 +274,7 @@ export function ContactContent() {
                   ) : (
                     <Send className="ml-2 h-4 w-4" />
                   )}
-                  {t("contact.submit")}
+                  {get("submit", lang)}
                 </Button>
               </form>
             )}

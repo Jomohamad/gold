@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { authCheck, ensureDbInit } from "@/lib/admin-auth";
 import { getDb } from "@/lib/db";
 
+export const dynamic = "force-dynamic";
+
 const PERIODS = [
   { key: "1h", startExpr: "datetime('now', '-1 hour')" },
   { key: "24h", startExpr: "datetime('now', '-1 day')" },
@@ -9,8 +11,15 @@ const PERIODS = [
   { key: "30d", startExpr: "datetime('now', '-30 days')" },
 ] as const;
 
-const baseWhere = (startExpr: string) =>
-  `WHERE created_at >= ${startExpr} AND created_at <= datetime('now')`;
+/**
+ * `analytics_events` records when a row was written in `created_at`, but
+ * `analytics_sessions` has no such column: it records `started_at` /
+ * `last_seen_at` / `ended_at`. Filtering sessions on `created_at` raised
+ * "no such column: created_at" and turned the whole overview into a 500, which
+ * the UI reported as "Failed to load analytics."
+ */
+const baseWhere = (startExpr: string, column = "created_at") =>
+  `WHERE ${column} >= ${startExpr} AND ${column} <= datetime('now')`;
 
 type AnyRecord = Record<string, unknown>;
 
@@ -36,7 +45,7 @@ export async function GET(request: NextRequest) {
         `SELECT COUNT(*) AS c FROM analytics_events ${baseWhere(period.startExpr)}`
       );
       const sessionsRes = await db.execute(
-        `SELECT COUNT(*) AS c FROM analytics_sessions ${baseWhere(period.startExpr)}`
+        `SELECT COUNT(*) AS c FROM analytics_sessions ${baseWhere(period.startExpr, "started_at")}`
       );
       const visitorsRes = await db.execute(
         `SELECT COUNT(DISTINCT anon_id) AS c FROM analytics_events ${baseWhere(period.startExpr)}`
@@ -82,6 +91,11 @@ export async function GET(request: NextRequest) {
        WHERE is_active = 1 AND last_seen_at >= datetime('now', '-5 minutes')`
     );
 
+    const overviewByPeriodEmpty =
+      Object.values(overviewByPeriod).every(
+        (p) => p.events === 0 && p.sessions === 0 && p.visitors === 0 && p.pageViews === 0
+      ) && toNumber(activeNowRes.rows) === 0;
+
     return NextResponse.json({
       overviewByPeriod,
       topPaths: topPathsRes.rows,
@@ -90,9 +104,15 @@ export async function GET(request: NextRequest) {
       devices: toGrouped(devicesRes.rows),
       browsers: toGrouped(browsersRes.rows),
       activeNow: toNumber(activeNowRes.rows),
+      // Lets the UI show an empty state instead of implying a failure when the
+      // tables are simply empty.
+      hasData: !overviewByPeriodEmpty,
     });
   } catch (error) {
     console.error("admin analytics overview error:", error);
-    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Internal server error", code: "analytics_query_failed" },
+      { status: 500 }
+    );
   }
 }

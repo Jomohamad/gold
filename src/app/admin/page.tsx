@@ -9,12 +9,14 @@ import {
   RefreshCw,
   TrendingUp,
   Activity,
+  BarChart3,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { usePrices, useRefreshPrices, useAdminAnnouncements, useAdminSections } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 import { useRouter } from "next/navigation";
+import AdminAnalyticsPanel from "./analytics/analytics-panel";
 
 const container = {
   hidden: { opacity: 0 },
@@ -32,7 +34,7 @@ export default function AdminDashboard() {
   const { data: announcements } = useAdminAnnouncements();
   const { data: sections } = useAdminSections();
   const refreshPrices = useRefreshPrices();
-  const { t } = useLanguage();
+  const { t, lang } = useLanguage();
 
   const totalPrices = pricesData?.prices?.length ?? 0;
   const totalAnnouncements = Array.isArray(announcements) ? announcements.length : 0;
@@ -136,6 +138,38 @@ export default function AdminDashboard() {
             </Button>
           </CardContent>
         </Card>
+      </motion.div>
+
+      <motion.div variants={item}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-[#FBBF24]/10">
+              <BarChart3 className="size-5 text-[#FBBF24]" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-foreground">{t("admin.nav.analytics")}</h2>
+              <p className="text-sm text-muted-foreground">
+                {lang === "ar"
+                  ? "بيانات فعلية من أحداث التتبع المسجلة في قاعدة البيانات"
+                  : "Real figures from events recorded in the database"}
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => router.push("/admin/analytics")}
+            className="gap-1.5"
+          >
+            {lang === "ar" ? "عرض التحليلات" : "View full analytics"}
+          </Button>
+        </div>
+      </motion.div>
+
+      {/* The same component rendered by /admin/analytics, so there is one
+          analytics implementation rather than two copies that can drift. */}
+      <motion.div variants={item}>
+        <AdminAnalyticsPanel />
       </motion.div>
 
       {pricesData?.prices && pricesData.prices.length > 0 && (

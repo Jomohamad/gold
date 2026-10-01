@@ -28,6 +28,7 @@ import {
   BarChart3,
   ScrollText,
   Inbox,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -89,6 +90,7 @@ const NAV_GROUPS = [
     labelKey: "admin.nav.groupSecurity",
     items: [
       { href: "/admin/security/change-password", labelKey: "admin.nav.changePassword", icon: KeyRound },
+      { href: "/admin/security/accounts", labelKey: "admin.nav.adminAccounts", icon: Users },
     ],
   },
 ];

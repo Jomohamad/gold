@@ -13,7 +13,7 @@ const socialLinks = [
 ]
 
 export function Footer() {
-  const { lang, t } = useLanguage()
+  const { t } = useLanguage()
   const { data } = useGoldPrices()
 
   const quickLinkDefs = [
@@ -33,9 +33,10 @@ export function Footer() {
     .map((def) => ({ href: def.href, label: t(`nav.${def.slug}`) }))
 
   const legalLinks = [
-    { href: "/privacy", label: lang === "ar" ? "سياسة الخصوصية" : "Privacy Policy" },
-    { href: "/terms", label: lang === "ar" ? "الشروط والأحكام" : "Terms of Service" },
+    { href: "/about", label: t("nav.about") },
     { href: "/contact", label: t("nav.contact") },
+    { href: "/privacy", label: t("nav.privacy") },
+    { href: "/terms", label: t("nav.terms") },
   ]
 
   return (

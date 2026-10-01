@@ -1,18 +1,22 @@
 import type { Metadata } from "next"
 import { TermsContent } from "./terms-content"
+import { TERMS_PAGE, resolvePageContentForPage } from "@/lib/page-content"
+
+export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
   title: "الشروط والأحكام",
   description:
-    "الشروط والأحكام الخاصة باستخدام موقع ذهب لأسعار الذهب في مصر.",
+    "الشروط والأحكام لموقع ذهب: استخدامك للموقع يعني موافقتك على هذه الشروط. نقدّم المعلومات لأغراض إعلامية فقط وليست نصيحة استثمارية.",
   openGraph: {
     title: "الشروط والأحكام | ذهب",
     description:
-      "الشروط والأحكام الخاصة باستخدام موقع ذهب لأسعار الذهب في مصر.",
+      "الشروط والأحكام لموقع ذهب: استخدامك للموقع يعني موافقتك على هذه الشروط. نقدّم المعلومات لأغراض إعلامية فقط وليست نصيحة استثمارية.",
     locale: "ar_EG",
   },
 }
 
-export default function TermsPage() {
-  return <TermsContent />
+export default async function TermsPage() {
+  const fields = await resolvePageContentForPage(TERMS_PAGE)
+  return <TermsContent fields={fields} />
 }

@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureDbInit } from "@/lib/admin-auth";
-import { checkAdminCredentials, generateToken, getAdminEmail } from "@/lib/auth";
+import { checkAdminCredentials, generateToken } from "@/lib/auth";
 import { verifyTurnstileToken } from "@/lib/turnstile";
-import { getSecurityNonce } from "@/lib/db";
+import { getAdminSecondNonce, getSecurityNonce } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { describeSecretProblems } from "@/lib/env";
 import { recordAdminLoginAttempt } from "@/lib/audit";
@@ -86,7 +86,9 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Invalid credentials" }, { status: 401 });
     }
 
-    const nonce = await getSecurityNonce();
+    // The token carries the nonce for the role that signed in, which is what
+    // `authenticate` later compares against to revoke that account's sessions.
+    const nonce = role === "admin" ? await getAdminSecondNonce() : await getSecurityNonce();
     const token = generateToken(email, role, nonce);
 
     await recordAdminLoginAttempt({
@@ -98,7 +100,9 @@ export async function POST(request: NextRequest) {
       reason: "ok",
     });
 
-    return NextResponse.json({ token, email: getAdminEmail(), role });
+    // Return the address that actually authenticated. Returning the owner's email
+    // for every role made the second admin's account appear to be the owner's.
+    return NextResponse.json({ token, email: String(email).trim().toLowerCase(), role });
   } catch (error) {
     console.error("login route error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

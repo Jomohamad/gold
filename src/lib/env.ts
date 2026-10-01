@@ -83,13 +83,6 @@ export function collectSecretProblems(
     const admin = isWeak(env.ADMIN_PASSWORD, "ADMIN_PASSWORD");
     if (admin) problems.push({ name: "ADMIN_PASSWORD", problem: admin });
 
-    // The second admin account is optional, but if it is enabled it must be
-    // just as strong as the owner's password.
-    if (env.ADMIN_SECOND_PASSWORD !== undefined) {
-      const second = isWeak(env.ADMIN_SECOND_PASSWORD, "ADMIN_SECOND_PASSWORD");
-      if (second) problems.push({ name: "ADMIN_SECOND_PASSWORD", problem: second });
-    }
-
     // Human verification is a server-side gate. Leaving the secret empty makes
     // every protected flow skip verification, so it is required in production.
     if (!env.TURNSTILE_SECRET_KEY || env.TURNSTILE_SECRET_KEY.trim().length === 0) {
@@ -98,6 +91,13 @@ export function collectSecretProblems(
         problem: "is required in production (otherwise bot verification is skipped)",
       });
     }
+
+    // ADMIN_SECOND_PASSWORD is deliberately NOT reported here. It is an optional
+    // legacy fallback for the second account, which is normally configured from
+    // Admin → Security, so failing startup on it would lock the OWNER out of the
+    // site entirely. Its strength is enforced for that one account at login in
+    // `checkAdminCredentials`, which refuses an example value or a password that
+    // does not meet the policy without affecting the owner's own sign-in.
   }
 
   return problems;

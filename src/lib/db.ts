@@ -376,6 +376,15 @@ export async function getSecurityNonce(): Promise<string> {
   return (await getSetting("security_token_nonce")) ?? "";
 }
 
+/**
+ * Session nonce for the second admin account. It is deliberately separate from
+ * the owner's `security_token_nonce` so changing one account's password
+ * revokes only that account's sessions.
+ */
+export async function getAdminSecondNonce(): Promise<string> {
+  return (await getSetting("admin_second_nonce")) ?? "";
+}
+
 export function contentBlockHiddenSql(nowParam: string): string {
   return `(block_mode = 'permanent' OR (block_mode = 'temporary' AND block_start IS NOT NULL AND block_start <= ${nowParam} AND block_end IS NOT NULL AND ${nowParam} < block_end))`;
 }
@@ -443,6 +452,10 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   page_store_enabled: "1",
   page_community_enabled: "1",
   page_suggestions_enabled: "1",
+  page_about_enabled: "1",
+  page_contact_enabled: "1",
+  page_privacy_enabled: "1",
+  page_terms_enabled: "1",
   community_moderation_enabled: "0",
   security_copy_protection_enabled: "1",
   security_screenshot_deterrence_enabled: "0",

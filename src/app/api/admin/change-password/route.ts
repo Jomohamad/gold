@@ -8,14 +8,10 @@ import {
   updateAdminPassword,
 } from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
-
-const PASSWORD_MIN_LENGTH = 8;
+import { PASSWORD_MIN_LENGTH, validatePasswordStrength } from "@/lib/password";
 
 function isStrongPassword(password: string): boolean {
-  if (password.length < PASSWORD_MIN_LENGTH) return false;
-  if (!/[a-zA-Z]/.test(password)) return false;
-  if (!/[0-9]/.test(password)) return false;
-  return true;
+  return validatePasswordStrength(password).ok;
 }
 
 export async function POST(request: NextRequest) {

@@ -1,7 +1,8 @@
 import jwt from "jsonwebtoken";
 import { getSetting, setSetting } from "./db";
-import { hashPassword, verifyPassword, generateNonce } from "./password";
+import { hashPassword, verifyPassword, generateNonce, validatePasswordStrength } from "./password";
 import { safeEqual } from "./safe-compare";
+import { INSECURE_DEFAULTS } from "./env";
 
 const JWT_SECRET = process.env.JWT_SECRET || "";
 
@@ -17,6 +18,10 @@ const TOKEN_EXPIRY = "24h";
 
 export type AdminRole = "owner" | "admin";
 
+/** Settings keys holding the second admin account. */
+export const SECOND_ADMIN_EMAIL_KEY = "admin_second_email";
+export const SECOND_ADMIN_HASH_KEY = "admin_second_password_hash";
+
 export interface JwtPayload {
   email: string;
   role: AdminRole;
@@ -24,6 +29,8 @@ export interface JwtPayload {
   iat?: number;
   exp?: number;
 }
+
+const normalize = (email: string) => email.trim().toLowerCase();
 
 /**
  * Role of an email according to server-side configuration only.
@@ -36,10 +43,36 @@ export function roleForEmail(email: string): AdminRole | null {
   if (!email) return null;
   const ownerEmail = process.env.ADMIN_EMAIL;
   const secondEmail = process.env.ADMIN_SECOND_EMAIL;
-  const normalized = email.trim().toLowerCase();
-  if (ownerEmail && normalized === ownerEmail.trim().toLowerCase()) return "owner";
-  if (secondEmail && normalized === secondEmail.trim().toLowerCase()) return "admin";
+  const normalized = normalize(email);
+  if (ownerEmail && normalized === normalize(ownerEmail)) return "owner";
+  if (secondEmail && normalized === normalize(secondEmail)) return "admin";
   return null;
+}
+
+/**
+ * Role of an email including the second admin account saved in the database.
+ *
+ * The Owner creates and updates that account from Admin → Security, so the
+ * stored `admin_second_email` is the authoritative source: resolving roles from
+ * environment variables alone made a saved second admin unable to sign in.
+ * A stored email takes precedence over the legacy `ADMIN_SECOND_EMAIL`, and the
+ * OWNER is always resolved from `ADMIN_EMAIL` so a stored value can never take
+ * over the owner account.
+ */
+export async function resolveRoleForEmail(email: string): Promise<AdminRole | null> {
+  if (!email) return null;
+
+  const ownerEmail = process.env.ADMIN_EMAIL;
+  if (ownerEmail && normalize(email) === normalize(ownerEmail)) return "owner";
+
+  try {
+    const stored = await getSetting(SECOND_ADMIN_EMAIL_KEY);
+    if (stored && normalize(email) === normalize(stored)) return "admin";
+  } catch {
+    // Fall back to the environment configuration below.
+  }
+
+  return roleForEmail(email);
 }
 
 export function generateToken(email: string, role: AdminRole, nonce = ""): string {
@@ -75,13 +108,16 @@ export function verifyToken(token: string): JwtPayload | null {
 }
 
 /**
- * Returns the server-side role for a verified token payload. The role always
- * comes from the token (itself signed by the server from server-side
- * configuration), never from the request body, query, headers or localStorage.
+ * Returns the server-side role for a verified token payload, including the
+ * second admin account saved in the database. The role always comes from
+ * server-side configuration, never from the request body, query, headers or
+ * localStorage.
  */
-export function roleFromPayload(payload: JwtPayload): AdminRole | null {
-  if (payload?.role === "owner" || payload?.role === "admin") return payload.role;
-  return roleForEmail(payload?.email ?? "");
+export async function resolveRoleFromPayload(payload: JwtPayload): Promise<AdminRole | null> {
+  if (payload?.role === "owner" || payload?.role === "admin") {
+    return (await resolveRoleForEmail(payload?.email ?? "")) ? payload.role : null;
+  }
+  return resolveRoleForEmail(payload?.email ?? "");
 }
 
 /**
@@ -100,7 +136,7 @@ export async function checkAdminCredentials(
   email: string,
   password: string
 ): Promise<AdminRole | null> {
-  const role = roleForEmail(email);
+  const role = await resolveRoleForEmail(email);
   if (!role) return null;
 
   if (role === "owner") {
@@ -118,15 +154,32 @@ export async function checkAdminCredentials(
 
   // ADMIN (second account)
   try {
-    const storedHash = await getSetting("admin_second_password_hash");
+    const storedHash = await getSetting(SECOND_ADMIN_HASH_KEY);
     if (storedHash) {
       return verifyPassword(password, storedHash) ? "admin" : null;
     }
   } catch {
     // Fall through to the environment variable path below.
   }
+
+  // Legacy fallback: the optional ADMIN_SECOND_PASSWORD environment variable.
+  // The startup check deliberately does not fail the whole app over this value
+  // (that would lock the OWNER out too), so the strength rule is enforced here,
+  // scoped to this one account.
   const secondPassword = process.env.ADMIN_SECOND_PASSWORD;
-  return secondPassword && safeEqual(password, secondPassword) ? "admin" : null;
+  if (!secondPassword) return null;
+  if (secondPassword === INSECURE_DEFAULTS.ADMIN_SECOND_PASSWORD) {
+    console.warn("[auth] ADMIN_SECOND_PASSWORD is still the example value; refusing it.");
+    return null;
+  }
+  if (!validatePasswordStrength(secondPassword).ok) {
+    console.warn(
+      "[auth] ADMIN_SECOND_PASSWORD does not meet the password policy; " +
+        "set the second admin password from Admin → Security instead."
+    );
+    return null;
+  }
+  return safeEqual(password, secondPassword) ? "admin" : null;
 }
 
 /**
@@ -140,6 +193,63 @@ export async function updateAdminPassword(newPassword: string): Promise<void> {
 
 export function getAdminEmail(): string {
   return process.env.ADMIN_EMAIL || "";
+}
+
+/** Whether a second admin account has been saved, and which email it uses. */
+export async function getSecondAdminAccount(): Promise<{ email: string; configured: boolean }> {
+  const envEmail = process.env.ADMIN_SECOND_EMAIL || "";
+  let email = envEmail;
+  let configured = false;
+
+  try {
+    const stored = await getSetting(SECOND_ADMIN_EMAIL_KEY);
+    if (stored) {
+      email = stored;
+      configured = true;
+    } else {
+      const hash = await getSetting(SECOND_ADMIN_HASH_KEY);
+      configured = Boolean(hash);
+    }
+  } catch {
+    // Report the environment configuration when the database is unavailable.
+  }
+
+  return { email, configured };
+}
+
+/**
+ * Creates or replaces the second admin account (OWNER only, enforced by the
+ * calling route).
+ *
+ * Both the address and a salted hash are written to the database, which is what
+ * makes the account usable for sign-in: role resolution and password
+ * verification both read these keys. The password itself is never stored.
+ * Returns an error message instead of throwing so the route can answer 400.
+ */
+export async function setSecondAdminAccount(
+  email: string,
+  password: string
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  const normalized = normalize(email);
+  if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
+    return { ok: false, error: "A valid email address is required." };
+  }
+
+  const ownerEmail = process.env.ADMIN_EMAIL;
+  if (ownerEmail && normalized === normalize(ownerEmail)) {
+    return { ok: false, error: "This is the owner account; choose a different address." };
+  }
+
+  const strength = validatePasswordStrength(password);
+  if (!strength.ok) return { ok: false, error: strength.error as string };
+
+  await setSetting(SECOND_ADMIN_EMAIL_KEY, normalized);
+  await setSetting(SECOND_ADMIN_HASH_KEY, hashPassword(password));
+  // The second admin has a new credential, so any session issued before this
+  // must not keep working.
+  await setSetting("admin_second_nonce", generateNonce());
+
+  return { ok: true };
 }
 
 // ---------------------------------------------------------------------------

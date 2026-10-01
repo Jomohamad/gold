@@ -29,3 +29,27 @@ export function generateNonce(bytes = 24): string {
 export function sha256(value: string): string {
   return createHash("sha256").update(value).digest("hex");
 }
+
+/** Admin password policy, defined once so every entry point enforces the same rule. */
+export const PASSWORD_MIN_LENGTH = 8;
+
+export interface PasswordCheck {
+  ok: boolean;
+  error?: string;
+}
+
+export function validatePasswordStrength(password: string): PasswordCheck {
+  if (password.length < PASSWORD_MIN_LENGTH) {
+    return {
+      ok: false,
+      error: `Password must be at least ${PASSWORD_MIN_LENGTH} characters and include letters and numbers.`,
+    };
+  }
+  if (!/[a-zA-Z]/.test(password)) {
+    return { ok: false, error: "Password must include letters and numbers." };
+  }
+  if (!/[0-9]/.test(password)) {
+    return { ok: false, error: "Password must include letters and numbers." };
+  }
+  return { ok: true };
+}

@@ -4,11 +4,11 @@ import {
   verifyToken,
   checkAdminCredentials,
   generateToken,
-  roleFromPayload,
+  resolveRoleFromPayload,
   type AdminRole,
   type JwtPayload,
 } from "@/lib/auth";
-import { getSecurityNonce, ensureInitialized } from "@/lib/db";
+import { getAdminSecondNonce, getSecurityNonce, ensureInitialized } from "@/lib/db";
 
 export { checkAdminCredentials, generateToken };
 
@@ -26,8 +26,8 @@ export async function ensureDbInit(): Promise<void> {
  * Returns a 401 NextResponse when the request is not authenticated.
  *
  * The role is always derived server-side: it comes from the signed token AND is
- * re-resolved from server-side configuration via `roleFromPayload`, never from
- * the request body, query, headers or localStorage.
+ * re-resolved from server-side configuration via `resolveRoleFromPayload`, never
+ * from the request body, query, headers or localStorage.
  *
  * `request` is accepted so every admin guard shares one signature; credentials
  * come from the `Authorization` header via `headers()`.
@@ -66,7 +66,7 @@ export async function authenticate(
   // The email must still map to a configured account, and the role is taken
   // from server-side configuration. A token whose email was de-configured
   // loses all access immediately.
-  const role = roleFromPayload(payload);
+  const role = await resolveRoleFromPayload(payload);
   if (!role) {
     return NextResponse.json(
       { error: "Account is no longer authorized" },
@@ -74,10 +74,14 @@ export async function authenticate(
     );
   }
 
+  // Each account is checked against its own nonce, so saving a new owner or
+  // second-admin password revokes that account's existing sessions without
+  // signing the other role out.
   try {
-    const nonce = await getSecurityNonce();
+    const expectedNonce =
+      role === "admin" ? await getAdminSecondNonce() : await getSecurityNonce();
     const payloadNonce = (payload as { nonce?: string }).nonce ?? "";
-    if (nonce && payloadNonce !== nonce) {
+    if (expectedNonce && payloadNonce !== expectedNonce) {
       return NextResponse.json(
         { error: "Session revoked. Please sign in again." },
         { status: 401 }

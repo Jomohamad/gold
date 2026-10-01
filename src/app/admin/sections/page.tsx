@@ -22,6 +22,7 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useAdminSections } from "@/hooks/use-gold";
+import { isPageContentKey } from "@/lib/page-content";
 import { useLanguage } from "@/contexts/language-context";
 import { BlockingFields, toLocalInput } from "@/components/admin/BlockingFields";
 import type { BlockMode, Section } from "@/types";
@@ -114,7 +115,9 @@ export default function SectionsPage() {
 
       <div className="grid gap-4 sm:grid-cols-2">
         <AnimatePresence>
-          {sections?.map((s) => (
+          {/* `page-*` rows belong to the website page editor, so they are not
+              listed here to keep a single place to edit each thing. */}
+          {sections?.filter((s) => !isPageContentKey(s.key)).map((s) => (
             <motion.div
               key={s.id}
               initial={{ opacity: 0, scale: 0.95 }}

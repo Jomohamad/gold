@@ -14,6 +14,8 @@ export interface AnalyticsOverviewResponse {
   devices: { g: string; c: number }[];
   browsers: { g: string; c: number }[];
   activeNow: number;
+  /** False when the analytics tables hold no events yet (empty state). */
+  hasData: boolean;
 }
 
 export interface SecurityLogEntry {

@@ -1,18 +1,22 @@
 import type { Metadata } from "next"
 import { AboutContent } from "./about-content"
+import { ABOUT_PAGE, resolvePageContentForPage } from "@/lib/page-content"
+
+export const dynamic = "force-dynamic"
 
 export const metadata: Metadata = {
   title: "من نحن",
   description:
-    "تعرف على ذهب - منصتك الموثوقة لأسعار الذهب في مصر لحظة بلحظة. مهمتنا ورؤيتنا وميزاتنا.",
+    "منصة ذهب موقع informational لتابع أسعار الذهب في مصر بمصدر معلن وسجل فعلي قابل للتحقق. مشروع مستقل وغير تابع لأي جهة رسمية.",
   openGraph: {
     title: "من نحن | ذهب",
     description:
-      "تعرف على ذهب - منصتك الموثوقة لأسعار الذهب في مصر لحظة بلحظة.",
+      "منصة ذهب موقع informational لتابع أسعار الذهب في مصر بمصدر معلن وسجل فعلي قابل للتحقق. مشروع مستقل وغير تابع لأي جهة رسمية.",
     locale: "ar_EG",
   },
 }
 
-export default function AboutPage() {
-  return <AboutContent />
+export default async function AboutPage() {
+  const fields = await resolvePageContentForPage(ABOUT_PAGE)
+  return <AboutContent fields={fields} />
 }

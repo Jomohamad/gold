@@ -1,14 +1,22 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { FileText, Eye, EyeOff, ExternalLink, Loader2 } from "lucide-react";
+import { FileText, Eye, EyeOff, ExternalLink, Loader2, PencilLine } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PUBLIC_PAGES, type PageDef } from "@/lib/pages";
+import { getContentPage } from "@/lib/page-content";
 import { useAdminSettings } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+
+interface PageContentSummary {
+  slug: string;
+  editedCount: number;
+  fieldCount: number;
+  status: "default" | "customized";
+}
 
 function PageToggle({ def, enabled, onToggle }: { def: PageDef; enabled: boolean; onToggle: () => void }) {
   return (
@@ -38,6 +46,24 @@ function PageToggle({ def, enabled, onToggle }: { def: PageDef; enabled: boolean
 export default function AdminPagesPage() {
   const { t, lang } = useLanguage();
   const { data: settings, isLoading, updateSettings } = useAdminSettings();
+  const [contentStatus, setContentStatus] = useState<PageContentSummary[]>([]);
+
+  // Content status for the pages whose text is managed here, so the list shows
+  // whether a page still uses its shipped text or has saved changes.
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/admin/page-content", { cache: "no-store" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data: { pages?: PageContentSummary[] } | null) => {
+        if (!cancelled && data?.pages) setContentStatus(data.pages);
+      })
+      .catch(() => {
+        /* status is informational only */
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [updateSettings.isSuccess]);
 
   const groups = useMemo(() => {
     const order = ["tools", "info", "main"] as const;
@@ -80,6 +106,8 @@ export default function AdminPagesPage() {
           <div className="grid gap-3">
             {group.pages.map((def) => {
               const enabled = (settings?.[def.setting ?? ""] ?? "1") !== "0";
+              const editable = Boolean(getContentPage(def.slug));
+              const status = contentStatus.find((s) => s.slug === def.slug);
               return (
                 <motion.div
                   key={def.slug}
@@ -99,13 +127,41 @@ export default function AdminPagesPage() {
                               {def.href}
                             </span>
                           </div>
-                          <div className="mt-0.5 flex items-center gap-2">
+                          <div className="mt-0.5 flex flex-wrap items-center gap-2">
                             {!def.togglable && (
                               <Badge variant="secondary" className="text-[10px]">
                                 {t("admin.pages.alwaysVisible")}
                               </Badge>
                             )}
-                            {def.manageHref && (
+                            {editable && (
+                              <Badge
+                                variant="secondary"
+                                className={
+                                  "text-[10px] " +
+                                  (status?.status === "customized"
+                                    ? "border-[#FBBF24]/40 bg-[#FBBF24]/10 text-[#FBBF24]"
+                                    : "")
+                                }
+                              >
+                                {status?.status === "customized"
+                                  ? lang === "ar"
+                                    ? "مُعدَّل"
+                                    : "Customized"
+                                  : lang === "ar"
+                                    ? "النص الافتراضي"
+                                    : "Default text"}
+                              </Badge>
+                            )}
+                            {editable && (
+                              <Link
+                                href={`/admin/pages/${def.slug}`}
+                                className="flex items-center gap-0.5 text-[11px] font-medium text-[#FBBF24] hover:underline"
+                              >
+                                <PencilLine className="size-3" />
+                                {lang === "ar" ? "تعديل المحتوى" : "Edit content"}
+                              </Link>
+                            )}
+                            {def.manageHref && !editable && (
                               <Link
                                 href={def.manageHref}
                                 className="flex items-center gap-0.5 text-[11px] font-medium text-[#FBBF24] hover:underline"
