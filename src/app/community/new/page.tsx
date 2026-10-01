@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowRight,
   Bold,
@@ -74,15 +75,20 @@ function saveDraft(draft: DraftState) {
 }
 
 export default function NewCommunityPostPage() {
-  const [title, setTitle] = useState("");
-  const [authorName, setAuthorName] = useState("");
-  const [content, setContent] = useState("");
+  // The draft is restored from localStorage during the first client render.
+  // The server has no localStorage, so it renders empty inputs and the
+  // affected inputs opt out of hydration warnings.
+  const router = useRouter();
+  const [restoredDraft] = useState(loadDraft);
+  const [title, setTitle] = useState(restoredDraft?.title ?? "");
+  const [authorName, setAuthorName] = useState(restoredDraft?.authorName ?? "");
+  const [content, setContent] = useState(restoredDraft?.content ?? "");
+  const [savedAt, setSavedAt] = useState<number | null>(restoredDraft?.savedAt ?? null);
   const [turnstileToken, setTurnstileToken] = useState("");
   const [preview, setPreview] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
   const [pendingDraft, setPendingDraft] = useState(false);
-  const [savedAt, setSavedAt] = useState<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const draftTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -91,25 +97,28 @@ export default function NewCommunityPostPage() {
   const skipHistoryRef = useRef(false);
   const turnstileConfigured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
 
-  useEffect(() => {
-    const draft = loadDraft();
-    if (draft) {
-      setTitle(draft.title);
-      setAuthorName(draft.authorName);
-      setContent(draft.content);
-      setSavedAt(draft.savedAt);
-    }
+  // `historyRef` / `redoRef` are refs because undo/redo must read the latest
+  // stack synchronously inside event handlers. Whether a button is disabled is
+  // derived state, so it is mirrored into real state to drive rendering.
+  const [canUndo, setCanUndo] = useState(false);
+  const [canRedo, setCanRedo] = useState(false);
+
+  const syncHistoryButtons = useCallback(() => {
+    setCanUndo(historyRef.current.length > 0);
+    setCanRedo(redoRef.current.length > 0);
   }, []);
 
   const pushHistory = useCallback(() => {
     if (skipHistoryRef.current) {
       skipHistoryRef.current = false;
+      syncHistoryButtons();
       return;
     }
     historyRef.current.push(content);
     if (historyRef.current.length > HISTORY_LIMIT) historyRef.current.shift();
     redoRef.current = [];
-  }, [content]);
+    syncHistoryButtons();
+  }, [content, syncHistoryButtons]);
 
   useEffect(() => {
     if (draftTimerRef.current) clearTimeout(draftTimerRef.current);
@@ -221,6 +230,7 @@ export default function NewCommunityPostPage() {
     const previous = historyRef.current.pop() as string;
     redoRef.current.push(content);
     setContent(previous);
+    syncHistoryButtons();
     requestAnimationFrame(() => {
       textareaRef.current?.focus();
       const el = textareaRef.current;
@@ -234,6 +244,7 @@ export default function NewCommunityPostPage() {
     const next = redoRef.current.pop() as string;
     historyRef.current.push(content);
     setContent(next);
+    syncHistoryButtons();
     requestAnimationFrame(() => {
       textareaRef.current?.focus();
       const el = textareaRef.current;
@@ -316,7 +327,7 @@ export default function NewCommunityPostPage() {
       } else {
         toast.success("تم نشر مشاركتك بنجاح!");
         if (postId) {
-          window.location.href = `/community/${postId}`;
+          router.push(`/community/${postId}`);
           return;
         }
         setDone(true);
@@ -328,6 +339,7 @@ export default function NewCommunityPostPage() {
       }
       historyRef.current = [];
       redoRef.current = [];
+      syncHistoryButtons();
     } catch (error: unknown) {
       const msg =
         (error as { response?: { data?: { error?: string } } })?.response?.data?.error ||
@@ -385,6 +397,7 @@ export default function NewCommunityPostPage() {
             onChange={(e) => setTitle(e.target.value.slice(0, POST_TITLE_MAX))}
             maxLength={POST_TITLE_MAX}
             className="h-9"
+            suppressHydrationWarning
           />
         </div>
 
@@ -396,6 +409,7 @@ export default function NewCommunityPostPage() {
             onChange={(e) => setAuthorName(e.target.value.slice(0, AUTHOR_NAME_MAX))}
             maxLength={AUTHOR_NAME_MAX}
             className="h-9"
+            suppressHydrationWarning
           />
         </div>
 
@@ -433,10 +447,10 @@ export default function NewCommunityPostPage() {
           {!preview && (
             <>
               <div className="flex flex-wrap items-center gap-1 rounded-t-lg border border-b-0 border-input bg-transparent px-2 py-1 dark:bg-input/30">
-                <button type="button" onClick={() => undo()} disabled={!historyRef.current.length} className={TOOLBAR_BTN} title="تراجع (Ctrl+Z)">
+                <button type="button" onClick={() => undo()} disabled={!canUndo} className={TOOLBAR_BTN} title="تراجع (Ctrl+Z)">
                   <Undo2 className="size-3.5" />
                 </button>
-                <button type="button" onClick={() => redo()} disabled={!redoRef.current.length} className={TOOLBAR_BTN} title="إعادة (Ctrl+Y)">
+                <button type="button" onClick={() => redo()} disabled={!canRedo} className={TOOLBAR_BTN} title="إعادة (Ctrl+Y)">
                   <Redo2 className="size-3.5" />
                 </button>
                 <span className={TOOLBAR_SEPARATOR} />
@@ -481,6 +495,7 @@ export default function NewCommunityPostPage() {
                 onKeyDown={handleEditorKeyDown}
                 rows={12}
                 dir="auto"
+                suppressHydrationWarning
                 className="flex w-full resize-none rounded-b-lg border border-input bg-transparent px-3 py-2.5 text-sm outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/25"
               />
               <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground/70">

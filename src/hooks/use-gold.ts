@@ -135,6 +135,12 @@ export function useAdminLogin() {
       const { data } = await api.post("/admin/login", credentials);
       if (data.token) {
         localStorage.setItem("admin_token", data.token);
+        // The role decides UI-only branching (e.g. "needs owner approval").
+        // Every authorization decision is still made server-side from the
+        // signed token.
+        if (data.role) {
+          localStorage.setItem("admin_role", String(data.role));
+        }
       }
       return data;
     },

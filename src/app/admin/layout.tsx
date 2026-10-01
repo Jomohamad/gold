@@ -25,6 +25,9 @@ import {
   MessagesSquare,
   Lightbulb,
   KeyRound,
+  BarChart3,
+  ScrollText,
+  Inbox,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -33,6 +36,7 @@ import { useAdminLogin } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { cn } from "@/lib/utils";
+import { onSessionExpired } from "@/lib/api";
 
 const NAV_GROUPS = [
   {
@@ -74,6 +78,14 @@ const NAV_GROUPS = [
     ],
   },
   {
+    labelKey: "admin.nav.groupInsights",
+    items: [
+      { href: "/admin/analytics", labelKey: "admin.nav.analytics", icon: BarChart3 },
+      { href: "/admin/security/access-log", labelKey: "admin.nav.accessLog", icon: ScrollText },
+      { href: "/admin/security/password-requests", labelKey: "admin.nav.passwordRequests", icon: Inbox },
+    ],
+  },
+  {
     labelKey: "admin.nav.groupSecurity",
     items: [
       { href: "/admin/security/change-password", labelKey: "admin.nav.changePassword", icon: KeyRound },
@@ -86,6 +98,8 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const router = useRouter();
+  const pathname = usePathname();
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const { lang, t, setLang } = useLanguage();
@@ -97,6 +111,21 @@ export default function AdminLayout({
     }, 0);
     return () => clearTimeout(id);
   }, []);
+
+  // A 401 from any admin request drops the stale token and returns to the
+  // login form through client-side navigation.
+  useEffect(() => {
+    onSessionExpired(() => {
+      setAuthenticated(false);
+      router.replace("/admin/login");
+    });
+  }, [router]);
+
+  const handleLogout = () => {
+    localStorage.removeItem("admin_token");
+    localStorage.removeItem("admin_role");
+    setAuthenticated(false);
+  };
 
   if (authenticated === null) {
     return (
@@ -112,7 +141,11 @@ export default function AdminLayout({
 
   return (
     <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex h-screen overflow-hidden bg-background">
-      <Sidebar open={sidebarOpen} onClose={() => setSidebarOpen(false)} onLogout={() => { localStorage.removeItem("admin_token"); setAuthenticated(false); }} />
+      <Sidebar
+        open={sidebarOpen}
+        onClose={() => setSidebarOpen(false)}
+        onLogout={handleLogout}
+      />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="z-30 flex h-14 shrink-0 items-center gap-4 border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
           <Button variant="ghost" size="icon" className="sm:hidden" onClick={() => setSidebarOpen(true)}>
@@ -137,7 +170,7 @@ export default function AdminLayout({
         <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
           <AnimatePresence mode="wait">
             <motion.div
-              key={typeof window !== "undefined" ? window.location.pathname : ""}
+              key={pathname}
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}

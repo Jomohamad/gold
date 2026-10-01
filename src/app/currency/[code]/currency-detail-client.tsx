@@ -21,31 +21,20 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useLanguage } from "@/contexts/language-context"
 import { CURRENCIES } from "@/types"
 
-const RATE_SOURCES = [
-  "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json",
-  "https://latest.currency-api.pages.dev/v1/currencies/usd.json",
-]
-
 const HISTORY_DAYS = 30
+
+// Live rates and daily history both come from our server-side proxy, which
+// caches upstream responses. The page previously fetched the CDN directly, once
+// for live rates and once per historical day (30 requests per visit).
+const RATES_ENDPOINT = "/api/currency"
+const HISTORY_ENDPOINT = `/api/currency?history=${HISTORY_DAYS}`
 
 const GOLD = "#FBBF24"
 
-function getRateFromUsdJson(json: unknown, code: string): number | null {
-  const obj = (json as { usd?: Record<string, unknown> })?.usd
-  if (!obj || typeof obj !== "object") return null
-  const v = obj[code.toLowerCase()]
+function getRateFromRatesMap(rates: unknown, code: string): number | null {
+  if (!rates || typeof rates !== "object") return null
+  const v = (rates as Record<string, unknown>)[code.toLowerCase()]
   return typeof v === "number" && Number.isFinite(v) && v > 0 ? v : null
-}
-
-function lastNDates(n: number): string[] {
-  const out: string[] = []
-  const now = new Date()
-  for (let i = 1; i <= n; i++) {
-    const d = new Date(now)
-    d.setDate(d.getDate() - i)
-    out.push(d.toISOString().slice(0, 10))
-  }
-  return out
 }
 
 interface LiveRates {
@@ -98,47 +87,57 @@ export default function CurrencyDetailClient({
   const [historyLoading, setHistoryLoading] = useState(true)
   const [error, setError] = useState(false)
 
-  const fetchLive = useCallback(async () => {
-    for (const url of RATE_SOURCES) {
-      try {
-        const res = await fetch(url, { cache: "no-store" })
-        if (!res.ok) continue
-        const json = await res.json()
-        const usd = (json as { usd?: Record<string, number>; date?: string })?.usd
-        if (usd && typeof usd === "object") {
-          setLive({ rates: usd, date: (json as { date?: string }).date ?? "" })
-          setError(false)
-          return
-        }
-      } catch {}
+const fetchLive = useCallback(async () => {
+    try {
+      const res = await fetch(RATES_ENDPOINT, { cache: "no-store" })
+      if (!res.ok) throw new Error(`rates request failed: ${res.status}`)
+
+      const json = (await res.json()) as {
+        rates?: Record<string, number>
+        date?: string
+      }
+      if (!json?.rates || typeof json.rates !== "object") {
+        throw new Error("rates payload missing 'rates' map")
+      }
+
+      setLive({ rates: json.rates, date: json.date ?? "" })
+      setError(false)
+    } catch (err) {
+      console.error("[currency] failed to load live rates:", err)
+      setError(true)
     }
-    setError(true)
   }, [])
 
   const fetchHistory = useCallback(async () => {
-    const dates = lastNDates(HISTORY_DAYS)
-    const base = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@"
-    const results = await Promise.allSettled(
-      dates.map((d) =>
-        fetch(`${base}${d}/v1/currencies/usd.json`, { cache: "no-store" })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((json) => ({ date: d, json }))
-      )
-    )
-    const points: HistoryPoint[] = []
-    for (const res of results) {
-      if (res.status !== "fulfilled" || !res.value.json) continue
-      const value = getRateFromUsdJson(res.value.json, code)
-      if (value === null) continue
-      points.push({
-        date: res.value.date,
-        label: format(new Date(res.value.date), "dd MMM", { locale: dateLocale }),
-        value,
-      })
+    try {
+      const res = await fetch(HISTORY_ENDPOINT, { cache: "no-store" })
+      if (!res.ok) throw new Error(`history request failed: ${res.status}`)
+
+      const json = (await res.json()) as {
+        points?: { date?: string; rates?: Record<string, number> }[]
+      }
+      const rawPoints = Array.isArray(json?.points) ? json.points : []
+
+      const points: HistoryPoint[] = []
+      for (const point of rawPoints) {
+        const date = typeof point?.date === "string" ? point.date : ""
+        if (!date) continue
+        const value = getRateFromRatesMap(point.rates, code)
+        if (value === null) continue
+        points.push({
+          date,
+          label: format(new Date(date), "dd MMM", { locale: dateLocale }),
+          value,
+        })
+      }
+      points.sort((a, b) => a.date.localeCompare(b.date))
+      setHistory(points)
+    } catch (err) {
+      console.error("[currency] failed to load history:", err)
+      setHistory([])
+    } finally {
+      setHistoryLoading(false)
     }
-    points.sort((a, b) => a.date.localeCompare(b.date))
-    setHistory(points)
-    setHistoryLoading(false)
   }, [code, dateLocale])
 
   const reload = useCallback(() => {
@@ -157,7 +156,7 @@ export default function CurrencyDetailClient({
   }, [fetchLive, fetchHistory])
 
   const rate = useMemo(
-    () => (live ? getRateFromUsdJson({ usd: live.rates }, code) : null),
+    () => (live ? getRateFromRatesMap(live.rates, code) : null),
     [live, code]
   )
   const liveDate = live?.date ?? ""
@@ -165,7 +164,7 @@ export default function CurrencyDetailClient({
   const comparison = useMemo(
     () =>
       CURRENCIES.filter((c) => c.code !== code).map((c) => {
-        const v = live ? getRateFromUsdJson({ usd: live.rates }, c.code) : null
+        const v = live ? getRateFromRatesMap(live.rates, c.code) : null
         return {
           code: c.code,
           label: lang === "ar" ? c.name_ar : c.name_en,

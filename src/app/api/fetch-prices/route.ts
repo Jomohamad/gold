@@ -4,6 +4,7 @@ import { invalidateCache } from "@/lib/cache";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { safeEqual } from "@/lib/safe-compare";
+import { authenticate } from "@/lib/admin-auth";
 
 let initialized = false;
 
@@ -17,22 +18,24 @@ export async function GET(request: NextRequest) {
   const isProduction = process.env.NODE_ENV === "production";
 
   if (isProduction) {
+    const ip = getClientIp(request);
+
     const cronSecret = process.env.CRON_SECRET;
     const provided = request.headers.get("x-cron-secret") ?? "";
-    const isCron = Boolean(cronSecret) && safeEqual(provided, cronSecret as string);
+    const isCron = Boolean(cronSecret) && safeEqual(provided, cronSecret);
 
     if (!isCron) {
-      const auth = request.headers.get("authorization");
-      const isAdmin = typeof auth === "string" && auth.startsWith("Bearer ");
-      if (!isAdmin) {
+      // Verify the JWT rather than trusting the Authorization header's shape:
+      // any `Bearer <anything>` string used to pass this check.
+      const auth = await authenticate(request);
+      if (auth instanceof NextResponse) {
         return NextResponse.json(
           { error: "Forbidden. This endpoint is restricted to the scheduled price refresh." },
-          { status: 403 }
+          { status: 403, headers: NO_STORE }
         );
       }
     }
 
-    const ip = getClientIp(request);
     if (!checkRateLimit(`fetch-prices:${ip}`, 6, 60 * 1000)) {
       return NextResponse.json(
         { error: "Too many refresh requests." },
@@ -40,15 +43,20 @@ export async function GET(request: NextRequest) {
       );
     }
 
-    const verify = await verifyTurnstileToken(
-      request.headers.get("x-turnstile-token"),
-      ip || undefined
-    );
-    if (!verify.ok) {
-      return NextResponse.json(
-        { error: verify.error || "Human verification failed." },
-        { status: 403, headers: NO_STORE }
+    // Turnstile guards the browser-facing admin path. The scheduled cron has no
+    // browser to solve a challenge, so requiring it there would make every
+    // refresh fail with 403.
+    if (!isCron) {
+      const verify = await verifyTurnstileToken(
+        request.headers.get("x-turnstile-token"),
+        ip || undefined
       );
+      if (!verify.ok) {
+        return NextResponse.json(
+          { error: verify.error || "Human verification failed." },
+          { status: 403, headers: NO_STORE }
+        );
+      }
     }
   }
 

@@ -12,14 +12,24 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useLanguage } from "@/contexts/language-context"
 import { CURRENCIES } from "@/types"
 
-const RATE_SOURCES = [
-  "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json",
-  "https://latest.currency-api.pages.dev/v1/currencies/usd.json",
-];
+// Rates come from our own server-side proxy (/api/currency), which fetches the
+// upstream provider once per cache window and keeps the third-party host out of
+// the browser. Fetching the CDN directly from here meant every visitor hit the
+// provider on their own and was blocked by our own CSP.
+const RATES_ENDPOINT = "/api/currency"
+
+interface RatesPayload {
+  rates?: Record<string, number>
+  date?: string
+  fetchedAt?: string
+  source?: string
+}
 
 interface RatesState {
-  rates: Record<string, number>;
-  date: string;
+  rates: Record<string, number>
+  date: string
+  fetchedAt: string
+  source: string
 }
 
 export default function CurrencyPageClient() {
@@ -36,23 +46,28 @@ export default function CurrencyPageClient() {
   const [baseCode, setBaseCode] = useState("egp")
 
   const fetchRates = useCallback(async () => {
-    for (const url of RATE_SOURCES) {
-      try {
-        const res = await fetch(url, { cache: "no-store" })
-        if (!res.ok) continue
-        const json = (await res.json()) as {
-          date?: string;
-          usd?: Record<string, number>;
-        }
-        if (json?.usd && typeof json.usd === "object") {
-          setData({ rates: json.usd, date: json.date ?? "" })
-          setIsLoading(false)
-          return
-        }
-      } catch {}
+    try {
+      const res = await fetch(RATES_ENDPOINT, { cache: "no-store" })
+      if (!res.ok) throw new Error(`rates request failed: ${res.status}`)
+
+      const json = (await res.json()) as RatesPayload
+      if (!json?.rates || typeof json.rates !== "object") {
+        throw new Error("rates payload missing 'rates' map")
+      }
+
+      setData({
+        rates: json.rates,
+        date: json.date ?? "",
+        fetchedAt: json.fetchedAt ?? "",
+        source: json.source ?? "live",
+      })
+      setError(false)
+      setIsLoading(false)
+    } catch (err) {
+      console.error("[currency] failed to load rates:", err)
+      setError(true)
+      setIsLoading(false)
     }
-    setError(true)
-    setIsLoading(false)
   }, [])
 
   const reloadRates = useCallback(() => {

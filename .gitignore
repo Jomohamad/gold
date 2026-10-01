@@ -46,5 +46,9 @@ next-env.d.ts
 
 # local debug output / inspection dumps
 dev-server.log
+dev-test.log
+dev-login.log
+prod-test.log
+lint.json
 typecheck-output.txt
 scripts-inspect-dump.py

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExternalLink, ArrowLeft, Home } from "lucide-react";
+import { ExternalLink, Home } from "lucide-react";
 import { sanitizeUrl } from "@/lib/news-content";
 import { BackButton } from "./back-button";
 

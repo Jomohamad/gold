@@ -1,7 +1,9 @@
 import type { Metadata } from "next"
+import { Suspense } from "react"
 import { Cairo } from "next/font/google"
 import { Providers } from "@/components/providers"
 import { SiteShell } from "@/components/layout/SiteShell"
+import { AnalyticsTracker } from "@/components/analytics-tracker"
 import "./globals.css"
 
 const cairo = Cairo({
@@ -105,6 +107,9 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         <Providers>
+          <Suspense fallback={null}>
+            <AnalyticsTracker />
+          </Suspense>
           <SiteShell>{children}</SiteShell>
         </Providers>
       </body>

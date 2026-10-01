@@ -28,9 +28,12 @@ export async function ensureDbInit(): Promise<void> {
  * The role is always derived server-side: it comes from the signed token AND is
  * re-resolved from server-side configuration via `roleFromPayload`, never from
  * the request body, query, headers or localStorage.
+ *
+ * `request` is accepted so every admin guard shares one signature; credentials
+ * come from the `Authorization` header via `headers()`.
  */
 export async function authenticate(
-  request: NextRequest
+  _request: NextRequest
 ): Promise<{ payload: JwtPayload; role: AdminRole } | NextResponse> {
   const authHeader = (await headers()).get("authorization");
 

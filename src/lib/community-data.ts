@@ -9,7 +9,7 @@ export interface CommunityPostListItem {
   created_at: string;
 }
 
-export interface CommunityPostDetail extends CommunityPost {}
+export type CommunityPostDetail = CommunityPost;
 
 export async function getCommunityPosts(
   page = 1,

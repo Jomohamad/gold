@@ -15,7 +15,7 @@ import {
 import { format } from "date-fns"
 import { TrendingUp, TrendingDown, Coins, ArrowLeft, AlertTriangle } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { PriceAlertCard } from "@/components/alerts/PriceAlertCard"
 import { PriceDisplay } from "@/components/price/PriceMovement"

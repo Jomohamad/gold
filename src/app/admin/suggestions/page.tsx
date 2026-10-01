@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Lightbulb, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -36,75 +37,80 @@ const STATUS_LABELS: Record<string, string> = {
 
 export default function AdminSuggestionsPage() {
   const { lang, t } = useLanguage();
-  const [items, setItems] = useState<AdminSuggestion[]>([]);
+  const queryClient = useQueryClient();
   const [filter, setFilter] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState<number | null>(null);
   const [notes, setNotes] = useState<Record<number, string>>({});
 
-  const loadItems = useCallback(async (status: string) => {
-    setLoading(true);
-    try {
-      const { data } = await api.get("/admin/suggestions", {
-        params: status ? { status } : {},
+  const queryKey = ["admin", "suggestions", filter];
+  const { data, isLoading, isError, error } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const { data: res } = await api.get("/admin/suggestions", {
+        params: filter ? { status: filter } : {},
       });
-      setItems(data.suggestions as AdminSuggestion[]);
-      setNotes((n) => {
-        const next = { ...n };
-        for (const s of data.suggestions as AdminSuggestion[]) {
-          next[s.id] = s.admin_note;
-        }
-        return next;
-      });
-    } catch {
-      toast.error(lang === "ar" ? "تعذر تحميل الاقتراحات" : "Could not load suggestions");
-    } finally {
-      setLoading(false);
-    }
-  }, [lang]);
+      return res.suggestions as AdminSuggestion[];
+    },
+  });
 
+  const items = data ?? [];
+
+  // Surface fetch failures once per failed query rather than inside the
+  // fetch itself, so retries do not spam the user with toasts.
   useEffect(() => {
-    loadItems(filter);
-  }, [filter, loadItems]);
+    if (isError) {
+      toast.error(
+        (error as { message?: string } | undefined)?.message ??
+          (lang === "ar" ? "تعذر تحميل الاقتراحات" : "Could not load suggestions")
+      );
+    }
+  }, [isError, error, lang]);
 
-  const setStatus = async (id: number, status: string) => {
-    setBusy(id);
-    try {
+  const refresh = () => queryClient.invalidateQueries({ queryKey });
+
+  const setStatusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
       await api.patch("/admin/suggestions", { id, status });
+    },
+    onSuccess: async () => {
       toast.success(lang === "ar" ? "تم التحديث" : "Updated");
-      await loadItems(filter);
-    } catch {
-      toast.error(lang === "ar" ? "تعذر التحديث" : "Update failed");
-    } finally {
-      setBusy(null);
-    }
-  };
+      await refresh();
+    },
+    onError: () => toast.error(lang === "ar" ? "تعذر التحديث" : "Update failed"),
+  });
 
-  const saveNote = async (id: number) => {
-    setBusy(id);
-    try {
-      await api.patch("/admin/suggestions", { id, admin_note: notes[id] ?? "" });
-      toast.success(lang === "ar" ? "تم حفظ الملاحظة الداخلية" : "Internal note saved");
-    } catch {
-      toast.error(lang === "ar" ? "تعذر الحفظ" : "Save failed");
-    } finally {
-      setBusy(null);
-    }
-  };
+  const saveNoteMutation = useMutation({
+    mutationFn: async ({ id, adminNote }: { id: number; adminNote: string }) => {
+      await api.patch("/admin/suggestions", { id, admin_note: adminNote });
+    },
+    onSuccess: () =>
+      toast.success(lang === "ar" ? "تم حفظ الملاحظة الداخلية" : "Internal note saved"),
+    onError: () => toast.error(lang === "ar" ? "تعذر الحفظ" : "Save failed"),
+  });
 
-  const deleteItem = async (id: number) => {
-    if (!window.confirm(lang === "ar" ? "حذف الاقتراح نهائياً؟" : "Delete this suggestion permanently?")) return;
-    setBusy(id);
-    try {
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
       await api.delete(`/admin/suggestions?id=${id}`);
+    },
+    onSuccess: async () => {
       toast.success(lang === "ar" ? "تم الحذف" : "Deleted");
-      await loadItems(filter);
-    } catch {
-      toast.error(lang === "ar" ? "تعذر الحذف" : "Delete failed");
-    } finally {
-      setBusy(null);
-    }
-  };
+      await refresh();
+    },
+    onError: () => toast.error(lang === "ar" ? "تعذر الحذف" : "Delete failed"),
+  });
+
+  // A single busy id keeps the per-row disabled state while any of the three
+  // mutations is in flight.
+  const busyMutation =
+    setStatusMutation.isPending ? setStatusMutation : saveNoteMutation.isPending ? saveNoteMutation : deleteMutation.isPending ? deleteMutation : null;
+  const busyVars = busyMutation?.variables as number | { id: number } | undefined;
+  const busy =
+    busyMutation && busyVars !== undefined
+      ? typeof busyVars === "number"
+        ? busyVars
+        : busyVars.id
+      : null;
+
+  const noteValue = (s: AdminSuggestion) => notes[s.id] ?? s.admin_note;
 
   const statusColor = (status: string) => {
     if (status === "accepted") return "bg-green-500/15 text-green-600 dark:text-green-400";
@@ -137,7 +143,7 @@ export default function AdminSuggestionsPage() {
         ))}
       </div>
 
-      {loading ? (
+      {isLoading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
         </div>
@@ -171,7 +177,7 @@ export default function AdminSuggestionsPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={s.status}
-                    onChange={(e) => setStatus(s.id, e.target.value)}
+                    onChange={(e) => setStatusMutation.mutate({ id: s.id, status: e.target.value })}
                     disabled={busy === s.id}
                     className="flex h-8 rounded-lg border border-input bg-transparent px-2 text-xs outline-none dark:bg-input/30"
                   >
@@ -187,7 +193,7 @@ export default function AdminSuggestionsPage() {
                     size="sm"
                     className="gap-1 text-xs text-destructive hover:bg-destructive/10"
                     disabled={busy === s.id}
-                    onClick={() => deleteItem(s.id)}
+                    onClick={() => deleteMutation.mutate(s.id)}
                   >
                     <Trash2 className="size-3.5" />
                     {lang === "ar" ? "حذف" : "Delete"}
@@ -200,12 +206,12 @@ export default function AdminSuggestionsPage() {
                   </label>
                   <div className="flex gap-2">
                     <textarea
-                      value={notes[s.id] ?? ""}
+                      value={noteValue(s)}
                       onChange={(e) => setNotes((n) => ({ ...n, [s.id]: e.target.value }))}
                       rows={2}
                       className="flex w-full resize-none rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
                     />
-                    <Button variant="outline" size="sm" disabled={busy === s.id} onClick={() => saveNote(s.id)}>
+                    <Button variant="outline" size="sm" disabled={busy === s.id} onClick={() => saveNoteMutation.mutate({ id: s.id, adminNote: noteValue(s) })}>
                       {lang === "ar" ? "حفظ" : "Save"}
                     </Button>
                   </div>

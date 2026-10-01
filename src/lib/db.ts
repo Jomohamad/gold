@@ -176,6 +176,31 @@ export async function initDb(): Promise<void> {
   )`);
   await db.execute(`CREATE INDEX IF NOT EXISTS idx_security_audit_created ON security_audit_log (created_at)`);
 
+  // Additive, non-destructive migrations for the admin access log. The columns
+  // are nullable/defaulted so existing rows are preserved untouched.
+  const auditColumns: Record<string, string> = {
+    role: "TEXT NOT NULL DEFAULT ''",
+    ip_address: "TEXT NOT NULL DEFAULT ''",
+    user_agent: "TEXT NOT NULL DEFAULT ''",
+    device: "TEXT NOT NULL DEFAULT ''",
+    browser: "TEXT NOT NULL DEFAULT ''",
+    os: "TEXT NOT NULL DEFAULT ''",
+    success: "INTEGER NOT NULL DEFAULT 0",
+    reason: "TEXT NOT NULL DEFAULT ''",
+  };
+  for (const [column, definition] of Object.entries(auditColumns)) {
+    try {
+      await db.execute(
+        `ALTER TABLE security_audit_log ADD COLUMN ${column} ${definition}`
+      );
+    } catch {
+      // Column already exists on this database.
+    }
+  }
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_security_audit_event ON security_audit_log (event_type, created_at)`
+  );
+
 
   await db.execute(`CREATE TABLE IF NOT EXISTS homepage_blocks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

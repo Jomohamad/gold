@@ -17,35 +17,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/contexts/language-context";
-import type { PriceHistory } from "@/types";
-
-function generateMockHistory(): PriceHistory[] {
-  const karats = ["21K", "24K", "22K", "18K"];
-  const base: Record<string, number> = {
-    "21K": 3500,
-    "24K": 4200,
-    "22K": 3900,
-    "18K": 3000,
-  };
-  const data: PriceHistory[] = [];
-  const now = Date.now();
-  for (let i = 60; i >= 0; i--) {
-    const date = new Date(now - i * 86400000);
-    for (const karat of karats) {
-      const b = base[karat];
-      const noise = Math.sin(i * 0.2) * b * 0.03 + Math.random() * b * 0.01;
-      data.push({
-        id: 60 - i + karats.indexOf(karat),
-        karat,
-        buy_price: Math.round(b + noise - b * 0.01),
-        sell_price: Math.round(b + noise),
-        unit: "gram",
-        recorded_at: date.toISOString(),
-      });
-    }
-  }
-  return data;
-}
+import { usePrices } from "@/hooks/use-gold";
 
 type SortField = "recorded_at" | "karat" | "buy_price" | "sell_price";
 type SortDir = "asc" | "desc";
@@ -53,9 +25,14 @@ type SortDir = "asc" | "desc";
 const PAGE_OPTIONS = [10, 25, 50];
 
 export default function HistoryContent() {
-  const allHistory = useMemo(() => generateMockHistory(), []);
   const { lang, t } = useLanguage();
   const locale = lang === "ar" ? "ar-EG" : "en-US";
+
+  // Real recorded history from the `price_history` table, served by /api/prices.
+  // This page previously called generateMockHistory(), which fabricated 61 days
+  // of prices (Math.sin + Math.random) that were never recorded.
+  const { data: pricesData, isLoading } = usePrices();
+  const allHistory = useMemo(() => pricesData?.priceHistory ?? [], [pricesData]);
 
   const [search, setSearch] = useState("");
   const [sortField, setSortField] = useState<SortField>("recorded_at");
@@ -253,7 +230,13 @@ export default function HistoryContent() {
                       colSpan={4}
                       className="px-4 py-12 text-center text-muted-foreground"
                     >
-                      {t("history.noResults")}
+                      {isLoading
+                        ? t("common.loading")
+                        : search.trim()
+                          ? t("history.noResults")
+                          : lang === "ar"
+                            ? "لا توجد سجلات أسعار تاريخية محفوظة بعد. سيتم تسجيل الأسعار هنا عند تغيّرها."
+                            : "No recorded price history yet. Prices are recorded here as they change."}
                     </td>
                   </tr>
                 )}

@@ -1,5 +1,16 @@
 import axios from "axios";
 
+const LOGIN_PATH = "/admin/login";
+
+// Set by the admin shell before this module can trigger a redirect, so the
+// session-expiry handler uses client-side navigation instead of a full page
+// load.
+let navigateToLogin: (() => void) | null = null;
+
+export function onSessionExpired(handler: () => void) {
+  navigateToLogin = handler;
+}
+
 const api = axios.create({
   baseURL: "/api",
   headers: {
@@ -32,7 +43,15 @@ api.interceptors.response.use(
       if (error.response.status === 401) {
         if (typeof window !== "undefined") {
           localStorage.removeItem("admin_token");
-          window.location.href = "/admin/login";
+          // `navigateToLogin` is registered by the admin shell. The
+          // hard-navigation fallback only runs before it mounts, when no
+          // React router exists yet.
+          if (navigateToLogin) {
+            navigateToLogin();
+          } else {
+            window.location.replace(LOGIN_PATH);
+          }
+          localStorage.removeItem("admin_role");
         }
       }
     } else if (error.request) {

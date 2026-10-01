@@ -18,9 +18,10 @@ export function isTurnstileConfigured(): boolean {
  * server and is never exposed to the client.
  *
  * - If Turnstile is not configured (no secret set) the flow is SKIPPED so local
- *   development keeps working. In production this is fatal instead: assertSecureEnv
- *   refuses to boot without the key, because silently skipping verification would
- *   leave every protected endpoint open to bots.
+ *   development keeps working. In production this is fatal instead: the startup
+ *   guard in src/instrumentation.ts refuses to boot without the key, because
+ *   silently skipping verification would leave every protected endpoint open to
+ *   bots. The check below is the in-request backstop.
  * - If a token is missing or invalid while Turnstile IS configured, the flow
  *   is rejected (fail-closed).
  */

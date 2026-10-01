@@ -11,7 +11,7 @@ import api from "@/lib/api";
 import toast from "react-hot-toast";
 
 export default function SuggestionsPage() {
-  const { lang, t } = useLanguage();
+  const { lang } = useLanguage();
   const [content, setContent] = useState("");
   const [authorName, setAuthorName] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");

@@ -5,7 +5,8 @@ import { timingSafeEqual } from "crypto";
  * secrets). Plain `===` and `!==` short-circuit on the first differing byte,
  * which leaks the length and prefix of the secret through timing.
  */
-export function safeEqual(a: string, b: string): boolean {
+export function safeEqual(a: string, b: string | undefined): boolean {
+  if (typeof b !== "string") return false;
   const bufA = Buffer.from(a, "utf8");
   const bufB = Buffer.from(b, "utf8");
 

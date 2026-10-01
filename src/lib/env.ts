@@ -30,8 +30,19 @@ export const INSECURE_DEFAULTS: Readonly<Record<string, string>> = Object.freeze
   TURSO_AUTH_TOKEN: "",
 });
 
-/** Minimum acceptable length for each secret, in characters. */
-export const MIN_SECRET_LENGTH = 32;
+/**
+ * Minimum acceptable length per secret.
+ *
+ * `JWT_SECRET` is machine-generated, so a high bar costs nothing. Admin
+ * passwords are typed by a human, so 12 characters is the floor: long enough to
+ * make trivial guesses pointless, short enough that a real passphrase is not
+ * rejected. Example values are rejected outright at any length.
+ */
+export const MIN_SECRET_LENGTH: Readonly<Record<string, number>> = Object.freeze({
+  JWT_SECRET: 32,
+  ADMIN_PASSWORD: 12,
+  ADMIN_SECOND_PASSWORD: 12,
+});
 
 function isWeak(value: string | undefined, name: string): string | null {
   if (!value || value.trim().length === 0) return `${name} is missing or empty`;
@@ -41,8 +52,9 @@ function isWeak(value: string | undefined, name: string): string | null {
     return `${name} is still set to the example value from .env.example`;
   }
 
-  if (value.trim().length < MIN_SECRET_LENGTH) {
-    return `${name} is too short (minimum ${MIN_SECRET_LENGTH} characters)`;
+  const min = MIN_SECRET_LENGTH[name] ?? 12;
+  if (value.trim().length < min) {
+    return `${name} is too short (minimum ${min} characters)`;
   }
 
   return null;
@@ -123,4 +135,13 @@ export function assertSecureEnv(
   );
 }
 
-assertSecureEnv();
+/**
+ * Human-readable list of the current configuration problems, for endpoints that
+ * want to report a misconfiguration instead of crashing at import time.
+ */
+export function describeSecretProblems(
+  env: NodeJS.ProcessEnv = process.env,
+  isProd: boolean = ENFORCES_ENV
+): string[] {
+  return collectSecretProblems(env, isProd).map((p) => `${p.name} ${p.problem}`);
+}

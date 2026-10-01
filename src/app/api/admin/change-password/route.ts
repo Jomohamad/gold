@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authCheck, requireOwner, ensureDbInit } from "@/lib/admin-auth";
-import { checkAdminCredentials, getAdminEmail, updateAdminPassword } from "@/lib/auth";
+import { authenticate, ensureDbInit } from "@/lib/admin-auth";
+import {
+  checkAdminCredentials,
+  createAdminPasswordRequest,
+  getAdminEmail,
+  listAdminPasswordRequests,
+  updateAdminPassword,
+} from "@/lib/auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const PASSWORD_MIN_LENGTH = 8;
@@ -13,8 +19,11 @@ function isStrongPassword(password: string): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await requireOwner(request);
-  if (authError) return authError;
+  // The owner changes their own password immediately. The second admin must go
+  // through the owner's review queue instead, so the endpoint below turns their
+  // submission into a request rather than applying it.
+  const auth = await authenticate(request);
+  if (auth instanceof NextResponse) return auth;
 
   try {
     await ensureDbInit();
@@ -46,7 +55,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    const email = getAdminEmail();
+    const isOwner = auth.role === "owner";
+    const email = isOwner ? getAdminEmail() : auth.payload.email;
+
     if (!(await checkAdminCredentials(email, currentPassword))) {
       return NextResponse.json({ error: "Invalid current password" }, { status: 401 });
     }
@@ -55,6 +66,31 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: "New password must be different from the current password." },
         { status: 400 }
+      );
+    }
+
+    if (!isOwner) {
+      // One pending request per admin, so the owner always has a single item to
+      // decide on instead of a queue of duplicates.
+      const alreadyPending = (await listAdminPasswordRequests(true)).some(
+        (r) => r.admin_email === email
+      );
+      if (alreadyPending) {
+        return NextResponse.json(
+          { error: "A password change request is already awaiting the owner's approval." },
+          { status: 409 }
+        );
+      }
+
+      const pending = await createAdminPasswordRequest(email, newPassword);
+      return NextResponse.json(
+        {
+          message:
+            "Your password change was submitted for the owner's approval. It takes effect once approved.",
+          requestId: pending.id,
+          status: pending.status,
+        },
+        { status: 202 }
       );
     }
 

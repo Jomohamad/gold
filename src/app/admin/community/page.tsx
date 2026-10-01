@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { MessagesSquare, Flag, Loader2, Eye, EyeOff, Trash2, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -43,70 +44,68 @@ const FILTERS = [
 
 export default function AdminCommunityPage() {
   const { lang, t } = useLanguage();
-  const [posts, setPosts] = useState<AdminPost[]>([]);
   const [filter, setFilter] = useState("");
-  const [loading, setLoading] = useState(true);
   const [reports, setReports] = useState<Record<number, Report[]>>({});
   const [expandedReports, setExpandedReports] = useState<Record<number, boolean>>({});
-  const [busy, setBusy] = useState<number | null>(null);
 
-  const loadPosts = useCallback(async (status: string) => {
-    setLoading(true);
-    try {
-      const { data } = await api.get("/admin/community", {
-        params: status ? { status } : {},
+  const queryClient = useQueryClient();
+  const queryKey = ["admin", "community", filter];
+  const { data, isLoading } = useQuery({
+    queryKey,
+    queryFn: async () => {
+      const { data: res } = await api.get("/admin/community", {
+        params: filter ? { status: filter } : {},
       });
-      setPosts(data.posts as AdminPost[]);
-    } catch {
-      toast.error(lang === "ar" ? "تعذر تحميل المشاركات" : "Could not load posts");
-    } finally {
-      setLoading(false);
-    }
-  }, [lang]);
+      return res.posts as AdminPost[];
+    },
+  });
 
-  useEffect(() => {
-    loadPosts(filter);
-  }, [filter, loadPosts]);
+  const posts = data ?? [];
+  const refresh = () => queryClient.invalidateQueries({ queryKey });
 
   const loadReports = async (postId: number) => {
     const open = !expandedReports[postId];
     setExpandedReports((r) => ({ ...r, [postId]: open }));
     if (open) {
       try {
-        const { data } = await api.get("/admin/community/reports", { params: { post_id: postId } });
-        setReports((r) => ({ ...r, [postId]: data.reports as Report[] }));
+        const { data: res } = await api.get("/admin/community/reports", { params: { post_id: postId } });
+        setReports((r) => ({ ...r, [postId]: res.reports as Report[] }));
       } catch {
         toast.error(lang === "ar" ? "تعذر تحميل البلاغات" : "Could not load reports");
       }
     }
   };
 
-  const setStatus = async (id: number, status: string) => {
-    setBusy(id);
-    try {
+  const statusMutation = useMutation({
+    mutationFn: async ({ id, status }: { id: number; status: string }) => {
       await api.patch("/admin/community", { id, status });
+    },
+    onSuccess: async () => {
       toast.success(lang === "ar" ? "تم تحديث المشاركة" : "Post updated");
-      await loadPosts(filter);
-    } catch {
-      toast.error(lang === "ar" ? "تعذر التحديث" : "Update failed");
-    } finally {
-      setBusy(null);
-    }
-  };
+      await refresh();
+    },
+    onError: () => toast.error(lang === "ar" ? "تعذر التحديث" : "Update failed"),
+  });
 
-  const deletePost = async (id: number) => {
-    if (!window.confirm(lang === "ar" ? "حذف المشاركة نهائياً؟" : "Delete this post permanently?")) return;
-    setBusy(id);
-    try {
+  const deleteMutation = useMutation({
+    mutationFn: async (id: number) => {
       await api.delete(`/admin/community?id=${id}`);
+    },
+    onSuccess: async () => {
       toast.success(lang === "ar" ? "تم الحذف" : "Deleted");
-      await loadPosts(filter);
-    } catch {
-      toast.error(lang === "ar" ? "تعذر الحذف" : "Delete failed");
-    } finally {
-      setBusy(null);
-    }
-  };
+      await refresh();
+    },
+    onError: () => toast.error(lang === "ar" ? "تعذر الحذف" : "Delete failed"),
+  });
+
+  const busyMutation = statusMutation.isPending ? statusMutation : deleteMutation.isPending ? deleteMutation : null;
+  const busyVars = busyMutation?.variables as number | { id: number } | undefined;
+  const busy =
+    busyMutation && busyVars !== undefined
+      ? typeof busyVars === "number"
+        ? busyVars
+        : busyVars.id
+      : null;
 
   const statusColor = (status: string) => {
     if (status === "approved") return "bg-green-500/15 text-green-600 dark:text-green-400";
@@ -139,7 +138,7 @@ export default function AdminCommunityPage() {
         ))}
       </div>
 
-      {loading ? (
+      {isLoading ? (
         <div className="flex items-center justify-center py-20">
           <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
         </div>
@@ -172,7 +171,7 @@ export default function AdminCommunityPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={post.status}
-                    onChange={(e) => setStatus(post.id, e.target.value)}
+                    onChange={(e) => statusMutation.mutate({ id: post.id, status: e.target.value })}
                     disabled={busy === post.id}
                     className="flex h-8 rounded-lg border border-input bg-transparent px-2 text-xs outline-none dark:bg-input/30"
                   >
@@ -188,7 +187,7 @@ export default function AdminCommunityPage() {
                       size="sm"
                       className="gap-1 text-xs"
                       disabled={busy === post.id}
-                      onClick={() => setStatus(post.id, "approved")}
+                      onClick={() => statusMutation.mutate({ id: post.id, status: "approved" })}
                     >
                       <CheckCircle2 className="size-3.5 text-green-500" />
                       {lang === "ar" ? "موافقة" : "Approve"}
@@ -201,7 +200,7 @@ export default function AdminCommunityPage() {
                       size="sm"
                       className="gap-1 text-xs"
                       disabled={busy === post.id}
-                      onClick={() => setStatus(post.id, "hidden")}
+                      onClick={() => statusMutation.mutate({ id: post.id, status: "hidden" })}
                     >
                       <EyeOff className="size-3.5" />
                       {lang === "ar" ? "إخفاء" : "Hide"}
@@ -214,7 +213,7 @@ export default function AdminCommunityPage() {
                       size="sm"
                       className="gap-1 text-xs"
                       disabled={busy === post.id}
-                      onClick={() => setStatus(post.id, "approved")}
+                      onClick={() => statusMutation.mutate({ id: post.id, status: "approved" })}
                     >
                       <Eye className="size-3.5" />
                       {lang === "ar" ? "إظهار" : "Show"}
@@ -236,7 +235,16 @@ export default function AdminCommunityPage() {
                     size="sm"
                     className="gap-1 text-xs text-destructive hover:bg-destructive/10"
                     disabled={busy === post.id}
-                    onClick={() => deletePost(post.id)}
+                    onClick={() => {
+                  if (
+                    !window.confirm(
+                      lang === "ar" ? "حذف المشاركة نهائياً؟" : "Delete this post permanently?"
+                    )
+                  ) {
+                    return;
+                  }
+                  deleteMutation.mutate(post.id);
+                }}
                   >
                     <Trash2 className="size-3.5" />
                     {lang === "ar" ? "حذف" : "Delete"}

@@ -1,7 +1,36 @@
 "use client";
 
-const SESSION_KEY = "gold_anon_session";
-const SESSION_TTL_MS = 30 * 60 * 1000; // 30 min idle → new session
+/**
+ * Client-side analytics.
+ *
+ * The server contract (/api/analytics/track) requires BOTH `sessionKey` and
+ * `anonId`; the previous implementation only sent `anonId`, so every event was
+ * rejected with "Missing sessionKey" and no data was ever recorded.
+ *
+ * Two identifiers are kept deliberately:
+ *  - `anonId`    a long-lived pseudonymous device id, so unique-visitor counts
+ *                survive individual sessions.
+ *  - `sessionKey` a per-visit id that rotates after 30 minutes of inactivity.
+ *
+ * Nothing here throws: tracking must never break the page.
+ */
+
+const STORAGE_KEY = "gold_anon_session";
+const SESSION_TTL_MS = 30 * 60 * 1000;
+
+const ALLOWED_EVENTS = new Set([
+  "page_view",
+  "tool_open",
+  "calculator_open",
+  "search_performed",
+  "gold_price_view",
+  "store_open",
+  "news_open",
+  "ad_click",
+  "session_start",
+]);
+
+const ALLOWED_META_KEYS = ["tool", "karat", "query", "source", "ad", "query_length", "id", "category"];
 
 export interface AnalyticsEventInput {
   name: string;
@@ -9,64 +38,144 @@ export interface AnalyticsEventInput {
   meta?: Record<string, string | number | boolean>;
 }
 
-function getAnonId(): string {
+interface StoredSession {
+  anonId: string;
+  sessionKey: string;
+  lastSeenAt: number;
+}
+
+function randomId(prefix: string): string {
+  const random =
+    typeof crypto !== "undefined" && "randomUUID" in crypto
+      ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
+      : Math.random().toString(36).slice(2, 12) + Math.random().toString(36).slice(2, 8);
+  return `${prefix}_${Date.now().toString(36)}_${random}`;
+}
+
+function readStoredSession(): StoredSession | null {
   try {
-    const raw = window.localStorage.getItem(SESSION_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as { id: string; at: number };
-      if (parsed && typeof parsed.id === "string" && parsed.id.length >= 8) return parsed.id;
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<StoredSession>;
+    if (
+      typeof parsed?.anonId === "string" &&
+      typeof parsed.sessionKey === "string" &&
+      typeof parsed.lastSeenAt === "number"
+    ) {
+      return {
+        anonId: parsed.anonId,
+        sessionKey: parsed.sessionKey,
+        lastSeenAt: parsed.lastSeenAt,
+      };
     }
   } catch {
-    /* keep going */
+    /* ignore malformed storage */
   }
-  const id = `anon_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 12)}`;
-  try {
-    window.localStorage.setItem(SESSION_KEY, JSON.stringify({ id, at: Date.now() }));
-  } catch {
-    /* quiet */
-  }
-  return id;
+  return null;
 }
+
+function writeStoredSession(session: StoredSession): void {
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
+  } catch {
+    /* private mode / quota: tracking still works in-memory for this page */
+  }
+}
+
+/** Returns the active session, rotating it when the idle window has elapsed. */
+function getSession(): { session: StoredSession; isNew: boolean } {
+  const now = Date.now();
+  const existing = readStoredSession();
+
+  if (existing && now - existing.lastSeenAt < SESSION_TTL_MS) {
+    const session: StoredSession = { ...existing, lastSeenAt: now };
+    writeStoredSession(session);
+    return { session, isNew: false };
+  }
+
+  const session: StoredSession = {
+    // Reuse the existing anonId so unique visitors survive a session rotation.
+    anonId: existing?.anonId ?? randomId("anon"),
+    sessionKey: randomId("sess"),
+    lastSeenAt: now,
+  };
+  writeStoredSession(session);
+  return { session, isNew: true };
+}
+
+/** Only the first event of a new session reports `isNew`, so callers can fire session_start. */
+let lastReportedSessionKey: string | null = null;
 
 export function trackEvent(input: AnalyticsEventInput): void {
   if (typeof window === "undefined") return;
-  const name = input.name;
-  if (!name || name.length > 64) return;
-  // Only allow a fixed allowlist of known safe event names.
-  const ALLOWED: Record<string, boolean> = {
-    page_view: true,
-    tool_open: true,
-    calculator_open: true,
-    search_performed: true,
-    gold_price_view: true,
-    store_open: true,
-    news_open: true,
-    ad_click: true,
-    session_start: true,
-  };
-  if (!ALLOWED[name]) return;
 
-  const path = typeof input.path === "string" ? input.path.slice(0, 500) : "";
-  const meta = input.meta ?? {};
-  const allowedKeys = ["tool", "karat", "query", "source", "ad", "query_length"];
-  const cleanMeta: Array<[string, string | number | boolean]> = [];
-  for (const key of Object.keys(meta)) {
-    if (allowedKeys.indexOf(key) === -1) continue;
-    const v = meta[key];
-    if (typeof v === "string" && v.length > 200) continue;
-    cleanMeta.push([key, v]);
+  const name = input.name;
+  if (typeof name !== "string" || !ALLOWED_EVENTS.has(name) || name.length > 64) return;
+
+  const path = typeof input.path === "string" ? input.path.slice(0, 200) : "";
+  if (path && !path.startsWith("/")) return;
+
+  // Server expects a meta OBJECT; the old client sent an array of pairs.
+  const meta: Record<string, string | number | boolean> = {};
+  for (const key of ALLOWED_META_KEYS) {
+    const value = input.meta?.[key];
+    if (typeof value === "string") {
+      if (value.length === 0 || value.length > 200) continue;
+      meta[key] = value.slice(0, 200);
+    } else if (typeof value === "number" && Number.isFinite(value)) {
+      meta[key] = value;
+    } else if (typeof value === "boolean") {
+      meta[key] = value;
+    }
   }
 
-  const anonId = getAnonId();
+  let session: StoredSession;
+  try {
+    session = getSession().session;
+  } catch {
+    return;
+  }
+
+  if (name === "session_start") {
+    if (lastReportedSessionKey === session.sessionKey) return;
+    lastReportedSessionKey = session.sessionKey;
+  }
+
+  const body = JSON.stringify({
+    anonId: session.anonId,
+    sessionKey: session.sessionKey,
+    name,
+    path,
+    meta,
+  });
+
+  // sendBeacon survives page unload, which is exactly when session_start fires.
+  if (name === "session_start" && typeof navigator !== "undefined" && navigator.sendBeacon) {
+    try {
+      if (navigator.sendBeacon("/api/analytics/track", new Blob([body], { type: "application/json" }))) {
+        return;
+      }
+    } catch {
+      /* fall through to fetch */
+    }
+  }
 
   try {
-    fetch("/api/analytics/track", {
+    void fetch("/api/analytics/track", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       keepalive: true,
-      body: JSON.stringify({ anonId, name, path, meta: cleanMeta }),
+      body,
     }).catch(() => undefined);
   } catch {
     /* never throw from tracking */
   }
+}
+
+/** Records a page view for the current route. */
+export function trackPageView(path?: string): void {
+  trackEvent({
+    name: "page_view",
+    path: path ?? (typeof window !== "undefined" ? window.location.pathname : "/"),
+  });
 }

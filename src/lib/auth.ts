@@ -1,12 +1,7 @@
 import jwt from "jsonwebtoken";
 import { getSetting, setSetting } from "./db";
 import { hashPassword, verifyPassword, generateNonce } from "./password";
-import { assertSecureEnv } from "./env";
 import { safeEqual } from "./safe-compare";
-
-// Fatal in production when JWT_SECRET/ADMIN_PASSWORD are missing, too short, or
-// still set to the example values from .env.example. Warns in development.
-assertSecureEnv();
 
 const JWT_SECRET = process.env.JWT_SECRET || "";
 

@@ -11,32 +11,59 @@ import {
   Target,
 } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
-import { useGoldPrices } from "@/hooks/use-gold";
+import { usePrices } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 import type { GoldPrice, PriceHistory } from "@/types";
 
-function generateMockHistory(prices: GoldPrice[]): PriceHistory[] {
-  const data: PriceHistory[] = [];
-  const now = Date.now();
-  for (let i = 30; i >= 0; i--) {
-    const date = new Date(now - i * 86400000);
-    for (const p of prices) {
-      if (!p.is_active) continue;
-      const noise = Math.sin(i * 0.3) * p.sell_price * 0.02;
-      data.push({
-        id: i,
-        karat: p.karat,
-        buy_price: Math.round(p.buy_price + noise - p.sell_price * 0.01),
-        sell_price: Math.round(p.sell_price + noise),
-        unit: p.unit,
-        recorded_at: date.toISOString(),
-      });
-    }
+/**
+ * Real historical series built from the `price_history` table.
+ *
+ * The previous implementation called generateMockHistory(), which invented 31
+ * days of prices with Math.sin() around today's price. Every chart and average
+ * on this page was therefore fabricated. Only recorded rows are used now, and
+ * the page degrades to an explicit "not enough data" state instead of guessing.
+ */
+function buildRealSeries(
+  prices: GoldPrice[],
+  history: PriceHistory[]
+): Map<string, PriceHistory[]> {
+  const active = new Set(
+    prices.filter((p) => p.is_active === 1).map((p) => p.karat.toUpperCase())
+  );
+
+  const byKarat = new Map<string, PriceHistory[]>();
+  for (const record of history) {
+    const karat = record.karat?.toUpperCase();
+    if (!karat) continue;
+    if (active.size > 0 && !active.has(karat)) continue;
+    const list = byKarat.get(karat);
+    if (list) list.push(record);
+    else byKarat.set(karat, [record]);
   }
-  return data;
+
+  // Oldest -> newest, and drop anything without usable numbers.
+  for (const [karat, list] of byKarat) {
+    const clean = list
+      .filter((r) => Number.isFinite(r.buy_price) && Number.isFinite(r.sell_price))
+      .sort((a, b) => a.recorded_at.localeCompare(b.recorded_at));
+    byKarat.set(karat, clean);
+  }
+
+  return byKarat;
 }
 
-function AnimatedNumber({ value, prefix = "", suffix = "" }: { value: number; prefix?: string; suffix?: string }) {
+function AnimatedNumber({ value, prefix = "", suffix = "" }: { value: number | null; prefix?: string; suffix?: string }) {
+  if (value === null || !Number.isFinite(value)) {
+    return (
+      <motion.span
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        className="text-sm font-medium text-muted-foreground"
+      >
+        —
+      </motion.span>
+    );
+  }
   return (
     <motion.span
       key={value}
@@ -52,6 +79,7 @@ function AnimatedNumber({ value, prefix = "", suffix = "" }: { value: number; pr
 }
 
 function MiniSparkline({ data, color = "#FBBF24" }: { data: number[]; color?: string }) {
+  if (!data || data.length < 2) return null;
   const max = Math.max(...data);
   const min = Math.min(...data);
   const range = max - min || 1;
@@ -81,16 +109,21 @@ function MiniSparkline({ data, color = "#FBBF24" }: { data: number[]; color?: st
 }
 
 export default function AnalyticsContent() {
-  const { data: pricesData } = useGoldPrices();
-  const prices = pricesData?.prices ?? [];
-  const { t } = useLanguage();
+  const { data: pricesData, isLoading } = usePrices();
+  const { t, lang } = useLanguage();
 
   const activePrices = useMemo(
-    () => prices.filter((p) => p.is_active === 1).sort((a, b) => a.sort_order - b.sort_order),
-    [prices]
+    () =>
+      (pricesData?.prices ?? [])
+        .filter((p) => p.is_active === 1)
+        .sort((a, b) => a.sort_order - b.sort_order),
+    [pricesData]
   );
 
-  const history = useMemo(() => generateMockHistory(prices), [prices]);
+  const byKarat = useMemo(
+    () => buildRealSeries(activePrices, pricesData?.priceHistory ?? []),
+    [activePrices, pricesData]
+  );
 
   const stats = useMemo(() => {
     if (activePrices.length === 0) return null;
@@ -101,31 +134,45 @@ export default function AnalyticsContent() {
     const highestToday = Math.max(...allSell);
     const lowestToday = Math.min(...allBuy);
 
-    const recentBuy = history.filter((h) => h.karat === "21K").map((h) => h.buy_price);
-    const weeklyData = recentBuy.slice(-7);
-    const monthlyData = recentBuy.slice(-30);
+    // Prefer 21K recorded history; otherwise the karat with the most records.
+    const preferredKarat = byKarat.has("21K") ? "21K" : null;
+    const seriesSource =
+      preferredKarat !== null
+        ? byKarat.get("21K")!
+        : Array.from(byKarat.entries()).sort((a, b) => b[1].length - a[1].length)[0]?.[1] ?? [];
 
-    const weeklyAvg = weeklyData.length
-      ? Math.round(weeklyData.reduce((a, b) => a + b, 0) / weeklyData.length)
-      : 0;
-    const monthlyAvg = monthlyData.length
-      ? Math.round(monthlyData.reduce((a, b) => a + b, 0) / monthlyData.length)
-      : 0;
+    const recordedBuy = seriesSource.map((h) => h.buy_price);
 
-    const weekChange = weeklyData.length >= 2
-      ? ((weeklyData[weeklyData.length - 1] - weeklyData[0]) / weeklyData[0]) * 100
-      : 0;
+    // Only aggregate windows we actually have records for. No padding, no
+    // invented values: if there is no history yet, these stay null and the UI
+    // says so rather than showing a fabricated average.
+    const weeklyData = recordedBuy.slice(-7);
+    const monthlyData = recordedBuy.slice(-30);
 
-    const volatility = monthlyData.length >= 2
-      ? Math.round(
-          Math.sqrt(
-            monthlyData.reduce((sum, val) => {
-              const mean = monthlyData.reduce((a, b) => a + b, 0) / monthlyData.length;
-              return sum + Math.pow(val - mean, 2);
-            }, 0) / monthlyData.length
+    const average = (values: number[]) =>
+      values.length > 0
+        ? Math.round(values.reduce((a, b) => a + b, 0) / values.length)
+        : null;
+
+    const weeklyAvg = average(weeklyData);
+    const monthlyAvg = average(monthlyData);
+
+    const weekChange =
+      weeklyData.length >= 2 && weeklyData[0] !== 0
+        ? ((weeklyData[weeklyData.length - 1] - weeklyData[0]) / weeklyData[0]) * 100
+        : null;
+
+    const volatility =
+      monthlyData.length >= 2
+        ? Math.round(
+            Math.sqrt(
+              monthlyData.reduce((sum, val) => {
+                const mean = monthlyData.reduce((a, b) => a + b, 0) / monthlyData.length;
+                return sum + Math.pow(val - mean, 2);
+              }, 0) / monthlyData.length
+            )
           )
-        )
-      : 0;
+        : null;
 
     return {
       highestToday,
@@ -134,12 +181,14 @@ export default function AnalyticsContent() {
       monthlyAvg,
       weekChange,
       volatility,
-      sparkData: weeklyData,
+      sparkData: weeklyData.length > 1 ? weeklyData : monthlyData,
       monthlySparkData: monthlyData,
+      recordCount: seriesSource.length,
+      sourceKarat: preferredKarat ?? Array.from(byKarat.entries()).sort((a, b) => b[1].length - a[1].length)[0]?.[0] ?? "",
     };
-  }, [activePrices, history]);
+  }, [activePrices, byKarat]);
 
-  if (!stats) {
+  if (isLoading && !stats) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
         <p className="text-muted-foreground">{t("common.loading")}</p>
@@ -147,74 +196,78 @@ export default function AnalyticsContent() {
     );
   }
 
-  const cards = [
-    {
-      title: t("analytics.highest"),
-      titleEn: "Highest Price Today",
-      value: stats.highestToday,
-      prefix: "",
-      suffix: " ج.م",
-      icon: TrendingUp,
-      color: "#FBBF24",
-      sparkData: stats.sparkData,
-      trend: "up" as const,
-    },
-    {
-      title: t("analytics.lowest"),
-      titleEn: "Lowest Price Today",
-      value: stats.lowestToday,
-      prefix: "",
-      suffix: " ج.م",
-      icon: TrendingDown,
-      color: "#EF4444",
-      sparkData: stats.sparkData.map((v) => v - 200),
-      trend: "down" as const,
-    },
-    {
-      title: t("analytics.weeklyAvg"),
-      titleEn: "Weekly Average",
-      value: stats.weeklyAvg,
-      prefix: "",
-      suffix: " ج.م",
-      icon: BarChart3,
-      color: "#3B82F6",
-      sparkData: stats.sparkData,
-      trend: stats.weekChange >= 0 ? ("up" as const) : ("down" as const),
-    },
-    {
-      title: t("analytics.monthlyAvg"),
-      titleEn: "Monthly Average",
-      value: stats.monthlyAvg,
-      prefix: "",
-      suffix: " ج.م",
-      icon: Activity,
-      color: "#8B5CF6",
-      sparkData: stats.monthlySparkData,
-      trend: "up" as const,
-    },
-    {
-      title: t("analytics.trend"),
-      titleEn: "Market Trend",
-      value: Math.abs(Math.round(stats.weekChange * 10) / 10),
-      prefix: stats.weekChange >= 0 ? "+" : "-",
-      suffix: "%",
-      icon: Zap,
-      color: stats.weekChange >= 0 ? "#22C55E" : "#EF4444",
-      sparkData: stats.sparkData,
-      trend: stats.weekChange >= 0 ? ("up" as const) : ("down" as const),
-    },
-    {
-      title: t("analytics.volatility"),
-      titleEn: "Price Volatility",
-      value: stats.volatility,
-      prefix: "±",
-      suffix: " ج.م",
-      icon: Target,
-      color: "#F59E0B",
-      sparkData: stats.monthlySparkData,
-      trend: "up" as const,
-    },
-  ];
+  // Today's prices are always real, so keep the page useful while stating
+  // clearly that the historical charts need more recorded data.
+  const cards = stats
+    ? [
+        {
+          title: t("analytics.highest"),
+          titleEn: "Highest Price Today",
+          value: stats.highestToday,
+          prefix: "",
+          suffix: " ج.م",
+          icon: TrendingUp,
+          color: "#FBBF24",
+          sparkData: stats.sparkData,
+          trend: "up" as const,
+        },
+        {
+          title: t("analytics.lowest"),
+          titleEn: "Lowest Price Today",
+          value: stats.lowestToday,
+          prefix: "",
+          suffix: " ج.م",
+          icon: TrendingDown,
+          color: "#EF4444",
+          sparkData: stats.sparkData,
+          trend: "down" as const,
+        },
+        {
+          title: t("analytics.weeklyAvg"),
+          titleEn: "Weekly Average",
+          value: stats.weeklyAvg,
+          prefix: "",
+          suffix: " ج.م",
+          icon: BarChart3,
+          color: "#3B82F6",
+          sparkData: stats.sparkData,
+          trend: (stats.weekChange ?? 0) >= 0 ? ("up" as const) : ("down" as const),
+        },
+        {
+          title: t("analytics.monthlyAvg"),
+          titleEn: "Monthly Average",
+          value: stats.monthlyAvg,
+          prefix: "",
+          suffix: " ج.م",
+          icon: Activity,
+          color: "#8B5CF6",
+          sparkData: stats.monthlySparkData,
+          trend: "up" as const,
+        },
+        {
+          title: t("analytics.trend"),
+          titleEn: "Market Trend",
+          value: stats.weekChange === null ? null : Math.abs(Math.round(stats.weekChange * 10) / 10),
+          prefix: stats.weekChange !== null && stats.weekChange >= 0 ? "+" : "-",
+          suffix: "%",
+          icon: Zap,
+          color: (stats.weekChange ?? 0) >= 0 ? "#22C55E" : "#EF4444",
+          sparkData: stats.sparkData,
+          trend: (stats.weekChange ?? 0) >= 0 ? ("up" as const) : ("down" as const),
+        },
+        {
+          title: t("analytics.volatility"),
+          titleEn: "Price Volatility",
+          value: stats.volatility,
+          prefix: "±",
+          suffix: " ج.م",
+          icon: Target,
+          color: "#F59E0B",
+          sparkData: stats.monthlySparkData,
+          trend: "up" as const,
+        },
+      ]
+    : [];
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -268,18 +321,24 @@ export default function AnalyticsContent() {
                     </div>
                     <div className="flex items-center justify-between border-t border-border/30 pt-3">
                       <MiniSparkline data={card.sparkData} color={card.color} />
-                      <span
-                        className={`flex items-center gap-1 text-xs font-medium ${
-                          card.trend === "up" ? "text-emerald-500" : "text-red-500"
-                        }`}
-                      >
-                        {card.trend === "up" ? (
-                          <TrendingUp className="size-3" />
-                        ) : (
-                          <TrendingDown className="size-3" />
-                        )}
-                        {card.trend === "up" ? t("analytics.rising") : t("analytics.falling")}
-                      </span>
+                      {card.value === null ? (
+                        <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                          {t("analytics.noData")}
+                        </span>
+                      ) : (
+                        <span
+                          className={`flex items-center gap-1 text-xs font-medium ${
+                            card.trend === "up" ? "text-emerald-500" : "text-red-500"
+                          }`}
+                        >
+                          {card.trend === "up" ? (
+                            <TrendingUp className="size-3" />
+                          ) : (
+                            <TrendingDown className="size-3" />
+                          )}
+                          {card.trend === "up" ? t("analytics.rising") : t("analytics.falling")}
+                        </span>
+                      )}
                     </div>
                   </CardContent>
                 </Card>
@@ -287,6 +346,16 @@ export default function AnalyticsContent() {
             );
           })}
         </div>
+
+        <p className="text-xs text-muted-foreground">
+          {lang === "ar"
+            ? stats && stats.recordCount > 0
+              ? `متوسط الأسعار محسوب من ${stats.recordCount} سجلًا حقيقيًا${stats.sourceKarat ? ` لعيار ${stats.sourceKarat}` : ""}.`
+              : "لا توجد سجلات أسعار تاريخية كافية بعد لعرض المتوسطات."
+            : stats && stats.recordCount > 0
+              ? `Averages are calculated from ${stats.recordCount} recorded price points${stats.sourceKarat ? ` for ${stats.sourceKarat}` : ""}.`
+              : "Not enough recorded price history yet to show averages."}
+        </p>
       </motion.div>
     </div>
   );

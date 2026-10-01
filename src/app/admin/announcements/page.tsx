@@ -340,6 +340,10 @@ export default function AnnouncementsPage() {
                 <CardContent className="flex flex-col gap-3">
                   {a.image_url && (
                     <div className="relative overflow-hidden rounded-lg border border-border/50">
+                      {/* Announcement images come from an admin-supplied URL, so
+                          the host is not known ahead of time and cannot be
+                          listed in `images.remotePatterns`. */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={a.image_url} alt={a.title_en} className="h-20 w-full object-cover" />
                     </div>
                   )}
@@ -449,6 +453,8 @@ export default function AnnouncementsPage() {
               </div>
               {form.image_url && (
                 <div className="relative mt-1 inline-flex w-fit overflow-hidden rounded-lg border border-border/50">
+                  {/* Admin preview of an arbitrary uploaded URL: see above. */}
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={form.image_url}
                     alt={t("admin.announcements.image")}

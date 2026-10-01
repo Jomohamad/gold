@@ -39,15 +39,16 @@ function clearRecentSearches() {
 
 export default function SearchContent() {
   const { data: pricesData } = useGoldPrices();
-  const prices = pricesData?.prices ?? [];
   const { lang, t } = useLanguage();
   const locale = lang === "ar" ? "ar-EG" : "en-US";
+  // The default value is resolved inside the memo so the dependency stays a
+  // stable reference instead of a new array on every render.
   const activePrices = useMemo(
     () =>
-      prices
+      (pricesData?.prices ?? [])
         .filter((p) => p.is_active === 1)
         .sort((a, b) => a.sort_order - b.sort_order),
-    [prices]
+    [pricesData]
   );
 
   const changes = useMemo(() => {
