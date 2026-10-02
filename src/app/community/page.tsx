@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { MessagesSquare, PenSquare, Clock } from "lucide-react";
 import { getCommunityPosts } from "@/lib/community-data";
+import { requirePageEnabled } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,8 @@ function formatDate(value: string, lang: string): string {
 }
 
 export default async function CommunityPage() {
+  await requirePageEnabled("community");
+
   const { posts, total } = await getCommunityPosts(1, 20);
 
   return (

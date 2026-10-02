@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CURRENCIES } from "@/types";
+import { requirePageEnabled } from "@/lib/page-guard";
 import CurrencyDetailClient from "./currency-detail-client";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function CurrencyDetailPage({ params }: Props) {
+  await requirePageEnabled("currency");
   const { code } = await params;
   const entry =
     CURRENCIES.find((c) => c.code.toLowerCase() === decodeURIComponent(code).toLowerCase()) ??

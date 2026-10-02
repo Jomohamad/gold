@@ -1,11 +1,24 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authCheck, requireOwner, ensureDbInit } from "@/lib/admin-auth";
+import { authCheck, ensureDbInit, authenticate } from "@/lib/admin-auth";
 import { getDb, expireTransientSettings } from "@/lib/db";
 import {
   isWritableSettingKey,
   isSensitiveSettingKey,
   MAX_SETTING_VALUE_LENGTH,
 } from "@/lib/settings-keys";
+
+/**
+ * The only settings a manager (role `admin`) is allowed to change.
+ *
+ * Page visibility is a content concern and the Admin -> Pages screen is useless
+ * to a manager if it 403s, but every other setting - maintenance mode, security
+ * toggles, ad and ticker configuration - stays owner-only.
+ */
+const MANAGER_WRITABLE_SETTING = /^page_[a-z0-9_]+_enabled$/;
+
+function isManagerWritable(key: string): boolean {
+  return MANAGER_WRITABLE_SETTING.test(key);
+}
 
 async function readSettings(db: ReturnType<typeof getDb>): Promise<Record<string, string>> {
   const result = await db.execute("SELECT * FROM settings");
@@ -44,8 +57,10 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await requireOwner(request);
-  if (authError) return authError;
+  const authResult = await authenticate(request);
+  if (authResult instanceof NextResponse) return authResult;
+  const { role } = authResult;
+  const isOwner = role === "owner";
 
   try {
     await ensureDbInit();
@@ -61,11 +76,16 @@ export async function POST(request: NextRequest) {
     // ignoring them, so a crafted request can never write `admin_password_hash`
     // or `security_token_nonce` through the settings form.
     const rejected: string[] = [];
+    const forbidden: string[] = [];
     const accepted: Record<string, string> = {};
 
     for (const [key, value] of Object.entries(settings as Record<string, unknown>)) {
       if (isSensitiveSettingKey(key) || !isWritableSettingKey(key)) {
         rejected.push(key);
+        continue;
+      }
+      if (!isOwner && !isManagerWritable(key)) {
+        forbidden.push(key);
         continue;
       }
       if (typeof value !== "string" && typeof value !== "number" && typeof value !== "boolean") {
@@ -81,27 +101,42 @@ export async function POST(request: NextRequest) {
     }
 
     if (Object.keys(accepted).length === 0) {
+      if (forbidden.length > 0) {
+        // A manager tried to change something owner-only: say so explicitly
+        // instead of returning a generic "nothing supplied" error.
+        return NextResponse.json(
+          { error: "Only the owner can change these settings", rejected, forbidden },
+          { status: 403 }
+        );
+      }
       return NextResponse.json(
         { error: "No writable settings supplied", rejected },
         { status: 400 }
       );
     }
 
+    if (forbidden.length > 0) {
+      console.warn(`[admin settings] role=${role} attempted owner-only keys:`, forbidden);
+    }
     if (rejected.length > 0) {
       console.warn("[admin settings] rejected non-writable keys:", rejected);
     }
 
     const current = await readSettings(db);
 
-    const maintenanceOn = String(accepted.maintenance_mode ?? "") === "1";
-    accepted.maintenance_started_at = maintenanceOn
-      ? (accepted.maintenance_started_at || current.maintenance_started_at || new Date().toISOString())
-      : "";
+    // `maintenance_*` and `ticker_temporarily_hidden*` are owner-only concerns,
+    // so a manager writing a page toggle never disturbs them.
+    if (isOwner) {
+      const maintenanceOn = String(accepted.maintenance_mode ?? "") === "1";
+      accepted.maintenance_started_at = maintenanceOn
+        ? (accepted.maintenance_started_at || current.maintenance_started_at || new Date().toISOString())
+        : "";
 
-    const tickerHidden = String(accepted.ticker_temporarily_hidden ?? "") === "1";
-    accepted.ticker_temporarily_hidden_started_at = tickerHidden
-      ? (accepted.ticker_temporarily_hidden_started_at || current.ticker_temporarily_hidden_started_at || new Date().toISOString())
-      : "";
+      const tickerHidden = String(accepted.ticker_temporarily_hidden ?? "") === "1";
+      accepted.ticker_temporarily_hidden_started_at = tickerHidden
+        ? (accepted.ticker_temporarily_hidden_started_at || current.ticker_temporarily_hidden_started_at || new Date().toISOString())
+        : "";
+    }
 
     for (const [key, value] of Object.entries(accepted)) {
       await db.execute(
@@ -110,7 +145,7 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    return NextResponse.json({ message: "Settings updated", rejected });
+    return NextResponse.json({ message: "Settings updated", rejected, forbidden });
   } catch (error) {
     console.error("admin settings POST error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

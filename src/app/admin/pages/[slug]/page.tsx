@@ -102,17 +102,29 @@ export default function AdminPageContentEditor() {
     if (!slug) return;
     setSaving(true);
     try {
+      // Only the fields this page actually renders are sent, so a stale draft
+      // key (from a previous slug) cannot overwrite stored content.
+      const values = Object.fromEntries(
+        fields.map((f) => [f.id, { ar: draft[f.id]?.ar ?? f.ar, en: draft[f.id]?.en ?? f.en }])
+      );
+
       const res = await fetch(`/api/admin/page-content/${slug}`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ values: draft }),
+        body: JSON.stringify({ values }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        fields?: Field[];
+      };
       if (!res.ok) throw new Error(data?.error || res.statusText);
 
-      setFields((prev) =>
-        prev.map((f) => ({ ...f, ar: draft[f.id].ar, en: draft[f.id].en, edited: true }))
-      );
+      // Re-read from the server response when present so the screen shows what
+      // was actually persisted, including any normalisation the API applied.
+      const saved = data.fields?.length ? data.fields : fields.map((f) => ({ ...f, edited: true }));
+      setFields(saved);
+      setDraft(Object.fromEntries(saved.map((f) => [f.id, { ar: f.ar, en: f.en }])));
+      setLoadedFor(slug);
       toast.success(t("admin.pages.content.saved"));
     } catch (error) {
       toast.error(`${t("admin.pages.content.saveFailed")} ${(error as Error).message}`.trim());

@@ -30,7 +30,17 @@ const ALLOWED_EVENTS = new Set([
   "session_start",
 ]);
 
-const ALLOWED_META_KEYS = ["tool", "karat", "query", "source", "ad", "query_length", "id", "category"];
+const ALLOWED_META_KEYS = [
+  "tool",
+  "karat",
+  "query",
+  "source",
+  "ad",
+  "query_length",
+  "has_results",
+  "id",
+  "category",
+];
 
 export interface AnalyticsEventInput {
   name: string;

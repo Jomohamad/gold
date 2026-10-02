@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { getDb, ensureInitialized } from "@/lib/db";
+import { requirePageEnabled } from "@/lib/page-guard";
 import NewsArticleClient from "./news-article-client";
 
 export const dynamic = "force-dynamic";
@@ -7,6 +8,7 @@ export const dynamic = "force-dynamic";
 type Props = { params: Promise<{ id: string }> };
 
 export default async function NewsArticlePage({ params }: Props) {
+  await requirePageEnabled("news");
   const { id } = await params;
   const numId = Number(id);
   if (!Number.isInteger(numId) || numId <= 0) notFound();

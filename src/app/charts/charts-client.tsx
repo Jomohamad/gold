@@ -14,6 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PriceChart from "@/components/charts/PriceChart";
 import { useGoldPrices } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+import { trackEvent } from "@/lib/analytics";
 
 const TIME_FILTERS = [
   { key: "charts.filter24h", value: "24h", ms: 24 * 3_600_000 },
@@ -152,7 +153,16 @@ export default function ChartsPageClient() {
           {TIME_FILTERS.map((filter) => (
             <button
               key={filter.value}
-              onClick={() => setActiveFilter(filter.value)}
+              onClick={() => {
+                setActiveFilter(filter.value);
+                // Changing the range is a genuine use of the chart tool, so it
+                // is what gets counted in the dashboard.
+                trackEvent({
+                  name: "tool_open",
+                  path: "/charts",
+                  meta: { tool: "charts", category: filter.value },
+                });
+              }}
               className={`rounded-lg px-4 py-2 text-sm font-medium transition-all ${
                 activeFilter === filter.value
                   ? "bg-gold text-background shadow-lg shadow-gold/20"

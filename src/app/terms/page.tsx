@@ -1,6 +1,7 @@
-import type { Metadata } from "next"
+﻿import type { Metadata } from "next"
 import { TermsContent } from "./terms-content"
 import { TERMS_PAGE, resolvePageContentForPage } from "@/lib/page-content"
+import { requirePageEnabled } from "@/lib/page-guard"
 
 export const dynamic = "force-dynamic"
 
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 }
 
 export default async function TermsPage() {
+  await requirePageEnabled("terms")
   const fields = await resolvePageContentForPage(TERMS_PAGE)
   return <TermsContent fields={fields} />
 }

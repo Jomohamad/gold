@@ -1,10 +1,11 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { motion } from "framer-motion";
 import { Store, ArrowRight, ArrowLeft } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/language-context";
+import { trackEvent } from "@/lib/analytics";
 import type { StoreView } from "@/types";
 
 function StoreLogoImage({ store }: { store: StoreView }) {
@@ -76,6 +77,15 @@ export default function StoreContent({ stores }: { stores: StoreView[] }) {
                     href={`/store/${store.id}`}
                     className="block h-full"
                     aria-label={name}
+                    onClick={() => {
+                      // Opening a store page is the real store visit counted in
+                      // the dashboard.
+                      trackEvent({
+                        name: "store_open",
+                        path: "/store",
+                        meta: { id: store.id, category: "store_list" },
+                      });
+                    }}
                   >
                     <Card className="glass h-full overflow-hidden transition-colors hover:border-gold/30">
                       <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border/40 bg-muted">

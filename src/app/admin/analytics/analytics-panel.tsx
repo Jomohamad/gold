@@ -15,11 +15,53 @@ import { useAdminAnalyticsOverview } from "@/hooks/use-admin-insights";
 import { useLanguage } from "@/contexts/language-context";
 
 const PERIODS = [
-  { key: "1h", label: { ar: "ساعة", en: "1h" } },
+  { key: "today", label: { ar: "اليوم", en: "Today" } },
   { key: "24h", label: { ar: "24 ساعة", en: "24h" } },
   { key: "7d", label: { ar: "7 أيام", en: "7d" } },
   { key: "30d", label: { ar: "30 يوم", en: "30d" } },
 ];
+
+/** Human labels for the values recorded by the tracking endpoint. */
+const LABEL: Record<string, { ar: string; en: string }> = {
+  direct: { ar: "مباشر", en: "Direct" },
+  google: { ar: "جوجل", en: "Google" },
+  bing: { ar: "بينج", en: "Bing" },
+  facebook: { ar: "فيسبوك", en: "Facebook" },
+  telegram: { ar: "تيليجرام", en: "Telegram" },
+  whatsapp: { ar: "واتساب", en: "WhatsApp" },
+  instagram: { ar: "إنستجرام", en: "Instagram" },
+  internal: { ar: "داخل الموقع", en: "Internal" },
+  other: { ar: "أخرى", en: "Other" },
+  unknown: { ar: "غير معروف", en: "Unknown" },
+  mobile: { ar: "موبايل", en: "Mobile" },
+  tablet: { ar: "تابلت", en: "Tablet" },
+  desktop: { ar: "كمبيوتر", en: "Desktop" },
+  bot: { ar: "روبوت", en: "Bot" },
+  windows: { ar: "ويندوز", en: "Windows" },
+  android: { ar: "أندرويد", en: "Android" },
+  ios: { ar: "آي أو إس", en: "iOS" },
+  macos: { ar: "ماك", en: "macOS" },
+  linux: { ar: "لينكس", en: "Linux" },
+  chromeos: { ar: "كروم أو إس", en: "ChromeOS" },
+  chrome: { ar: "كروم", en: "Chrome" },
+  safari: { ar: "سفاري", en: "Safari" },
+  edge: { ar: "إيدج", en: "Edge" },
+  firefox: { ar: "فايرفوكس", en: "Firefox" },
+  opera: { ar: "أوبيرا", en: "Opera" },
+  samsung: { ar: "سامسونج", en: "Samsung Internet" },
+  gold: { ar: "حاسبة الذهب", en: "Gold calculator" },
+  manufacturing: { ar: "حاسبة التصنيع", en: "Manufacturing calculator" },
+  used: { ar: "حاسبة الذهب المستعمل", en: "Used gold calculator" },
+  investment: { ar: "حاسبة الاستثمار", en: "Investment calculator" },
+  weight: { ar: "محوّل الأوزان", en: "Weight converter" },
+  charts: { ar: "الرسوم البيانية", en: "Charts" },
+};
+
+function labelFor(key: string, lang: "ar" | "en"): string {
+  const known = LABEL[key.toLowerCase()];
+  if (known) return lang === "ar" ? known.ar : known.en;
+  return key || (lang === "ar" ? "غير معروف" : "Unknown");
+}
 
 function StatCard({
   label,
@@ -88,7 +130,7 @@ function BreakdownList({
               <div key={row.g} className="space-y-1">
                 <div className="flex items-center justify-between text-xs">
                   <span className="truncate font-medium text-foreground">
-                    {row.g === "(direct)" || row.g === "direct" ? (lang === "ar" ? "مباشر" : "Direct") : row.g}
+                    {labelFor(row.g, lang)}
                   </span>
                   <span className="shrink-0 font-mono text-muted-foreground">
                     {row.c.toLocaleString("en-US")} · {pct}%
@@ -163,7 +205,7 @@ export default function AdminAnalyticsPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         <StatCard
           label={lang === "ar" ? "زوار الآن" : "Active now"}
           value={data?.activeNow ?? 0}
@@ -172,32 +214,39 @@ export default function AdminAnalyticsPanel() {
           delay={0}
         />
         <StatCard
+          label={lang === "ar" ? "زوار (آخر 30 دقيقة)" : "Visitors (30 min)"}
+          value={data?.activeVisitors ?? 0}
+          icon={Globe}
+          color="#0EA5E9"
+          delay={0.05}
+        />
+        <StatCard
           label={lang === "ar" ? "مشاهدات (7 أيام)" : "Page views (7d)"}
           value={period?.pageViews ?? 0}
           icon={Eye}
           color="#3B82F6"
-          delay={0.05}
+          delay={0.1}
         />
         <StatCard
           label={lang === "ar" ? "جلسات (7 أيام)" : "Sessions (7d)"}
           value={period?.sessions ?? 0}
           icon={Users}
           color="#8B5CF6"
-          delay={0.1}
+          delay={0.15}
         />
         <StatCard
           label={lang === "ar" ? "زوار فريدون (7 أيام)" : "Visitors (7d)"}
           value={period?.visitors ?? 0}
           icon={Globe}
           color="#F59E0B"
-          delay={0.15}
+          delay={0.2}
         />
         <StatCard
           label={lang === "ar" ? "أحداث (7 أيام)" : "Events (7d)"}
           value={period?.events ?? 0}
           icon={BarChart3}
           color="#FBBF24"
-          delay={0.2}
+          delay={0.25}
         />
       </div>
 
@@ -294,6 +343,24 @@ export default function AdminAnalyticsPanel() {
           lang={lang}
         />
         <BreakdownList
+          title={lang === "ar" ? "الحاسبات والرسوم (30 يوم)" : "Calculators & charts (30d)"}
+          rows={data?.toolUsage ?? []}
+          emptyLabel={empty}
+          lang={lang}
+        />
+        <BreakdownList
+          title={lang === "ar" ? "أكثر عمليات البحث (30 يوم)" : "Top searches (30d)"}
+          rows={data?.topSearches ?? []}
+          emptyLabel={empty}
+          lang={lang}
+        />
+        <BreakdownList
+          title={lang === "ar" ? "أكثر المقالات فتحًا (30 يوم)" : "Most read articles (30d)"}
+          rows={data?.topArticles ?? []}
+          emptyLabel={empty}
+          lang={lang}
+        />
+        <BreakdownList
           title={lang === "ar" ? "الأجهزة" : "Devices (7d)"}
           rows={data?.devices ?? []}
           emptyLabel={empty}
@@ -305,6 +372,12 @@ export default function AdminAnalyticsPanel() {
           emptyLabel={empty}
           lang={lang}
         />
+        <BreakdownList
+          title={lang === "ar" ? "أنظمة التشغيل" : "Operating systems (7d)"}
+          rows={data?.os ?? []}
+          emptyLabel={empty}
+          lang={lang}
+        />
       </div>
 
       <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -312,6 +385,15 @@ export default function AdminAnalyticsPanel() {
         {lang === "ar"
           ? "يتم تحديث الأرقام تلقائيًا كل دقيقة من أحداث التتبع الحقيقية."
           : "Figures refresh automatically every minute from real tracked events."}
+      </p>
+      <p className="text-xs text-muted-foreground">
+        {lang === "ar"
+          ? `الزوار الفريدون محسوبون من معرّف جهاز مجهول، وليس من حسابات مسجلة. الموقع لا يطلب تسجيل دخول للزوار، لذلك لا يوجد رقم "مستخدمين مسجلين" لعرضه. عمليات البحث: ${
+              data?.searches.total ?? 0
+            }، منها ${data?.searches.withoutResults ?? 0} بدون نتائج.`
+          : `Unique visitors are counted from an anonymous device id, not from accounts: the site has no visitor sign-up, so there is no "registered users" figure to show. Searches: ${
+              data?.searches.total ?? 0
+            }, of which ${data?.searches.withoutResults ?? 0} returned nothing.`}
       </p>
     </div>
   );

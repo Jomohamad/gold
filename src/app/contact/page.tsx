@@ -1,6 +1,7 @@
-import type { Metadata } from "next"
+﻿import type { Metadata } from "next"
 import { ContactContent } from "./contact-content"
 import { CONTACT_PAGE, resolvePageContentForPage } from "@/lib/page-content"
+import { requirePageEnabled } from "@/lib/page-guard"
 
 export const dynamic = "force-dynamic"
 
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 }
 
 export default async function ContactPage() {
+  await requirePageEnabled("contact")
   const fields = await resolvePageContentForPage(CONTACT_PAGE)
   return <ContactContent fields={fields} />
 }

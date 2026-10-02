@@ -26,8 +26,12 @@ const ALLOWED_META_KEYS = new Set([
   "source",
   "ad",
   "query_length",
+  "has_results",
+  "id",
+  "category",
   "device",
   "browser",
+  "os",
   "referrer",
 ]);
 
@@ -72,6 +76,16 @@ function classifyBrowser(ua: string): string {
   if (/firefox|fxios/i.test(ua)) return "firefox";
   if (/msie|trident/i.test(ua)) return "ie";
   return "other";
+}
+
+function classifyOs(ua: string): string {
+  if (/windows|win32|win64/i.test(ua)) return "windows";
+  if (/iphone|ipad|ipod|ios/i.test(ua)) return "ios";
+  if (/android/i.test(ua)) return "android";
+  if (/mac os x|macintosh/i.test(ua)) return "macos";
+  if (/cros/i.test(ua)) return "chromeos";
+  if (/linux/i.test(ua)) return "linux";
+  return "unknown";
 }
 
 function classifyReferer(referer: string): string {
@@ -135,6 +149,7 @@ export async function POST(request: NextRequest) {
       : {}),
     device: classifyDevice(ua),
     browser: classifyBrowser(ua),
+    os: classifyOs(ua),
     referrer: classifyReferer(referer),
   });
   const metaJson = JSON.stringify(meta);

@@ -1,11 +1,15 @@
-import type { Metadata } from "next";
+﻿import type { Metadata } from "next";
 import CompareContent from "./compare-content";
+import { requirePageEnabled } from "@/lib/page-guard";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "مقارنة الأسعار | Compare Prices",
   description: "مقارنة أسعار الذهب عبر الفترات الزمنية المختلفة",
 };
 
-export default function ComparePage() {
+export default async function ComparePage() {
+  await requirePageEnabled("compare");
   return <CompareContent />;
 }

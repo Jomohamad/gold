@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { getDb, ensureInitialized, fetchLivePrices } from "@/lib/db";
 import { CALCULATORS, calculatorEnabled } from "@/lib/calculators";
+import { requirePageEnabled } from "@/lib/page-guard";
 import CalculatorsPageContent from "./calculators-page-content";
 
 export const dynamic = "force-dynamic";
@@ -49,6 +50,8 @@ async function getPrices() {
 }
 
 export default async function CalculatorsPage() {
+  await requirePageEnabled("calculators");
+
   const [prices, settingsResult] = await Promise.all([
     getPrices(),
     getDb()

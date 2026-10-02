@@ -9,6 +9,7 @@ import ManufacturingCalculator from "@/components/calculators/ManufacturingCalcu
 import UsedGoldCalculator from "@/components/calculators/UsedGoldCalculator";
 import InvestmentCalculator from "@/components/calculators/InvestmentCalculator";
 import GoldWeightConverter from "@/components/calculators/GoldWeightConverter";
+import { trackEvent } from "@/lib/analytics";
 import { useLanguage } from "@/contexts/language-context";
 
 interface Prices {
@@ -98,7 +99,18 @@ export default function CalculatorsPageContent({
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <CalculatorHeader />
-      <Tabs defaultValue={enabledDefs[0].slug}>
+      <Tabs
+        defaultValue={enabledDefs[0].slug}
+        onValueChange={(value) => {
+          // The visitor opening a calculator is a real tool use, so it is
+          // recorded here rather than counted on every render.
+          trackEvent({
+            name: "calculator_open",
+            path: "/calculators",
+            meta: { tool: value },
+          });
+        }}
+      >
         <TabsList className="glass mb-6 w-full justify-start">
           {enabledDefs.map((def) => (
             <TabsTrigger key={def.slug} value={def.slug}>

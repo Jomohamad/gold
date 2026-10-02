@@ -128,6 +128,25 @@ export async function initDb(): Promise<void> {
     UNIQUE(key, lang)
   )`);
 
+  // FAQ entries the owner can manage from Admin -> FAQ. The public page used to
+  // render ten hardcoded strings with no way to add, edit, reorder or disable
+  // them; this table is the storage for the real management system.
+  await db.execute(`CREATE TABLE IF NOT EXISTS faq_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    question_ar TEXT NOT NULL DEFAULT '',
+    question_en TEXT NOT NULL DEFAULT '',
+    answer_ar TEXT NOT NULL DEFAULT '',
+    answer_en TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'gold_prices',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_faq_items_active_order ON faq_items (is_active, category, sort_order)`
+  );
+
   await db.execute(`CREATE TABLE IF NOT EXISTS analytics_sessions (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     anon_id TEXT NOT NULL,
@@ -372,6 +391,13 @@ export async function setSetting(key: string, value: string): Promise<void> {
   );
 }
 
+/** Removes a setting row entirely. Used when an account is revoked. */
+export async function deleteSetting(key: string): Promise<void> {
+  const db = getDb();
+  await ensureInitialized();
+  await db.execute("DELETE FROM settings WHERE key = ?", [key]);
+}
+
 export async function getSecurityNonce(): Promise<string> {
   return (await getSetting("security_token_nonce")) ?? "";
 }
@@ -383,6 +409,181 @@ export async function getSecurityNonce(): Promise<string> {
  */
 export async function getAdminSecondNonce(): Promise<string> {
   return (await getSetting("admin_second_nonce")) ?? "";
+}
+
+/* ------------------------------------------------------------------ */
+/* FAQ management                                                      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Categories the owner can file an FAQ entry under. Every one maps to a feature
+ * that really exists on the site; nothing here is aspirational.
+ */
+export const FAQ_CATEGORIES = [
+  "gold_prices",
+  "price_updates",
+  "charts",
+  "calculators",
+  "currency",
+  "compare",
+  "news",
+  "store",
+  "accounts",
+  "community",
+  "privacy",
+  "contact",
+] as const;
+
+export type FaqCategory = (typeof FAQ_CATEGORIES)[number];
+
+export interface FaqRow {
+  id: number;
+  question_ar: string;
+  question_en: string;
+  answer_ar: string;
+  answer_en: string;
+  category: string;
+  sort_order: number;
+  is_active: number;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface FaqInput {
+  question_ar: string;
+  question_en: string;
+  answer_ar: string;
+  answer_en: string;
+  category: string;
+  sort_order: number;
+  is_active: number;
+}
+
+/** Longest single FAQ field, used to reject oversized payloads early. */
+const MAX_FAQ_TEXT = 4000;
+
+export function normalizeFaqCategory(value: unknown): string {
+  return typeof value === "string" && FAQ_CATEGORIES.includes(value as FaqCategory)
+    ? (value as FaqCategory)
+    : "gold_prices";
+}
+
+export function normalizeFaqText(value: unknown, max = MAX_FAQ_TEXT): string {
+  if (typeof value !== "string") return "";
+  return value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
+}
+
+function rowToFaq(row: AnyRecord): FaqRow {
+  return {
+    id: Number(row.id),
+    question_ar: String(row.question_ar ?? ""),
+    question_en: String(row.question_en ?? ""),
+    answer_ar: String(row.answer_ar ?? ""),
+    answer_en: String(row.answer_en ?? ""),
+    category: String(row.category ?? "gold_prices"),
+    sort_order: Number(row.sort_order ?? 0),
+    is_active: Number(row.is_active ?? 1),
+    created_at: String(row.created_at ?? ""),
+    updated_at: String(row.updated_at ?? ""),
+  };
+}
+
+/** All FAQ rows, active or not. Used by the admin list. */
+export async function listFaqItems(includeInactive = true): Promise<FaqRow[]> {
+  await ensureInitialized();
+  const db = getDb();
+  const where = includeInactive ? "" : "WHERE is_active = 1";
+  const result = await db.execute(
+    `SELECT * FROM faq_items ${where} ORDER BY category ASC, sort_order ASC, id ASC`
+  );
+  return result.rows.map(rowToFaq);
+}
+
+/**
+ * Seeds the shipped FAQ copy into the table the first time the admin opens the
+ * FAQ screen. The public page previously rendered these exact strings, so
+ * nothing that was visible before disappears; the admin can then edit them.
+ */
+export async function seedFaqItemsIfEmpty(seed: FaqInput[]): Promise<number> {
+  await ensureInitialized();
+  const db = getDb();
+  const existing = await db.execute("SELECT COUNT(*) AS c FROM faq_items");
+  if (Number((existing.rows[0] as AnyRecord | undefined)?.c ?? 0) > 0) return 0;
+
+  for (const item of seed) {
+    await db.execute(
+      `INSERT INTO faq_items (question_ar, question_en, answer_ar, answer_en, category, sort_order, is_active)
+       VALUES (?, ?, ?, ?, ?, ?, 1)`,
+      [
+        item.question_ar,
+        item.question_en,
+        item.answer_ar,
+        item.answer_en,
+        item.category,
+        item.sort_order,
+      ]
+    );
+  }
+  return seed.length;
+}
+
+export async function createFaqItem(input: FaqInput): Promise<number> {
+  await ensureInitialized();
+  const db = getDb();
+  const result = await db.execute(
+    `INSERT INTO faq_items (question_ar, question_en, answer_ar, answer_en, category, sort_order, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      input.question_ar,
+      input.question_en,
+      input.answer_ar,
+      input.answer_en,
+      input.category,
+      input.sort_order,
+      input.is_active,
+    ]
+  );
+  return Number(result.lastInsertRowid);
+}
+
+export async function updateFaqItem(id: number, input: FaqInput): Promise<void> {
+  await ensureInitialized();
+  const db = getDb();
+  await db.execute(
+    `UPDATE faq_items SET
+       question_ar = ?, question_en = ?, answer_ar = ?, answer_en = ?,
+       category = ?, sort_order = ?, is_active = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+    [
+      input.question_ar,
+      input.question_en,
+      input.answer_ar,
+      input.answer_en,
+      input.category,
+      input.sort_order,
+      input.is_active,
+      id,
+    ]
+  );
+}
+
+export async function deleteFaqItem(id: number): Promise<void> {
+  await ensureInitialized();
+  const db = getDb();
+  await db.execute("DELETE FROM faq_items WHERE id = ?", [id]);
+}
+
+/** Persists a whole display order in one transaction-safe loop. */
+export async function reorderFaqItems(orderedIds: number[]): Promise<void> {
+  await ensureInitialized();
+  const db = getDb();
+  let order = 0;
+  for (const id of orderedIds) {
+    await db.execute("UPDATE faq_items SET sort_order = ?, updated_at = datetime('now') WHERE id = ?", [
+      order++,
+      id,
+    ]);
+  }
 }
 
 export function contentBlockHiddenSql(nowParam: string): string {
@@ -456,6 +657,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   page_contact_enabled: "1",
   page_privacy_enabled: "1",
   page_terms_enabled: "1",
+  page_history_enabled: "1",
+  page_faq_enabled: "1",
   community_moderation_enabled: "0",
   security_copy_protection_enabled: "1",
   security_screenshot_deterrence_enabled: "0",

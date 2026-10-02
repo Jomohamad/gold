@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Megaphone } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 import { cn } from "@/lib/utils";
+import { trackEvent } from "@/lib/analytics";
 import type { Announcement } from "@/types";
 
 export function isContentAd(ann: Announcement): boolean {
@@ -88,7 +89,19 @@ export function AdvertisementCard({
   );
 
   return clickable ? (
-    <Link href={`/advertisement/${ann.id}`} className={cn("group block h-full", className)}>
+    <Link
+      href={`/advertisement/${ann.id}`}
+      className={cn("group block h-full", className)}
+      onClick={() => {
+        // A real click on a promoted listing, which is what the dashboard
+        // counts as an ad click.
+        trackEvent({
+          name: "ad_click",
+          path: "/advertisements",
+          meta: { ad: `announcement_${ann.id}`, id: ann.id },
+        });
+      }}
+    >
       {panel}
     </Link>
   ) : (

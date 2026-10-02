@@ -10,10 +10,19 @@ export interface AnalyticsOverviewResponse {
   >;
   topPaths: { path: string; c: number }[];
   topTools: { g: string; c: number }[];
+  /** Calculators and charts, keyed by the value the UI sent as `tool`. */
+  toolUsage: { g: string; c: number }[];
+  topSearches: { g: string; c: number }[];
+  topArticles: { g: string; c: number }[];
   topSources: { g: string; c: number }[];
   devices: { g: string; c: number }[];
   browsers: { g: string; c: number }[];
+  os: { g: string; c: number }[];
   activeNow: number;
+  /** Sessions seen in the last 30 minutes (wider than `activeNow`). */
+  activeSessions: number;
+  activeVisitors: number;
+  searches: { total: number; withoutResults: number };
   /** False when the analytics tables hold no events yet (empty state). */
   hasData: boolean;
 }

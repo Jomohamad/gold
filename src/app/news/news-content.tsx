@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useState } from "react";
 import Link from "next/link";
@@ -7,6 +7,7 @@ import { Newspaper, Clock, ChevronLeft, ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useNews } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+import { trackEvent } from "@/lib/analytics";
 import type { GoldNews } from "@/types";
 
 const ITEMS_PER_PAGE = 6;
@@ -96,7 +97,19 @@ export default function NewsContent() {
                 variants={itemVariants}
                 className="glass group flex flex-col overflow-hidden rounded-2xl border border-border/50 transition-all hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5"
               >
-                <Link href={`/news/${article.id}`} className="flex flex-1 flex-col">
+                <Link
+                  href={`/news/${article.id}`}
+                  className="flex flex-1 flex-col"
+                  onClick={() => {
+                    // Opening an article from the list is the real read action
+                    // the dashboard counts.
+                    trackEvent({
+                      name: "news_open",
+                      path: "/news",
+                      meta: { id: article.id, category: "news_list" },
+                    });
+                  }}
+                >
                   {article.image_url ? (
                     <div className="relative aspect-[16/10] overflow-hidden">
                       {/* eslint-disable-next-line @next/next/no-img-element */}

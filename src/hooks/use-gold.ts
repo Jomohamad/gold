@@ -497,7 +497,14 @@ export function useAdminSettings() {
       const { data } = await api.post("/admin/settings", { settings: settingsObj });
       return data;
     },
-    onSuccess: () => {
+    onSuccess: async () => {
+      // Re-read from the server instead of trusting what was submitted: rejected
+      // or forbidden keys must never appear saved in the panel.
+      await queryClient.invalidateQueries({ queryKey: ["admin", "settings"] });
+      queryClient.invalidateQueries({ queryKey: ["prices"] });
+    },
+    onError: () => {
+      // Put the previous values back and let the caller show the message.
       queryClient.invalidateQueries({ queryKey: ["admin", "settings"] });
       queryClient.invalidateQueries({ queryKey: ["prices"] });
     },
@@ -590,4 +597,76 @@ export function useAdminStoreProducts(storeId: number | null) {
   });
 
   return { ...products, createProduct, updateProduct, deleteProduct };
+}
+
+export interface FaqEntry {
+  id: number;
+  question_ar: string;
+  question_en: string;
+  answer_ar: string;
+  answer_en: string;
+  category: string;
+  sort_order: number;
+  is_active: number;
+}
+
+export interface FaqEntryInput {
+  question_ar: string;
+  question_en: string;
+  answer_ar: string;
+  answer_en: string;
+  category: string;
+  sort_order?: number;
+  is_active: number;
+}
+
+/**
+ * Admin -> FAQ data.
+ *
+ * Every write invalidates the same query, so the list on screen is always the
+ * list the server returned. A failed request leaves the previous rows in place
+ * and rejects, so the screen can report the error instead of showing a change
+ * that was never stored.
+ */
+export function useAdminFaq() {
+  const queryClient = useQueryClient();
+
+  const faq = useQuery({
+    queryKey: ["admin", "faq"],
+    queryFn: async () => {
+      const { data } = await api.get<{ items: FaqEntry[]; categories?: string[] }>("/admin/faq");
+      return data;
+    },
+  });
+
+  const invalidate = () => queryClient.invalidateQueries({ queryKey: ["admin", "faq"] });
+
+  const saveFaq = useMutation({
+    mutationFn: async ({ id, values }: { id?: number; values: FaqEntryInput }) => {
+      const { data } =
+        id === undefined
+          ? await api.post("/admin/faq", values)
+          : await api.put("/admin/faq", { id, ...values });
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+
+  const deleteFaq = useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await api.delete(`/admin/faq?id=${id}`);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+
+  const reorderFaq = useMutation({
+    mutationFn: async (ids: number[]) => {
+      const { data } = await api.put("/admin/faq", { order: ids });
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+
+  return { ...faq, saveFaq, deleteFaq, reorderFaq };
 }

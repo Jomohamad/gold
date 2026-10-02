@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 const PERIODS = [
-  { key: "1h", startExpr: "datetime('now', '-1 hour')" },
+  { key: "today", startExpr: "date('now', 'localtime', 'start of day')" },
   { key: "24h", startExpr: "datetime('now', '-1 day')" },
   { key: "7d", startExpr: "datetime('now', '-7 days')" },
   { key: "30d", startExpr: "datetime('now', '-30 days')" },
@@ -90,20 +90,83 @@ export async function GET(request: NextRequest) {
       `SELECT COUNT(*) AS c FROM analytics_sessions
        WHERE is_active = 1 AND last_seen_at >= datetime('now', '-5 minutes')`
     );
+    const activeSessionsRes = await db.execute(
+      `SELECT COUNT(*) AS c FROM analytics_sessions
+       WHERE last_seen_at >= datetime('now', '-30 minutes')`
+    );
+    const activeVisitorsRes = await db.execute(
+      `SELECT COUNT(DISTINCT anon_id) AS c FROM analytics_sessions
+       WHERE last_seen_at >= datetime('now', '-30 minutes')`
+    );
+
+    // Operating systems are recorded on every event by the tracking endpoint.
+    const osRes = await db.execute(
+      `SELECT COALESCE(json_extract(meta_json, '$.os'), 'unknown') AS g, COUNT(*) AS c FROM analytics_events
+       WHERE created_at >= datetime('now', '-7 days')
+       GROUP BY g ORDER BY c DESC`
+    );
+
+    // Searches actually run on the site, most used first. Terms are already
+    // truncated server-side by the tracking allowlist.
+    const topSearchesRes = await db.execute(
+      `SELECT json_extract(meta_json, '$.query') AS g, COUNT(*) AS c FROM analytics_events
+       WHERE name = 'search_performed'
+         AND created_at >= datetime('now', '-30 days')
+         AND json_extract(meta_json, '$.query') IS NOT NULL
+         AND TRIM(json_extract(meta_json, '$.query')) <> ''
+       GROUP BY g ORDER BY c DESC LIMIT 10`
+    );
+
+    // Articles opened from the news list.
+    const topArticlesRes = await db.execute(
+      `SELECT json_extract(meta_json, '$.id') AS g, COUNT(*) AS c FROM analytics_events
+       WHERE name = 'news_open'
+         AND created_at >= datetime('now', '-30 days')
+         AND json_extract(meta_json, '$.id') IS NOT NULL
+       GROUP BY g ORDER BY c DESC LIMIT 10`
+    );
+
+    // Calculators and charts used, by the value the UI actually sent.
+    const toolUsageRes = await db.execute(
+      `SELECT COALESCE(json_extract(meta_json, '$.tool'), 'other') AS g, COUNT(*) AS c FROM analytics_events
+       WHERE name IN ('calculator_open', 'tool_open')
+         AND created_at >= datetime('now', '-30 days')
+       GROUP BY g ORDER BY c DESC LIMIT 10`
+    );
+
+    const searchesRes = await db.execute(
+      `SELECT
+         COUNT(*) AS c,
+         SUM(CASE WHEN json_extract(meta_json, '$.has_results') IN (0, 'false') THEN 1 ELSE 0 END) AS empty
+       FROM analytics_events
+       WHERE name = 'search_performed' AND created_at >= datetime('now', '-30 days')`
+    );
 
     const overviewByPeriodEmpty =
       Object.values(overviewByPeriod).every(
         (p) => p.events === 0 && p.sessions === 0 && p.visitors === 0 && p.pageViews === 0
       ) && toNumber(activeNowRes.rows) === 0;
 
+    const searchRow = (searchesRes.rows[0] ?? {}) as AnyRecord;
+
     return NextResponse.json({
       overviewByPeriod,
       topPaths: topPathsRes.rows,
       topTools: toGrouped(topToolsRes.rows),
+      toolUsage: toGrouped(toolUsageRes.rows),
+      topSearches: toGrouped(topSearchesRes.rows),
+      topArticles: toGrouped(topArticlesRes.rows),
       topSources: toGrouped(topSourcesRes.rows),
       devices: toGrouped(devicesRes.rows),
       browsers: toGrouped(browsersRes.rows),
+      os: toGrouped(osRes.rows),
       activeNow: toNumber(activeNowRes.rows),
+      activeSessions: toNumber(activeSessionsRes.rows),
+      activeVisitors: toNumber(activeVisitorsRes.rows),
+      searches: {
+        total: Number(searchRow.c ?? 0),
+        withoutResults: Number(searchRow.empty ?? 0),
+      },
       // Lets the UI show an empty state instead of implying a failure when the
       // tables are simply empty.
       hasData: !overviewByPeriodEmpty,

@@ -1,6 +1,7 @@
-import type { Metadata } from "next"
+﻿import type { Metadata } from "next"
 import { AboutContent } from "./about-content"
 import { ABOUT_PAGE, resolvePageContentForPage } from "@/lib/page-content"
+import { requirePageEnabled } from "@/lib/page-guard"
 
 export const dynamic = "force-dynamic"
 
@@ -17,6 +18,7 @@ export const metadata: Metadata = {
 }
 
 export default async function AboutPage() {
+  await requirePageEnabled("about")
   const fields = await resolvePageContentForPage(ABOUT_PAGE)
   return <AboutContent fields={fields} />
 }

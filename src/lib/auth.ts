@@ -1,5 +1,5 @@
 import jwt from "jsonwebtoken";
-import { getSetting, setSetting } from "./db";
+import { getSetting, setSetting, deleteSetting } from "./db";
 import { hashPassword, verifyPassword, generateNonce, validatePasswordStrength } from "./password";
 import { safeEqual } from "./safe-compare";
 import { INSECURE_DEFAULTS } from "./env";
@@ -21,6 +21,12 @@ export type AdminRole = "owner" | "admin";
 /** Settings keys holding the second admin account. */
 export const SECOND_ADMIN_EMAIL_KEY = "admin_second_email";
 export const SECOND_ADMIN_HASH_KEY = "admin_second_password_hash";
+/**
+ * Set to "1" when the owner removes the manager. It also disables the optional
+ * `ADMIN_SECOND_EMAIL`/`ADMIN_SECOND_PASSWORD` environment fallback, so removal
+ * cannot be undone by environment variables that live outside the database.
+ */
+export const SECOND_ADMIN_DISABLED_KEY = "admin_second_disabled";
 
 export interface JwtPayload {
   email: string;
@@ -67,9 +73,17 @@ export async function resolveRoleForEmail(email: string): Promise<AdminRole | nu
 
   try {
     const stored = await getSetting(SECOND_ADMIN_EMAIL_KEY);
-    if (stored && normalize(email) === normalize(stored)) return "admin";
+    if (stored) {
+      // A panel-managed account exists, so the database is authoritative and
+      // the optional environment fallback no longer applies: the env email must
+      // not keep admin access after the owner replaces or removes the manager.
+      return normalize(email) === normalize(stored) ? "admin" : null;
+    }
+
+    const disabled = await getSetting(SECOND_ADMIN_DISABLED_KEY);
+    if (disabled === "1") return null;
   } catch {
-    // Fall back to the environment configuration below.
+    // Database unavailable: fall back to the environment configuration below.
   }
 
   return roleForEmail(email);
@@ -108,15 +122,17 @@ export function verifyToken(token: string): JwtPayload | null {
 }
 
 /**
- * Returns the server-side role for a verified token payload, including the
- * second admin account saved in the database. The role always comes from
+ * Returns the CURRENT server-side role for a verified token payload, including
+ * the second admin account saved in the database. The role always comes from
  * server-side configuration, never from the request body, query, headers or
  * localStorage.
+ *
+ * The signed `role` claim is deliberately ignored: it is only a hint issued at
+ * login time. Trusting it would let an old token keep owner rights after the
+ * account behind it was removed or demoted. If the email no longer resolves to
+ * any account, the token is treated as unauthorised and the caller clears it.
  */
 export async function resolveRoleFromPayload(payload: JwtPayload): Promise<AdminRole | null> {
-  if (payload?.role === "owner" || payload?.role === "admin") {
-    return (await resolveRoleForEmail(payload?.email ?? "")) ? payload.role : null;
-  }
   return resolveRoleForEmail(payload?.email ?? "");
 }
 
@@ -196,25 +212,34 @@ export function getAdminEmail(): string {
 }
 
 /** Whether a second admin account has been saved, and which email it uses. */
-export async function getSecondAdminAccount(): Promise<{ email: string; configured: boolean }> {
+export async function getSecondAdminAccount(): Promise<{
+  email: string;
+  configured: boolean;
+  disabled: boolean;
+}> {
   const envEmail = process.env.ADMIN_SECOND_EMAIL || "";
   let email = envEmail;
   let configured = false;
+  let disabled = false;
 
   try {
     const stored = await getSetting(SECOND_ADMIN_EMAIL_KEY);
-    if (stored) {
-      email = stored;
-      configured = true;
-    } else {
-      const hash = await getSetting(SECOND_ADMIN_HASH_KEY);
-      configured = Boolean(hash);
+    if (stored) email = stored;
+
+    disabled = (await getSetting(SECOND_ADMIN_DISABLED_KEY)) === "1";
+    if (!disabled) {
+      if (stored) {
+        configured = true;
+      } else {
+        const hash = await getSetting(SECOND_ADMIN_HASH_KEY);
+        configured = Boolean(hash);
+      }
     }
   } catch {
     // Report the environment configuration when the database is unavailable.
   }
 
-  return { email, configured };
+  return { email, configured, disabled };
 }
 
 /**
@@ -245,11 +270,31 @@ export async function setSecondAdminAccount(
 
   await setSetting(SECOND_ADMIN_EMAIL_KEY, normalized);
   await setSetting(SECOND_ADMIN_HASH_KEY, hashPassword(password));
+  // Creating the account re-enables it even if the owner removed one earlier.
+  await deleteSetting(SECOND_ADMIN_DISABLED_KEY);
   // The second admin has a new credential, so any session issued before this
   // must not keep working.
   await setSetting("admin_second_nonce", generateNonce());
 
   return { ok: true };
+}
+
+/**
+ * Removes the second admin account entirely (OWNER only, enforced by the calling
+ * route).
+ *
+ * The address, the stored hash and the pending password requests are all cleared,
+ * and the nonce is rotated so any session already issued to that manager stops
+ * working immediately. After this call the account can no longer sign in; setting
+ * a new one re-enables it.
+ */
+export async function clearSecondAdminAccount(): Promise<void> {
+  await deleteSetting(SECOND_ADMIN_EMAIL_KEY);
+  await deleteSetting(SECOND_ADMIN_HASH_KEY);
+  // Mark the slot as removed so the optional environment fallback cannot sign
+  // the manager back in after the owner revoked the account.
+  await setSetting(SECOND_ADMIN_DISABLED_KEY, "1");
+  await setSetting("admin_second_nonce", generateNonce());
 }
 
 // ---------------------------------------------------------------------------

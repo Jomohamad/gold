@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
 import { FileText, Eye, EyeOff, ExternalLink, Loader2, PencilLine } from "lucide-react";
+import toast from "react-hot-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PUBLIC_PAGES, type PageDef } from "@/lib/pages";
@@ -88,7 +89,32 @@ export default function AdminPagesPage() {
 
   const handleToggle = (def: PageDef) => {
     const enabled = (settings?.[def.setting ?? ""] ?? "1") !== "0";
-    void updateSettings.mutate({ [def.setting as string]: enabled ? "0" : "1" });
+    const next = enabled ? "0" : "1";
+    // The result is reported only after the server confirms the write, so the
+    // message always matches what is actually stored.
+    updateSettings.mutate(
+      { [def.setting as string]: next },
+      {
+        onSuccess: () => {
+          toast.success(
+            lang === "ar"
+              ? next === "1"
+                ? "تم إظهار الصفحة"
+                : "تم إخفاء الصفحة"
+              : next === "1"
+                ? "Page is now visible"
+                : "Page is now hidden"
+          );
+        },
+        onError: () => {
+          toast.error(
+            lang === "ar"
+              ? "تعذر حفظ التغيير. تأكد من صلاحياتك ثم أعد المحاولة."
+              : "Could not save the change. Check your permissions and try again."
+          );
+        },
+      }
+    );
   };
 
   const isPending = settings === undefined || updateSettings.isPending;

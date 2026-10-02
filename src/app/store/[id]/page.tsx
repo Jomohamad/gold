@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getStoresData } from "@/lib/store-data";
+import { requirePageEnabled } from "@/lib/page-guard";
 import StoreDetailContent from "./store-detail-content";
 
 export const dynamic = "force-dynamic";
@@ -16,6 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function StoreDetailPage({ params }: Props) {
+  await requirePageEnabled("store");
   const { id } = await params;
   const numId = Number(id);
   if (!Number.isInteger(numId) || numId <= 0) notFound();

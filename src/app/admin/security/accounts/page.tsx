@@ -1,8 +1,8 @@
-"use client";
+﻿"use client";
 
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
-import { Loader2, Save, ShieldCheck, UserCog } from "lucide-react";
+import { Loader2, Save, ShieldCheck, Trash2, UserCog } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -11,7 +11,7 @@ import { useLanguage } from "@/contexts/language-context";
 
 interface AccountState {
   ownerEmail: string;
-  secondAdmin: { email: string; configured: boolean };
+  secondAdmin: { email: string; configured: boolean; disabled?: boolean };
   source: "database" | "environment" | "none";
 }
 
@@ -30,6 +30,7 @@ export default function AdminAccountsPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [saving, setSaving] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -82,6 +83,41 @@ export default function AdminAccountsPage() {
       toast.error(`${t("admin.accounts.saveFailed")} ${(error as Error).message}`.trim());
     } finally {
       setSaving(false);
+    }
+  }
+
+  /**
+   * Revokes the manager account for real. The screen only updates once the
+   * server confirms the deletion, so a failed removal is never shown as done.
+   */
+  async function handleRemove() {
+    if (!window.confirm(t("admin.accounts.removeConfirm"))) return;
+    setRemoving(true);
+    try {
+      const res = await fetch("/api/admin/accounts", { method: "DELETE" });
+      const data = (await res.json().catch(() => ({}))) as {
+        error?: string;
+        secondAdmin?: { email: string; configured: boolean };
+        source?: AccountState["source"];
+      };
+      if (!res.ok) throw new Error(data?.error || res.statusText);
+
+      setState((prev) =>
+        prev
+          ? {
+              ...prev,
+              secondAdmin: data.secondAdmin ?? { email: "", configured: false },
+              source: data.source ?? "none",
+            }
+          : prev
+      );
+      setEmail("");
+      setPassword("");
+      toast.success(t("admin.accounts.removed"));
+    } catch (error) {
+      toast.error(`${t("admin.accounts.removeFailed")} ${(error as Error).message}`.trim());
+    } finally {
+      setRemoving(false);
     }
   }
 
@@ -176,6 +212,23 @@ export default function AdminAccountsPage() {
               )}
               {t("admin.accounts.save")}
             </Button>
+
+            {state?.secondAdmin.email && !state.secondAdmin.disabled && (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={removing || loading}
+                onClick={handleRemove}
+                className="gap-1.5 border-destructive/50 text-destructive hover:bg-destructive/10 hover:text-destructive"
+              >
+                {removing ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <Trash2 className="size-4" />
+                )}
+                {t("admin.accounts.remove")}
+              </Button>
+            )}
           </form>
         </CardContent>
       </Card>

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowRight, Clock, User } from "lucide-react";
 import { getCommunityPost } from "@/lib/community-data";
+import { requirePageEnabled } from "@/lib/page-guard";
 import { CommunityRichContent } from "@/components/community/CommunityRichContent";
 import { ReportButton } from "./report-button";
 
@@ -20,6 +21,7 @@ function formatDate(value: string): string {
 type Props = { params: Promise<{ id: string }> };
 
 export default async function CommunityPostPage({ params }: Props) {
+  await requirePageEnabled("community");
   const { id } = await params;
   const numId = Number(id);
   if (!Number.isInteger(numId) || numId <= 0) notFound();

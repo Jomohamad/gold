@@ -16,9 +16,13 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ slu
   try {
     await ensureDbInit();
 
-    const body = await request.json();
+    const body = await request.json().catch(() => null);
+    if (body === null) {
+      return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+    }
+
     const values = body?.values;
-    if (!values || typeof values !== "object") {
+    if (!values || typeof values !== "object" || Array.isArray(values)) {
       return NextResponse.json({ error: "values required" }, { status: 400 });
     }
 
@@ -30,14 +34,23 @@ export async function PUT(request: NextRequest, context: { params: Promise<{ slu
 
     await savePageContent(slug, values);
 
+    // Return the stored result so the editor shows what was actually persisted
+    // (including the default that fills any field left empty).
     const fields = await resolvePageContent(slug);
     return NextResponse.json({
       message: "Page content saved",
       slug,
       editedCount: fields?.filter((f) => f.edited).length ?? 0,
+      fields: fields ?? [],
     });
   } catch (error) {
-    console.error("admin page-content PUT error:", error);
+    // Diagnostics stay server-side; the browser only receives a safe message.
+    console.error("[page-content] PUT failed:", {
+      slug,
+      message: (error as Error).message,
+      url: `/api/admin/page-content/${slug}`,
+      timestamp: new Date().toISOString(),
+    });
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

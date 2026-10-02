@@ -9,6 +9,7 @@ import { Input } from "@/components/ui/input";
 import { useGoldPrices } from "@/hooks/use-gold";
 import { PriceDisplay } from "@/components/price/PriceMovement";
 import { useLanguage } from "@/contexts/language-context";
+import { trackEvent } from "@/lib/analytics";
 import type { GoldPrice, PriceHistory } from "@/types";
 import { CURRENCIES } from "@/types";
 
@@ -128,11 +129,32 @@ export default function SearchContent() {
     );
   }, [query]);
 
+  // Read inside handleSearch so the recorded event reflects the results shown
+  // for the term that was searched, without re-creating the callback on every
+  // keystroke.
+  const searchResultsCountRef = useRef(0);
+  useEffect(() => {
+    searchResultsCountRef.current = results.length + currencyResults.length;
+  }, [results.length, currencyResults.length]);
+
   const handleSearch = useCallback(
     (term: string) => {
-      if (!term.trim()) return;
-      saveRecentSearch(term);
+      const trimmed = term.trim();
+      if (!trimmed) return;
+      saveRecentSearch(trimmed);
       setRecentSearches(getRecentSearches());
+      // Records the search the visitor actually ran, so the admin dashboard can
+      // show which terms are used and which ones return nothing.
+      trackEvent({
+        name: "search_performed",
+        path: "/search",
+        meta: {
+          query: trimmed,
+          query_length: trimmed.length,
+          has_results: searchResultsCountRef.current > 0,
+          source: "site_search",
+        },
+      });
     },
     []
   );

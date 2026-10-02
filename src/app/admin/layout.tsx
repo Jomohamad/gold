@@ -29,6 +29,7 @@ import {
   ScrollText,
   Inbox,
   Users,
+  HelpCircle,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -53,6 +54,7 @@ const NAV_GROUPS = [
     labelKey: "admin.nav.groupPages",
     items: [
       { href: "/admin/pages", labelKey: "admin.nav.pages", icon: FileText },
+      { href: "/admin/faq", labelKey: "admin.nav.faq", icon: HelpCircle },
       { href: "/admin/calculators", labelKey: "admin.nav.calculators", icon: Calculator },
     ],
   },
