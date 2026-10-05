@@ -5,6 +5,7 @@ import { getCommunityPost } from "@/lib/community-data";
 import { requirePageEnabled } from "@/lib/page-guard";
 import { CommunityRichContent } from "@/components/community/CommunityRichContent";
 import { ReportButton } from "./report-button";
+import { PostEngagement } from "./post-engagement";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,8 @@ export default async function CommunityPostPage({ params }: Props) {
       <div className="mt-4 flex justify-end">
         <ReportButton postId={post.id} />
       </div>
+
+      <PostEngagement postId={post.id} />
     </div>
   );
 }

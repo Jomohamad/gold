@@ -1,4 +1,5 @@
 import { getDb, ensureInitialized } from "./db";
+import { getEngagementForPosts, type PostEngagementCounts } from "./community-engagement";
 import type { CommunityPost } from "@/types";
 
 export interface CommunityPostListItem {
@@ -7,6 +8,11 @@ export interface CommunityPostListItem {
   author_name: string;
   report_count: number;
   created_at: string;
+  /** Real recorded counts, read from the engagement tables. */
+  views: number;
+  likes: number;
+  comments: number;
+  replies: number;
 }
 
 export type CommunityPostDetail = CommunityPost;
@@ -33,14 +39,26 @@ export async function getCommunityPosts(
     ),
   ]);
 
+  const ids = itemsResult.rows.map((row) => Number(row.id));
+  const engagement = await getEngagementForPosts(ids);
+  const empty: PostEngagementCounts = { views: 0, likes: 0, comments: 0, replies: 0 };
+
   return {
-    posts: itemsResult.rows.map((row) => ({
-      id: Number(row.id),
-      title: String(row.title),
-      author_name: String(row.author_name),
-      report_count: Number(row.report_count),
-      created_at: String(row.created_at),
-    })),
+    posts: itemsResult.rows.map((row) => {
+      const id = Number(row.id);
+      const counts = engagement.get(id) ?? empty;
+      return {
+        id,
+        title: String(row.title),
+        author_name: String(row.author_name),
+        report_count: Number(row.report_count),
+        created_at: String(row.created_at),
+        views: counts.views,
+        likes: counts.likes,
+        comments: counts.comments,
+        replies: counts.replies,
+      };
+    }),
     total: Number((countResult.rows[0] as Record<string, unknown> | undefined)?.count ?? 0),
   };
 }

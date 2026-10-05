@@ -3,11 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import Link from "next/link";
-import { FileText, Eye, EyeOff, ExternalLink, Loader2, PencilLine } from "lucide-react";
+import { FileText, Eye, EyeOff, ExternalLink, Loader2, PencilLine, ShieldCheck } from "lucide-react";
 import toast from "react-hot-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import { PUBLIC_PAGES, type PageDef } from "@/lib/pages";
+import { PUBLIC_PAGES, ADMIN_SECTIONS, type PageDef } from "@/lib/pages";
 import { getContentPage } from "@/lib/page-content";
 import { useAdminSettings } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
@@ -87,23 +87,19 @@ export default function AdminPagesPage() {
     );
   }
 
-  const handleToggle = (def: PageDef) => {
-    const enabled = (settings?.[def.setting ?? ""] ?? "1") !== "0";
-    const next = enabled ? "0" : "1";
-    // The result is reported only after the server confirms the write, so the
-    // message always matches what is actually stored.
+  const handleToggleSetting = (setting: string, next: string) => {
     updateSettings.mutate(
-      { [def.setting as string]: next },
+      { [setting]: next },
       {
         onSuccess: () => {
           toast.success(
             lang === "ar"
               ? next === "1"
-                ? "تم إظهار الصفحة"
-                : "تم إخفاء الصفحة"
+                ? "تم تفعيل القسم"
+                : "تم تعطيل القسم"
               : next === "1"
-                ? "Page is now visible"
-                : "Page is now hidden"
+                ? "Section enabled"
+                : "Section disabled"
           );
         },
         onError: () => {
@@ -115,6 +111,11 @@ export default function AdminPagesPage() {
         },
       }
     );
+  };
+
+  const handleToggle = (def: PageDef) => {
+    const enabled = (settings?.[def.setting ?? ""] ?? "1") !== "0";
+    handleToggleSetting(def.setting as string, enabled ? "0" : "1");
   };
 
   const isPending = settings === undefined || updateSettings.isPending;
@@ -235,6 +236,65 @@ export default function AdminPagesPage() {
           </div>
         </section>
       ))}
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-sm font-semibold text-muted-foreground">
+          {lang === "ar" ? "أقسام الإدارة" : "Admin sections"}
+        </h2>
+        <div className="grid gap-3">
+          {ADMIN_SECTIONS.map((section) => {
+            const enabled = (settings?.[section.setting] ?? "1") !== "0";
+            return (
+              <Card key={section.slug} className="border-border/50 bg-card/50 backdrop-blur-sm">
+                <CardContent className="flex items-center justify-between gap-4 p-4">
+                  <div className="flex items-center gap-3">
+                    <div className="flex size-9 items-center justify-center rounded-lg bg-[#FBBF24]/10">
+                      <ShieldCheck className="size-4 text-[#FBBF24]" />
+                    </div>
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-foreground">
+                          {t(section.labelKey)}
+                        </p>
+                        <span className="text-[11px] text-muted-foreground" dir="ltr">
+                          {section.href}
+                        </span>
+                        <Badge variant="secondary" className="text-[10px]">
+                          {lang === "ar" ? "للإدارة فقط" : "Admin only"}
+                        </Badge>
+                      </div>
+                      <p className="mt-0.5 text-[11px] text-muted-foreground">{section.note}</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={
+                        "flex items-center gap-1 text-xs " +
+                        (enabled ? "text-emerald-400" : "text-muted-foreground")
+                      }
+                    >
+                      {enabled ? <Eye className="size-3.5" /> : <EyeOff className="size-3.5" />}
+                      {enabled
+                        ? lang === "ar"
+                          ? "متاح"
+                          : "Available"
+                        : lang === "ar"
+                          ? "معطّل"
+                          : "Disabled"}
+                    </span>
+                    <PageToggle
+                      def={{ slug: section.slug, href: section.href, labelKey: section.labelKey, group: "main", togglable: true }}
+                      enabled={enabled}
+                      onToggle={() => handleToggleSetting(section.setting, enabled ? "0" : "1")}
+                    />
+                    {isPending && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
+                  </div>
+                </CardContent>
+              </Card>
+            );
+          })}
+        </div>
+      </section>
     </motion.div>
   );
 }

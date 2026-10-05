@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getDb, ensureInitialized } from "@/lib/db";
+import { getDb, ensureInitialized, getSetting } from "@/lib/db";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 const MAX_PATH = 200;
@@ -110,6 +110,15 @@ export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
   if (!checkRateLimit(`analytics-track:${ip}`, 40, 60 * 1000)) {
     return NextResponse.json({ error: "Too many requests." }, { status: 429 });
+  }
+
+  // When the owner disables the analytics section from /admin/pages, collection
+  // stops entirely: no visitor session or event row is written, so switching it
+  // off really does stop tracking rather than only hiding the report. The public
+  // /analytics page (price history) is a separate setting and is unaffected.
+  const analyticsEnabled = await getSetting("admin_analytics_enabled");
+  if (analyticsEnabled !== null && analyticsEnabled !== "1") {
+    return new NextResponse(null, { status: 204 });
   }
 
   let body: unknown;

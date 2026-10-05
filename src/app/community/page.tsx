@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessagesSquare, PenSquare, Clock } from "lucide-react";
+import { MessagesSquare, PenSquare, Clock, Heart, MessageSquare, Eye } from "lucide-react";
 import { getCommunityPosts } from "@/lib/community-data";
 import { requirePageEnabled } from "@/lib/page-guard";
 
@@ -67,12 +67,25 @@ export default async function CommunityPage() {
               <h2 className="text-base font-bold text-foreground group-hover:text-gold">
                 {post.title}
               </h2>
-              <div className="flex items-center gap-3 text-xs text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="size-3" />
                   {formatDate(post.created_at, "ar")}
                 </span>
                 <span>بواسطة {post.author_name}</span>
+                <span className="inline-flex items-center gap-1">
+                  <Eye className="size-3" />
+                  {post.views}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <Heart className="size-3" />
+                  {post.likes}
+                </span>
+                <span className="inline-flex items-center gap-1">
+                  <MessageSquare className="size-3" />
+                  {post.comments}
+                  {post.replies > 0 ? ` (${post.replies})` : ""}
+                </span>
               </div>
             </Link>
           ))

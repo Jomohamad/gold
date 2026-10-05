@@ -17,6 +17,9 @@ import {
   Globe,
   Sun,
   Moon,
+  User,
+  LogOut,
+  Settings2,
 } from "lucide-react"
 import { pageEnabled } from "@/lib/pages"
 import { Button } from "@/components/ui/button"
@@ -31,6 +34,7 @@ import {
 import { cn } from "@/lib/utils"
 import { useLanguage } from "@/contexts/language-context"
 import { useGoldPrices } from "@/hooks/use-gold"
+import { useCurrentUser, useLogout } from "@/hooks/use-user"
 
 const THEME_KEY = "theme"
 
@@ -51,6 +55,8 @@ export function Navbar() {
   const [dark, setDark] = useState(true)
   const { lang, setLang, t } = useLanguage()
   const { data } = useGoldPrices()
+  const { data: accountUser } = useCurrentUser()
+  const logout = useLogout()
   const visibleNavLinks = navLinks.filter((link) => pageEnabled(data?.settings, link.slug))
   const defaultTheme = useMemo(
     () => data?.settings?.default_theme ?? "dark",
@@ -149,6 +155,45 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2">
+          {/* Accounts are optional: the button is only a shortcut to the member
+              area and never gates the public pages. */}
+          {accountUser ? (
+            <>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="hidden gap-1.5 text-muted-foreground hover:text-gold md:inline-flex"
+                render={
+                  <Link href="/account">
+                    <User className="size-4" />
+                    {accountUser.name}
+                  </Link>
+                }
+              />
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                onClick={() => logout.mutate()}
+                aria-label={lang === "ar" ? "تسجيل الخروج" : "Sign out"}
+                title={lang === "ar" ? "تسجيل الخروج" : "Sign out"}
+                className="text-muted-foreground hover:text-gold"
+              >
+                <LogOut className="size-4" />
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={lang === "ar" ? "تسجيل الدخول" : "Sign in"}
+              title={lang === "ar" ? "تسجيل الدخول" : "Sign in"}
+              className="text-muted-foreground hover:text-gold"
+              render={<Link href="/login" />}
+            >
+              <User className="size-4" />
+            </Button>
+          )}
+
           <Button
             variant="ghost"
             size="icon-sm"
@@ -213,6 +258,68 @@ export function Navbar() {
                       </SheetClose>
                     )
                   })}
+
+                  <div className="mt-3 border-t border-border/40 pt-3">
+                    {accountUser ? (
+                      <>
+                        <SheetClose
+                          render={
+                            <Link
+                              href="/account"
+                              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                            />
+                          }
+                        >
+                          <User className="size-4 text-gold" />
+                          {accountUser.name}
+                        </SheetClose>
+                        <SheetClose
+                          render={
+                            <Link
+                              href="/account/profile"
+                              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            />
+                          }
+                        >
+                          <Settings2 className="size-4" />
+                          {lang === "ar" ? "تعديل البيانات" : "Edit profile"}
+                        </SheetClose>
+                        <button
+                          type="button"
+                          onClick={() => logout.mutate()}
+                          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                        >
+                          <LogOut className="size-4" />
+                          {lang === "ar" ? "تسجيل الخروج" : "Sign out"}
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <SheetClose
+                          render={
+                            <Link
+                              href="/login"
+                              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                            />
+                          }
+                        >
+                          <User className="size-4 text-gold" />
+                          {lang === "ar" ? "تسجيل الدخول" : "Sign in"}
+                        </SheetClose>
+                        <SheetClose
+                          render={
+                            <Link
+                              href="/register"
+                              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            />
+                          }
+                        >
+                          <Settings2 className="size-4" />
+                          {lang === "ar" ? "إنشاء حساب" : "Create account"}
+                        </SheetClose>
+                      </>
+                    )}
+                  </div>
                 </div>
               </SheetContent>
             </Sheet>

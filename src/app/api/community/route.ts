@@ -10,6 +10,7 @@ import {
   AUTHOR_NAME_MAX,
 } from "@/lib/community";
 import { richContentToPlainText } from "@/lib/news-content";
+import { getCurrentUser } from "@/lib/user-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -74,7 +75,7 @@ export async function POST(request: NextRequest) {
 
     const title = sanitizeTitle(rawTitle);
     const content = sanitizeCommunityContent(rawContent);
-    const author = sanitizeName(rawAuthor);
+    const author0 = sanitizeName(rawAuthor);
 
     if (!title) {
       return NextResponse.json({ error: "Post title is required" }, { status: 400 });
@@ -88,10 +89,10 @@ export async function POST(request: NextRequest) {
     if (richContentToPlainText(content).length < 5) {
       return NextResponse.json({ error: "Post content is too short" }, { status: 400 });
     }
-    if (!author) {
+    if (!author0) {
       return NextResponse.json({ error: "Name is required" }, { status: 400 });
     }
-    if (author.length > AUTHOR_NAME_MAX) {
+    if (author0.length > AUTHOR_NAME_MAX) {
       return NextResponse.json({ error: "Name is too long" }, { status: 400 });
     }
 
@@ -103,10 +104,16 @@ export async function POST(request: NextRequest) {
     const moderationOn = (await getSetting("community_moderation_enabled")) === "1";
     const status = moderationOn ? "pending" : "approved";
 
+    // When the visitor also has an account, the post is linked to it so it shows
+    // up on their own dashboard. The account's display name is used as the
+    // visible author, and anonymous posting keeps working exactly as before.
+    const account = await getCurrentUser();
+    const author = account ? sanitizeName(account.name) || author0 : author0;
+
     const result = await db.execute(
-      `INSERT INTO community_posts (title, content, author_name, status, is_hidden, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 0, datetime('now'), datetime('now'))`,
-      [title, content, author, status]
+      `INSERT INTO community_posts (title, content, author_name, user_id, status, is_hidden, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, 0, datetime('now'), datetime('now'))`,
+      [title, content, author, account ? account.id : null, status]
     );
 
     return NextResponse.json(

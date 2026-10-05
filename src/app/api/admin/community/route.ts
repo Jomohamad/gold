@@ -26,7 +26,11 @@ export async function GET(request: NextRequest) {
 
     const [itemsResult, countResult] = await Promise.all([
       db.execute(
-        `SELECT id, title, author_name, status, is_hidden, report_count, created_at, updated_at
+        `SELECT id, title, author_name, status, is_hidden, report_count, created_at, updated_at,
+                (SELECT COUNT(*) FROM post_views    WHERE post_id = community_posts.id) AS views,
+                (SELECT COUNT(*) FROM post_likes    WHERE post_id = community_posts.id) AS likes,
+                (SELECT COUNT(*) FROM post_comments WHERE post_id = community_posts.id AND parent_id IS NULL AND status = 'approved') AS comments,
+                (SELECT COUNT(*) FROM post_comments WHERE post_id = community_posts.id AND parent_id IS NOT NULL AND status = 'approved') AS replies
          FROM community_posts ${where} ORDER BY report_count DESC, id DESC LIMIT ? OFFSET ?`,
         [...whereArgs, limit, offset]
       ),
@@ -46,6 +50,10 @@ export async function GET(request: NextRequest) {
         report_count: Number(row.report_count),
         created_at: String(row.created_at),
         updated_at: String(row.updated_at),
+        views: Number(row.views ?? 0),
+        likes: Number(row.likes ?? 0),
+        comments: Number(row.comments ?? 0),
+        replies: Number(row.replies ?? 0),
       })),
       total: Number((countResult.rows[0] as Record<string, unknown> | undefined)?.count ?? 0),
       page,
@@ -120,8 +128,13 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json({ error: "id required" }, { status: 400 });
     }
 
-    await db.execute("DELETE FROM community_posts WHERE id = ?", [Number(id)]);
-    await db.execute("DELETE FROM community_reports WHERE post_id = ?", [Number(id)]);
+    const postId = Number(id);
+    await db.execute("DELETE FROM community_posts WHERE id = ?", [postId]);
+    await db.execute("DELETE FROM community_reports WHERE post_id = ?", [postId]);
+    // Engagement rows belong to the post, so they must not be left behind.
+    await db.execute("DELETE FROM post_comments WHERE post_id = ?", [postId]);
+    await db.execute("DELETE FROM post_likes WHERE post_id = ?", [postId]);
+    await db.execute("DELETE FROM post_views WHERE post_id = ?", [postId]);
     return NextResponse.json({ message: "Post deleted" });
   } catch (error) {
     console.error("admin community DELETE error:", error);

@@ -2,12 +2,13 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { MessagesSquare, Flag, Loader2, Eye, EyeOff, Trash2, CheckCircle2 } from "lucide-react";
+import { MessagesSquare, Flag, Loader2, Eye, EyeOff, Trash2, CheckCircle2, MessageSquare, Reply, Heart, BarChart3 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/language-context";
 import api from "@/lib/api";
 import toast from "react-hot-toast";
+import { CommentsModeration } from "./comments-moderation";
 
 interface AdminPost {
   id: number;
@@ -17,6 +18,10 @@ interface AdminPost {
   is_hidden: number;
   report_count: number;
   created_at: string;
+  views: number;
+  likes: number;
+  comments: number;
+  replies: number;
 }
 
 interface Report {
@@ -168,6 +173,31 @@ export default function AdminCommunityPage() {
                   </span>
                 </div>
 
+                <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1" title={lang === "ar" ? "مشاهدات" : "Views"}>
+                    <BarChart3 className="size-3.5" />
+                    {post.views ?? 0}
+                  </span>
+                  <span className="inline-flex items-center gap-1" title={lang === "ar" ? "إعجابات" : "Likes"}>
+                    <Heart className="size-3.5" />
+                    {post.likes ?? 0}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title={lang === "ar" ? "تعليقات" : "Comments"}
+                  >
+                    <MessageSquare className="size-3.5" />
+                    {post.comments ?? 0}
+                  </span>
+                  <span
+                    className="inline-flex items-center gap-1"
+                    title={lang === "ar" ? "ردود" : "Replies"}
+                  >
+                    <Reply className="size-3.5" />
+                    {post.replies ?? 0}
+                  </span>
+                </div>
+
                 <div className="flex flex-wrap items-center gap-2">
                   <select
                     value={post.status}
@@ -285,6 +315,8 @@ export default function AdminCommunityPage() {
           ))}
         </div>
       )}
+
+      <CommentsModeration />
     </div>
   );
 }

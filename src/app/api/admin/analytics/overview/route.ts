@@ -1,8 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authCheck, ensureDbInit } from "@/lib/admin-auth";
-import { getDb } from "@/lib/db";
+import { getDb, getSetting } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Availability switch for the admin analytics section.
+ *
+ * This is a private feature switch only: the endpoint still requires an owner or
+ * manager session, and turning it off makes the visitor analytics unavailable
+ * rather than public. The public `/analytics` page is a separate price-analysis
+ * page controlled by `page_analytics_enabled` and never exposes visitor data.
+ */
+const ADMIN_ANALYTICS_KEY = "admin_analytics_enabled";
 
 const PERIODS = [
   { key: "today", startExpr: "date('now', 'localtime', 'start of day')" },
@@ -38,6 +48,10 @@ export async function GET(request: NextRequest) {
   try {
     await ensureDbInit();
     const db = getDb();
+
+    if ((await getSetting(ADMIN_ANALYTICS_KEY)) === "0") {
+      return NextResponse.json({ error: "Analytics is disabled" }, { status: 404 });
+    }
 
     const overviewByPeriod: Record<string, { events: number; sessions: number; visitors: number; pageViews: number }> = {};
     for (const period of PERIODS) {

@@ -27,7 +27,9 @@ export const PUBLIC_PAGES: PageDef[] = [
   { slug: "community", href: "/community", labelKey: "nav.community", group: "tools", togglable: true, setting: SETTING("community"), manageHref: "/admin/community" },
   { slug: "suggestions", href: "/suggestions", labelKey: "nav.suggestions", group: "tools", togglable: true, setting: SETTING("suggestions"), manageHref: "/admin/suggestions" },
   { slug: "history", href: "/history", labelKey: "nav.history", group: "info", togglable: true, setting: SETTING("history") },
-  { slug: "analytics", href: "/analytics", labelKey: "nav.analytics", group: "info", togglable: false },
+  // Public price analysis. It only renders recorded price history, so making it
+  // switchable here never exposes visitor analytics.
+  { slug: "analytics", href: "/analytics", labelKey: "nav.analytics", group: "info", togglable: true, setting: SETTING("analytics") },
   { slug: "about", href: "/about", labelKey: "nav.about", group: "info", togglable: true, setting: SETTING("about"), manageHref: CONTENT("about") },
   { slug: "faq", href: "/faq", labelKey: "nav.faq", group: "info", togglable: true, setting: SETTING("faq"), manageHref: "/admin/faq" },
   { slug: "contact", href: "/contact", labelKey: "nav.contact", group: "info", togglable: true, setting: SETTING("contact"), manageHref: CONTENT("contact") },
@@ -50,6 +52,30 @@ export const TOGGLEABLE_PAGE_SLUGS: readonly string[] = Object.freeze(
 export function isToggleablePage(slug: string): boolean {
   return TOGGLEABLE_PAGE_SLUGS.includes(slug);
 }
+
+export interface AdminSectionDef {
+  slug: string;
+  href: string;
+  labelKey: string;
+  setting: string;
+  note: string;
+}
+
+/**
+ * Admin-only sections the owner can switch off from the same screen.
+ *
+ * These are private features, so disabling one only hides it from the admin
+ * navigation and makes its API answer 404. It never makes private data public.
+ */
+export const ADMIN_SECTIONS: readonly AdminSectionDef[] = Object.freeze([
+  {
+    slug: "admin-analytics",
+    href: "/admin/analytics",
+    labelKey: "admin.nav.analytics",
+    setting: "admin_analytics_enabled",
+    note: "إحصائيات الزوار والبحث — للإدارة فقط ولا تُعرض للزوار.",
+  },
+]);
 
 export function pageEnabled(settings: Record<string, string> | undefined, slug: string): boolean {
   return (settings?.[`page_${slug}_enabled`] ?? "1") !== "0";

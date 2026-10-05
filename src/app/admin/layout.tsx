@@ -34,13 +34,21 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useAdminLogin } from "@/hooks/use-gold";
+import { useAdminLogin, useGoldPrices } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { cn } from "@/lib/utils";
 import { onSessionExpired } from "@/lib/api";
 
-const NAV_GROUPS = [
+interface AdminNavItem {
+  href: string;
+  labelKey: string;
+  icon: React.ComponentType<{ className?: string }>;
+  /** When set, the entry is hidden while this settings flag is "0". */
+  setting?: string;
+}
+
+const NAV_GROUPS: { labelKey: string; items: AdminNavItem[] }[] = [
   {
     labelKey: "admin.nav.groupContent",
     items: [
@@ -83,7 +91,7 @@ const NAV_GROUPS = [
   {
     labelKey: "admin.nav.groupInsights",
     items: [
-      { href: "/admin/analytics", labelKey: "admin.nav.analytics", icon: BarChart3 },
+      { href: "/admin/analytics", labelKey: "admin.nav.analytics", icon: BarChart3, setting: "admin_analytics_enabled" },
       { href: "/admin/security/access-log", labelKey: "admin.nav.accessLog", icon: ScrollText },
       { href: "/admin/security/password-requests", labelKey: "admin.nav.passwordRequests", icon: Inbox },
     ],
@@ -324,6 +332,17 @@ function Sidebar({
   const pathname = usePathname();
   const router = useRouter();
   const { lang: sidebarLang, t } = useLanguage();
+  const { data: priceData } = useGoldPrices();
+
+  // Sections the owner switched off from /admin/pages are removed from the
+  // navigation. The server still refuses the API and the page itself, so this is
+  // convenience rather than the protection.
+  const navGroups = NAV_GROUPS.map((group) => ({
+    ...group,
+    items: group.items.filter(
+      (item) => !item.setting || (priceData?.settings?.[item.setting] ?? "1") !== "0"
+    ),
+  })).filter((group) => group.items.length > 0);
 
   const handleLogout = () => {
     onLogout();
@@ -358,7 +377,7 @@ function Sidebar({
             <Shield className="size-4" />
             {t("admin.nav.dashboard")}
           </Link>
-          {NAV_GROUPS.map((group) => (
+          {navGroups.map((group) => (
             <div key={group.labelKey} className="pt-3">
               <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">
                 {t(group.labelKey)}

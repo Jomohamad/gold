@@ -352,6 +352,88 @@ export async function initDb(): Promise<void> {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
+
+  // ---------------------------------------------------------------------
+  // Optional visitor accounts.
+  //
+  // Accounts are never required to browse the site: every price, chart and
+  // public page stays open to anonymous visitors. They exist so a member can
+  // own their forum posts and see real engagement for them. Everything here is
+  // additive (new tables, new nullable column), so no existing row is touched.
+  // ---------------------------------------------------------------------
+  await db.execute(`CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  // One account per address. `users.email` is only ever stored lowercase.
+  await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email)");
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS post_comments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    parent_id INTEGER,
+    content TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'approved',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments(post_id)");
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_post_comments_user ON post_comments(user_id)");
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_post_comments_parent ON post_comments(parent_id)");
+
+  // One like per account per post, enforced by the unique index rather than by
+  // client state, so a repeated request cannot inflate the counter.
+  await db.execute(`CREATE TABLE IF NOT EXISTS post_likes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER NOT NULL,
+    user_id INTEGER NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_post_likes_unique ON post_likes(post_id, user_id)"
+  );
+
+  // Views are deduplicated per visitor per day by a unique index, so refreshing
+  // the page (or an accidental request loop) records one view, not many.
+  await db.execute(`CREATE TABLE IF NOT EXISTS post_views (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    post_id INTEGER NOT NULL,
+    visitor_key TEXT NOT NULL,
+    view_date TEXT NOT NULL DEFAULT (date('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_post_views_unique ON post_views(post_id, visitor_key, view_date)"
+  );
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_post_views_post ON post_views(post_id)");
+
+  // Links a forum post to the account that published it. Existing posts keep a
+  // NULL user_id and remain anonymous, so this never rewrites stored content.
+  try {
+    await db.execute("ALTER TABLE community_posts ADD COLUMN user_id INTEGER");
+  } catch {}
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_community_posts_user ON community_posts(user_id)");
+
+  // ---------------------------------------------------------------------
+  // Durable rate limiting for the member endpoints.
+  //
+  // The in-memory limiter in `rate-limit.ts` cannot be trusted on Vercel,
+  // because each serverless instance keeps its own map. Sign-in, registration
+  // and comment writing therefore use this table instead. Only a SHA-256 hash of
+  // the key is stored, never a raw IP address.
+  // ---------------------------------------------------------------------
+  await db.execute(`CREATE TABLE IF NOT EXISTS rate_limit_hits (
+    hit_key TEXT PRIMARY KEY,
+    hits INTEGER NOT NULL DEFAULT 0,
+    reset_at INTEGER NOT NULL DEFAULT 0
+  )`);
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_rate_limit_hits_reset ON rate_limit_hits(reset_at)");
 }
 
 let initPromise: Promise<void> | null = null;
@@ -659,6 +741,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   page_terms_enabled: "1",
   page_history_enabled: "1",
   page_faq_enabled: "1",
+  page_analytics_enabled: "1",
+  admin_analytics_enabled: "1",
   community_moderation_enabled: "0",
   security_copy_protection_enabled: "1",
   security_screenshot_deterrence_enabled: "0",

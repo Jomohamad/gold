@@ -13,8 +13,13 @@ import {
  * Page visibility is a content concern and the Admin -> Pages screen is useless
  * to a manager if it 403s, but every other setting - maintenance mode, security
  * toggles, ad and ticker configuration - stays owner-only.
+ *
+ * `admin_analytics_enabled` is included for the same reason: it is a
+ * section-visibility switch on that screen, and it can only stop the collection
+ * of analytics. It cannot expose data, because reading the analytics overview
+ * keeps its own owner/admin check.
  */
-const MANAGER_WRITABLE_SETTING = /^page_[a-z0-9_]+_enabled$/;
+const MANAGER_WRITABLE_SETTING = /^(page_[a-z0-9_]+_enabled|admin_analytics_enabled)$/;
 
 function isManagerWritable(key: string): boolean {
   return MANAGER_WRITABLE_SETTING.test(key);

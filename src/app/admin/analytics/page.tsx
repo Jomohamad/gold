@@ -1,11 +1,34 @@
 "use client";
 
-import { BarChart3 } from "lucide-react";
+import { BarChart3, ShieldOff } from "lucide-react";
 import AdminAnalyticsPanel from "./analytics-panel";
 import { useLanguage } from "@/contexts/language-context";
+import { useGoldPrices } from "@/hooks/use-gold";
+import Link from "next/link";
 
 export default function AdminAnalyticsPage() {
   const { lang } = useLanguage();
+  const { data } = useGoldPrices();
+  const disabled = (data?.settings?.admin_analytics_enabled ?? "1") === "0";
+
+  if (disabled) {
+    return (
+      <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/50 bg-card/40 py-20 text-center">
+        <ShieldOff className="size-10 text-muted-foreground/50" />
+        <p className="text-lg font-semibold text-foreground">
+          {lang === "ar" ? "قسم التحليلات معطّل" : "Analytics is disabled"}
+        </p>
+        <p className="max-w-md text-sm text-muted-foreground">
+          {lang === "ar"
+            ? "إحصائيات الزوار غير متاحة حاليًا. يمكنك تفعيلها من إدارة الصفحات."
+            : "Visitor analytics is currently unavailable. You can enable it from Pages management."}
+        </p>
+        <Link href="/admin/pages" className="text-sm font-medium text-[#FBBF24] hover:underline">
+          {lang === "ar" ? "إدارة الصفحات" : "Pages management"}
+        </Link>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6">
@@ -19,7 +42,7 @@ export default function AdminAnalyticsPage() {
           </h1>
           <p className="text-sm text-muted-foreground">
             {lang === "ar"
-              ? "بيانات فعلية من أحداث التتبع المسجلة في قاعدة البيانات"
+              ? "بيانات فعلية من أحداث مسجلة في قاعدة البيانات"
               : "Real figures from events recorded in the database"}
           </p>
         </div>

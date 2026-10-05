@@ -116,6 +116,22 @@ function getSession(): { session: StoredSession; isNew: boolean } {
 /** Only the first event of a new session reports `isNew`, so callers can fire session_start. */
 let lastReportedSessionKey: string | null = null;
 
+/**
+ * The existing pseudonymous device id, or an empty string when storage is
+ * unavailable. Reused by the forum view counter so the site keeps exactly one
+ * visitor identifier instead of a second one.
+ */
+export function getVisitorKey(): string {
+  if (typeof window === "undefined") return "";
+  try {
+    const stored = readStoredSession();
+    if (stored) return stored.anonId;
+  } catch {
+    /* ignore malformed storage */
+  }
+  return getSession().session.anonId;
+}
+
 export function trackEvent(input: AnalyticsEventInput): void {
   if (typeof window === "undefined") return;
 
