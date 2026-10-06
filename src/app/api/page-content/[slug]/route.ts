@@ -21,9 +21,10 @@ export async function GET(_request: NextRequest, context: { params: Promise<{ sl
     const fields = await resolvePageContent(slug);
     return NextResponse.json({
       slug,
-      fields: fields?.map(({ id, group, ar, en, edited, multiline }) => ({
+      fields: fields?.map(({ id, group, label, ar, en, edited, multiline }) => ({
         id,
         group,
+        label,
         ar,
         en,
         edited,

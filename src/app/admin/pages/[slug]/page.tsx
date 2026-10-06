@@ -115,7 +115,7 @@ export default function AdminPageContentEditor() {
         fields.map((f) => [f.id, { ar: draft[f.id]?.ar ?? f.ar, en: draft[f.id]?.en ?? f.en }])
       );
 
-      const data = (await api.put(`/api/admin/page-content/${slug}`, { values })).data as {
+      const data = (await api.put(`/admin/page-content/${slug}`, { values })).data as {
         error?: string;
         fields?: Field[];
       };
