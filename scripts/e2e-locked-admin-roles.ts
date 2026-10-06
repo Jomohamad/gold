@@ -235,14 +235,14 @@ async function main() {
   check("S13b mod token works after expiry", (await emulateRequirePermission(modTok, "announcements")) === 200);
 
   // S14 — Moderator changes own password -> own nonce rotates, old token dies
-  const pw = await changeModeratorPassword(MOD_EMAIL, MOD_NEW);
+  const pw = await changeModeratorPassword(MOD_EMAIL, MOD_EMAIL, MOD_NEW);
   check("S14a change password ok", pw.ok === true);
   check("S14b new password login", (await checkAdminCredentials(MOD_EMAIL, MOD_NEW)) === "moderator");
   check("S14c old password rejected", (await checkAdminCredentials(MOD_EMAIL, MOD_PASS)) === null);
   check("S14d old token revoked (nonce rotated)", (await emulateRequirePermission(modTok, "announcements")) === 401);
   const modTok2 = generateToken(MOD_EMAIL, "moderator", await getAdminSessionNonce(MOD_EMAIL));
   check("S14e new session works", (await emulateRequirePermission(modTok2, "announcements")) === 200);
-  await changeModeratorPassword(MOD_EMAIL, MOD_PASS);
+  await changeModeratorPassword(MOD_EMAIL, MOD_EMAIL, MOD_PASS);
   check("S14f revert password", (await checkAdminCredentials(MOD_EMAIL, MOD_PASS)) === "moderator");
 
   // S15 — Settings permission gate
@@ -347,15 +347,43 @@ async function main() {
 
   // S21 — Owner change-password rotates the global nonce (all sessions die)
   check("S21a owner current password ok", (await checkAdminCredentials(OWNER_EMAIL, OWNER_PASS)) === "owner");
-  await updateAdminPassword("E2E-LOCAL-STRONG-ADMIN-PASSWORD-456");
+  await updateAdminPassword(OWNER_EMAIL, "E2E-LOCAL-STRONG-ADMIN-PASSWORD-456");
   check("S21b owner old token revoked after change", (await emulateRequirePermission(ownerTok, "announcements")) === 401);
   check("S21c owner login with new password", (await checkAdminCredentials(OWNER_EMAIL, "E2E-LOCAL-STRONG-ADMIN-PASSWORD-456")) === "owner");
-  await updateAdminPassword(OWNER_PASS);
+  await updateAdminPassword(OWNER_EMAIL, OWNER_PASS);
   check("S21d owner restored to original password", (await checkAdminCredentials(OWNER_EMAIL, OWNER_PASS)) === "owner");
 
   // Invariants
   check("S22 permissionForAdminPath maps routes", permissionForAdminPath("/admin/faq") === "faq" && permissionForAdminPath("/admin/settings") === "settings");
   check("S23 hasPermission works", hasPermission(["announcements"], "announcements") === true && hasPermission(["announcements"], "news") === false);
+
+  // S24 — Owner resets/restores a moderator password (Owner -> lower staff).
+  const resetPw = await updateModerator(recreated.id, { password: "Mod-Reset-1234567890-zz" });
+  check("S24a owner resets moderator password", resetPw.ok === true);
+  check("S24b old moderator password rejected after owner reset", (await checkAdminCredentials(MOD_EMAIL, MOD_PASS)) === null);
+  check("S24c new moderator password login", (await checkAdminCredentials(MOD_EMAIL, "Mod-Reset-1234567890-zz")) === "moderator");
+  const restorePw = await updateModerator(recreated.id, { password: MOD_PASS });
+  check("S24d owner restores moderator password", restorePw.ok === true);
+
+  // S25 — A moderator must never steer a password mutation at the owner or at
+  // a colleague, even when calling the library functions directly (the exact
+  // "direct API / modified target / modified parameters" bypasses in the task).
+  const ownerViaDirect = await updateAdminPassword(MOD_EMAIL, "E2E-LOCAL-STRONG-ADMIN-PASSWORD-789");
+  check("S25a moderator direct call cannot overwrite owner password", ownerViaDirect.ok === false, "error=" + (ownerViaDirect.error ?? ""));
+  const ownerViaModPath = await changeModeratorPassword(MOD_EMAIL, OWNER_EMAIL, "Mod-Owner-1234567890-xx");
+  check("S25b moderator cannot change owner password through moderator path", ownerViaModPath.ok === false, "error=" + (ownerViaModPath.ok ? "" : ownerViaModPath.error ?? ""));
+  check("S25c owner password untouched by moderator attempts", (await checkAdminCredentials(OWNER_EMAIL, OWNER_PASS)) === "owner");
+
+  const MOD2_EMAIL = "e2e.mod2.cli@example.com";
+  const secondCreated = await createModerator({ name: "E2E Mod 2", email: MOD2_EMAIL, password: "Mod2-1234567890-abc", permissions: ["news"] });
+  if (secondCreated.ok && secondCreated.id !== undefined) {
+    const crossPeer = await changeModeratorPassword(MOD_EMAIL, MOD2_EMAIL, "Mod2-1234567890-cba");
+    check("S25d moderator cannot change another moderator's password", crossPeer.ok === false, "error=" + (crossPeer.ok ? "" : crossPeer.error ?? ""));
+    await deleteModerator(secondCreated.id);
+  } else {
+    console.log("  FAIL  S25d setup (second moderator)");
+    failed += 1;
+  }
 
   console.log("\n" + (failed === 0 ? "ALL CHECKS PASSED" : `${failed} CHECK(S) FAILED`) + ` (passed=${passed} failed=${failed})`);
   process.exitCode = failed === 0 ? 0 : 1;

@@ -55,13 +55,20 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // The target is always the authenticated account itself: the actor email
+    // comes from the verified session, never from the request body, and the
+    // library functions re-check the actor's role server-side so a moderator
+    // can never steer this endpoint at the owner or another colleague.
     if (role === "moderator") {
-      const changed = await changeModeratorPassword(email, newPassword);
+      const changed = await changeModeratorPassword(email, email, newPassword);
       if (!changed.ok) {
         return NextResponse.json({ error: changed.error }, { status: 400 });
       }
     } else {
-      await updateAdminPassword(newPassword);
+      const changed = await updateAdminPassword(email, newPassword);
+      if (!changed.ok) {
+        return NextResponse.json({ error: changed.error }, { status: 403 });
+      }
     }
 
     return NextResponse.json({

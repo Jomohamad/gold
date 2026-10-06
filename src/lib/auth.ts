@@ -159,10 +159,27 @@ export async function checkAdminCredentials(
 /**
  * Persists a new OWNER password as a salted hash and rotates the token nonce so
  * every previously-issued session (both Owner and Moderator) is revoked.
+ *
+ * The OWNER password is only ever changed by the OWNER account itself. The
+ * caller must supply the authenticated actor's email; if that address does not
+ * resolve to the owner role the change is refused, so no moderator (or any
+ * future route that reaches this helper) can overwrite the main admin password.
  */
-export async function updateAdminPassword(newPassword: string): Promise<void> {
+export async function updateAdminPassword(
+  actorEmail: string,
+  newPassword: string
+): Promise<{ ok: boolean; error?: string }> {
+  const actorRole = await resolveRoleForEmail(actorEmail);
+  if (actorRole !== "owner") {
+    return {
+      ok: false,
+      error: "Only the owner can change the owner password.",
+    };
+  }
+
   await setSetting("admin_password_hash", hashPassword(newPassword));
   await setSetting("security_token_nonce", generateNonce());
+  return { ok: true };
 }
 
 export function getAdminEmail(): string {

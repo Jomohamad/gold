@@ -1,5 +1,6 @@
 import { deleteSetting, ensureInitialized, getDb, getSetting, setSetting } from "./db";
 import { generateNonce, hashPassword, validatePasswordStrength } from "./password";
+import { roleForEmail } from "./auth";
 import { INSECURE_DEFAULTS } from "./env";
 import {
   ALL_ADMIN_PERMISSIONS,
@@ -251,6 +252,12 @@ export async function updateModerator(id: number, patch: ModeratorPatch): Promis
     args.push(patch.suspension_expires_at ? String(patch.suspension_expires_at) : null);
   }
   if (patch.password !== undefined) {
+    // The owner account is never a moderator row, but a legacy migration could
+    // have stored the owner address in this table. Refuse to reset it here so no
+    // password operation can ever overwrite the main admin account.
+    if (roleForEmail(existing.email) === "owner") {
+      return { ok: false, error: "The owner password cannot be reset through this path." };
+    }
     const strength = validatePasswordStrength(patch.password);
     if (!strength.ok) return { ok: false, error: strength.error as string };
     updates.push("password_hash = ?", "nonce = ?");
@@ -298,13 +305,30 @@ export async function recordModeratorLogin(email: string): Promise<void> {
 /**
  * Applies a moderator's own new password and rotates THAT account's nonce, so
  * its other sessions stop working without touching the owner or other staff.
+ *
+ * Server-side target rules:
+ * - The target must be a moderator row; the OWNER password can never be
+ *   changed, reset or overwritten through this path.
+ * - The caller must either be the target account itself (lower-tier staff can
+ *   change only their own password) or the OWNER (who may reset any moderator).
+ * Every other combination - in particular one moderator targeting a colleague
+ * or the owner - is refused here, not just in the calling route.
  */
 export async function changeModeratorPassword(
-  email: string,
+  actorEmail: string,
+  targetEmail: string,
   newPassword: string
 ): Promise<ModeratorResult> {
   const strength = validatePasswordStrength(newPassword);
   if (!strength.ok) return { ok: false, error: strength.error as string };
+
+  const actorRole = roleForEmail(actorEmail);
+  if (roleForEmail(targetEmail) === "owner") {
+    return { ok: false, error: "The owner password cannot be changed through this path." };
+  }
+  if (actorRole !== "owner" && normalizeEmail(actorEmail) !== normalizeEmail(targetEmail)) {
+    return { ok: false, error: "You can only change your own password." };
+  }
 
   await ensureInitialized();
   const db = getDb();
@@ -312,7 +336,7 @@ export async function changeModeratorPassword(
     `UPDATE moderators
      SET password_hash = ?, nonce = ?, updated_at = datetime('now')
      WHERE email = ?`,
-    [hashPassword(newPassword), generateNonce(), normalizeEmail(email)] as never[]
+    [hashPassword(newPassword), generateNonce(), normalizeEmail(targetEmail)] as never[]
   );
   if (Number(result.rowsAffected) === 0) {
     return { ok: false, error: "Moderator not found." };
