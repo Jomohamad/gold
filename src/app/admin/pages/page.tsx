@@ -11,6 +11,7 @@ import { PUBLIC_PAGES, ADMIN_SECTIONS, type PageDef } from "@/lib/pages";
 import { getContentPage } from "@/lib/page-content";
 import { useAdminSettings } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+import api from "@/lib/api";
 
 interface PageContentSummary {
   slug: string;
@@ -53,9 +54,10 @@ export default function AdminPagesPage() {
   // whether a page still uses its shipped text or has saved changes.
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/admin/page-content", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: { pages?: PageContentSummary[] } | null) => {
+    api
+      .get<{ pages?: PageContentSummary[] }>("/admin/page-content")
+      .then((r) => r.data)
+      .then((data) => {
         if (!cancelled && data?.pages) setContentStatus(data.pages);
       })
       .catch(() => {

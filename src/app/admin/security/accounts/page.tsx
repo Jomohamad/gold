@@ -8,11 +8,18 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/contexts/language-context";
+import api from "@/lib/api";
 
 interface AccountState {
   ownerEmail: string;
   secondAdmin: { email: string; configured: boolean; disabled?: boolean };
   source: "database" | "environment" | "none";
+}
+
+/** Pulls the safe error message the API sent, falling back to the HTTP status. */
+function apiErrorMessage(error: unknown): string {
+  const err = error as { response?: { data?: { error?: string } }; message?: string };
+  return err.response?.data?.error || err.message || "Request failed";
 }
 
 /**
@@ -35,10 +42,11 @@ export default function AdminAccountsPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/admin/accounts", { cache: "no-store" })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((data: AccountState | null) => {
-        if (cancelled || !data) return;
+    api
+      .get<AccountState>("/admin/accounts")
+      .then((r) => r.data)
+      .then((data) => {
+        if (cancelled) return;
         setState(data);
         setEmail(data.secondAdmin.email || "");
       })
@@ -55,18 +63,13 @@ export default function AdminAccountsPage() {
     e.preventDefault();
     setSaving(true);
     try {
-      const res = await fetch("/api/admin/accounts", {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, password }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        secondAdmin?: { email: string; configured: boolean };
-        source?: AccountState["source"];
-      };
-
-      if (!res.ok) throw new Error(data?.error || res.statusText);
+      const data = (
+        await api.put<{
+          message?: string;
+          secondAdmin?: { email: string; configured: boolean };
+          source?: AccountState["source"];
+        }>("/admin/accounts", { email, password })
+      ).data;
 
       setState((prev) =>
         prev
@@ -80,7 +83,7 @@ export default function AdminAccountsPage() {
       setPassword("");
       toast.success(t("admin.accounts.saved"));
     } catch (error) {
-      toast.error(`${t("admin.accounts.saveFailed")} ${(error as Error).message}`.trim());
+      toast.error(`${t("admin.accounts.saveFailed")} ${apiErrorMessage(error)}`.trim());
     } finally {
       setSaving(false);
     }
@@ -94,13 +97,14 @@ export default function AdminAccountsPage() {
     if (!window.confirm(t("admin.accounts.removeConfirm"))) return;
     setRemoving(true);
     try {
-      const res = await fetch("/api/admin/accounts", { method: "DELETE" });
-      const data = (await res.json().catch(() => ({}))) as {
-        error?: string;
-        secondAdmin?: { email: string; configured: boolean };
-        source?: AccountState["source"];
-      };
-      if (!res.ok) throw new Error(data?.error || res.statusText);
+      const data = (
+        await api.delete<{
+          message?: string;
+          secondAdmin?: { email: string; configured: boolean };
+          source?: AccountState["source"];
+        }>("/admin/accounts")
+      ).data;
+      if (!data) throw new Error("No response");
 
       setState((prev) =>
         prev
@@ -115,7 +119,7 @@ export default function AdminAccountsPage() {
       setPassword("");
       toast.success(t("admin.accounts.removed"));
     } catch (error) {
-      toast.error(`${t("admin.accounts.removeFailed")} ${(error as Error).message}`.trim());
+      toast.error(`${t("admin.accounts.removeFailed")} ${apiErrorMessage(error)}`.trim());
     } finally {
       setRemoving(false);
     }

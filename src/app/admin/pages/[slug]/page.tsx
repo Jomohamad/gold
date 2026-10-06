@@ -13,6 +13,7 @@ import { getContentPage } from "@/lib/page-content";
 import { pageEnabled } from "@/lib/pages";
 import { useAdminSettings } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+import api from "@/lib/api";
 import type { Language } from "@/types";
 
 interface Field {
@@ -27,6 +28,12 @@ interface Field {
 
 const TEXTAREA_CLASS =
   "w-full rounded-lg border border-input bg-background/50 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-input/30";
+
+/** Pulls the safe error message the API sent, falling back to the HTTP status. */
+function apiErrorMessage(error: unknown): string {
+  const err = error as { response?: { data?: { error?: string } }; message?: string };
+  return err.response?.data?.error || err.message || "Request failed";
+}
 
 export default function AdminPageContentEditor() {
   const params = useParams<{ slug: string }>();
@@ -108,16 +115,10 @@ export default function AdminPageContentEditor() {
         fields.map((f) => [f.id, { ar: draft[f.id]?.ar ?? f.ar, en: draft[f.id]?.en ?? f.en }])
       );
 
-      const res = await fetch(`/api/admin/page-content/${slug}`, {
-        method: "PUT",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ values }),
-      });
-      const data = (await res.json().catch(() => ({}))) as {
+      const data = (await api.put(`/api/admin/page-content/${slug}`, { values })).data as {
         error?: string;
         fields?: Field[];
       };
-      if (!res.ok) throw new Error(data?.error || res.statusText);
 
       // Re-read from the server response when present so the screen shows what
       // was actually persisted, including any normalisation the API applied.
@@ -127,7 +128,7 @@ export default function AdminPageContentEditor() {
       setLoadedFor(slug);
       toast.success(t("admin.pages.content.saved"));
     } catch (error) {
-      toast.error(`${t("admin.pages.content.saveFailed")} ${(error as Error).message}`.trim());
+      toast.error(`${t("admin.pages.content.saveFailed")} ${apiErrorMessage(error)}`.trim());
     } finally {
       setSaving(false);
     }
