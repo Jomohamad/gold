@@ -58,6 +58,20 @@ export function getDb(): LibsqlClient {
   return db;
 }
 
+/** Adds a missing column to an existing SQLite table. Safe to re-run. */
+async function ensureColumn(
+  db: LibsqlClient,
+  table: string,
+  column: string,
+  ddl: string
+): Promise<void> {
+  const info = await db.execute(`PRAGMA table_info(${table})`);
+  const exists = info.rows.some((row: AnyRecord) => row.name === column);
+  if (!exists) {
+    await db.execute(`ALTER TABLE ${table} ADD COLUMN ${ddl}`);
+  }
+}
+
 export async function initDb(): Promise<void> {
   const db = getDb();
 
@@ -373,6 +387,30 @@ export async function initDb(): Promise<void> {
   // One account per address. `users.email` is only ever stored lowercase.
   await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email ON users(email)");
 
+  // Additive membership-state columns for the Admin -> Users screen. Existing
+  // rows stay 'active', so this never touches a live account.
+  await ensureColumn(db, "users", "status", "status TEXT NOT NULL DEFAULT 'active'");
+  await ensureColumn(db, "users", "suspension_reason", "suspension_reason TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(db, "users", "suspension_expires_at", "suspension_expires_at TEXT");
+  await ensureColumn(db, "users", "last_login_at", "last_login_at TEXT");
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS moderators (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    permissions_json TEXT NOT NULL DEFAULT '[]',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    status TEXT NOT NULL DEFAULT 'active',
+    suspension_reason TEXT NOT NULL DEFAULT '',
+    suspension_expires_at TEXT,
+    nonce TEXT NOT NULL DEFAULT '',
+    last_login_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_moderators_email ON moderators(email)");
+
   await db.execute(`CREATE TABLE IF NOT EXISTS post_comments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     post_id INTEGER NOT NULL,
@@ -478,19 +516,6 @@ export async function deleteSetting(key: string): Promise<void> {
   const db = getDb();
   await ensureInitialized();
   await db.execute("DELETE FROM settings WHERE key = ?", [key]);
-}
-
-export async function getSecurityNonce(): Promise<string> {
-  return (await getSetting("security_token_nonce")) ?? "";
-}
-
-/**
- * Session nonce for the second admin account. It is deliberately separate from
- * the owner's `security_token_nonce` so changing one account's password
- * revokes only that account's sessions.
- */
-export async function getAdminSecondNonce(): Promise<string> {
-  return (await getSetting("admin_second_nonce")) ?? "";
 }
 
 /* ------------------------------------------------------------------ */
@@ -894,6 +919,16 @@ export async function seedDefaultData(): Promise<void> {
 
   await ensureSections();
   await ensureSettings();
+
+  // Convert the legacy single "second admin" (settings/env based) into the
+  // moderators table once. Uses a dynamic import so `moderators.ts` can import
+  // this module freely without a load-time cycle.
+  try {
+    const { migrateLegacyAdminAccounts } = await import("./moderators");
+    await migrateLegacyAdminAccounts();
+  } catch (error) {
+    console.error("[db] second-admin migration failed (non-fatal):", error);
+  }
 
   const existing = await db.execute(
     "SELECT COUNT(*) as count FROM gold_prices"

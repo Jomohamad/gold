@@ -8,7 +8,7 @@ import { getDb, ensureInitialized } from "./db";
  * and whether it succeeded. Passwords and tokens are never stored.
  */
 
-export type AdminRoleName = "owner" | "admin";
+export type AdminRoleName = "owner" | "moderator";
 
 export interface AdminLoginAttempt {
   email: string;

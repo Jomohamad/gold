@@ -51,7 +51,6 @@ api.interceptors.response.use(
           } else {
             window.location.replace(LOGIN_PATH);
           }
-          localStorage.removeItem("admin_role");
         }
       }
     } else if (error.request) {

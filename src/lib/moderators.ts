@@ -1,0 +1,406 @@
+import { deleteSetting, ensureInitialized, getDb, getSetting, setSetting } from "./db";
+import { generateNonce, hashPassword, validatePasswordStrength } from "./password";
+import { INSECURE_DEFAULTS } from "./env";
+import {
+  ALL_ADMIN_PERMISSIONS,
+  parseModeratorPermissions,
+  type AdminPermission,
+} from "./admin-permissions";
+
+/**
+ * Moderator accounts.
+ *
+ * Moderators are the panel's second-tier accounts: the Owner grants each one a
+ * subset of `AdminPermission`. Every moderator is stored here (NOT as a member
+ * in `users`, so the two systems can never collide). The Owner account is never
+ * stored in a table - it is always the `ADMIN_EMAIL` environment account, so no
+ * database row can ever take ownership away.
+ *
+ * Passwords are salted scrypt hashes (`./password`), never plain text. Each
+ * moderator has its own session `nonce`, so a password reset revokes just that
+ * account's sessions.
+ */
+
+export type ModeratorStatus = "active" | "suspended" | "disabled";
+
+export interface ModeratorRow {
+  id: number;
+  name: string;
+  email: string;
+  password_hash: string;
+  permissions_json: string;
+  is_active: number;
+  status: ModeratorStatus;
+  suspension_reason: string;
+  suspension_expires_at: string | null;
+  nonce: string;
+  last_login_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+/** Moderator data that may be returned to clients. Never includes the hash. */
+export interface PublicModerator {
+  id: number;
+  name: string;
+  email: string;
+  permissions: AdminPermission[];
+  is_active: number;
+  status: ModeratorStatus;
+  suspension_reason: string;
+  suspension_expires_at: string | null;
+  last_login_at: string | null;
+  created_at: string;
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+function isUniqueViolation(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /UNIQUE constraint failed|SQLITE_CONSTRAINT_UNIQUE/i.test(message);
+}
+
+/** A moderator cannot sign in when disabled/permanently suspended (or past a suspension expiry). */
+export function moderatorIsBlocked(row: {
+  is_active: number;
+  status: string;
+  suspension_expires_at: string | null;
+}): boolean {
+  if (Number(row.is_active) !== 1) return true;
+  if (row.status === "disabled") return true;
+  if (row.status === "suspended") {
+    const expiresAt = row.suspension_expires_at;
+    if (!expiresAt) return true;
+    const time = new Date(expiresAt).getTime();
+    if (Number.isNaN(time)) return true;
+    return time > Date.now();
+  }
+  return false;
+}
+
+function rowToModerator(row: Record<string, unknown>): ModeratorRow {
+  return {
+    id: Number(row.id),
+    name: String(row.name ?? ""),
+    email: String(row.email ?? ""),
+    password_hash: String(row.password_hash ?? ""),
+    permissions_json: String(row.permissions_json ?? "[]"),
+    is_active: Number(row.is_active ?? 1),
+    status: (["active", "suspended", "disabled"].includes(String(row.status))
+      ? String(row.status)
+      : "active") as ModeratorStatus,
+    suspension_reason: String(row.suspension_reason ?? ""),
+    suspension_expires_at: row.suspension_expires_at ? String(row.suspension_expires_at) : null,
+    nonce: String(row.nonce ?? ""),
+    last_login_at: row.last_login_at ? String(row.last_login_at) : null,
+    created_at: String(row.created_at ?? ""),
+    updated_at: String(row.updated_at ?? ""),
+  };
+}
+
+function toPublicModerator(row: ModeratorRow): PublicModerator {
+  return {
+    id: row.id,
+    name: row.name,
+    email: row.email,
+    permissions: parseModeratorPermissions(row.permissions_json),
+    is_active: row.is_active,
+    status: row.status,
+    suspension_reason: row.suspension_reason,
+    suspension_expires_at: row.suspension_expires_at,
+    last_login_at: row.last_login_at,
+    created_at: row.created_at,
+  };
+}
+
+export async function findModeratorByEmail(email: string): Promise<ModeratorRow | null> {
+  await ensureInitialized();
+  const db = getDb();
+  const result = await db.execute("SELECT * FROM moderators WHERE email = ?", [normalizeEmail(email)]);
+  const row = result.rows[0] as Record<string, unknown> | undefined;
+  return row ? rowToModerator(row) : null;
+}
+
+export async function getModeratorNonceByEmail(email: string): Promise<string> {
+  const mod = await findModeratorByEmail(email);
+  return mod?.nonce ?? "";
+}
+
+export async function listModerators(): Promise<PublicModerator[]> {
+  await ensureInitialized();
+  const db = getDb();
+  const result = await db.execute(
+    `SELECT id, name, email, permissions_json, is_active, status, suspension_reason,
+            suspension_expires_at, last_login_at, created_at
+     FROM moderators ORDER BY id ASC`
+  );
+  return (result.rows as Record<string, unknown>[]).map((row) =>
+    toPublicModerator(rowToModerator(row))
+  );
+}
+
+export type ModeratorResult = { ok: true; id?: number } | { ok: false; error: string };
+
+export async function createModerator(input: {
+  name: string;
+  email: string;
+  password: string;
+  permissions: AdminPermission[];
+}): Promise<ModeratorResult> {
+  const email = normalizeEmail(input.email);
+  if (!EMAIL_RE.test(email)) {
+    return { ok: false, error: "A valid email address is required." };
+  }
+  const name = input.name.trim().slice(0, 80);
+  if (!name) {
+    return { ok: false, error: "A name is required." };
+  }
+  const ownerEmail = process.env.ADMIN_EMAIL;
+  if (ownerEmail && email === normalizeEmail(ownerEmail)) {
+    return { ok: false, error: "This is the owner account; choose a different address." };
+  }
+  const strength = validatePasswordStrength(input.password);
+  if (!strength.ok) return { ok: false, error: strength.error as string };
+
+  if (await findModeratorByEmail(email)) {
+    return { ok: false, error: "A moderator with this email already exists." };
+  }
+
+  const permissions = dedupePermissions(input.permissions);
+
+  await ensureInitialized();
+  const db = getDb();
+  try {
+    const result = await db.execute(
+      `INSERT INTO moderators
+         (name, email, password_hash, permissions_json, is_active, status, nonce, created_at, updated_at)
+       VALUES (?, ?, ?, ?, 1, 'active', ?, datetime('now'), datetime('now'))`,
+      [name, email, hashPassword(input.password), JSON.stringify(permissions), generateNonce()]
+    );
+    return { ok: true, id: Number(result.lastInsertRowid) };
+  } catch (error) {
+    if (isUniqueViolation(error)) {
+      return { ok: false, error: "A moderator with this email already exists." };
+    }
+    throw error;
+  }
+}
+
+export type ModeratorPatch = {
+  name?: string;
+  email?: string;
+  permissions?: AdminPermission[];
+  status?: ModeratorStatus;
+  suspension_reason?: string;
+  suspension_expires_at?: string | null;
+  password?: string;
+};
+
+export async function updateModerator(id: number, patch: ModeratorPatch): Promise<ModeratorResult> {
+  await ensureInitialized();
+  const db = getDb();
+
+  const existing = await findModeratorById(id);
+  if (!existing) return { ok: false, error: "Moderator not found." };
+
+  const updates: string[] = [];
+  const args: unknown[] = [];
+
+  if (patch.name !== undefined) {
+    const name = patch.name.trim().slice(0, 80);
+    if (!name) return { ok: false, error: "A name is required." };
+    updates.push("name = ?");
+    args.push(name);
+  }
+  if (patch.email !== undefined) {
+    const email = normalizeEmail(patch.email);
+    if (!EMAIL_RE.test(email)) return { ok: false, error: "A valid email address is required." };
+    const ownerEmail = process.env.ADMIN_EMAIL;
+    if (ownerEmail && email === normalizeEmail(ownerEmail)) {
+      return { ok: false, error: "This is the owner account; choose a different address." };
+    }
+    const clash = await findModeratorByEmail(email);
+    if (clash && clash.id !== id) {
+      return { ok: false, error: "A moderator with this email already exists." };
+    }
+    updates.push("email = ?");
+    args.push(email);
+  }
+  if (patch.permissions !== undefined) {
+    updates.push("permissions_json = ?");
+    args.push(JSON.stringify(dedupePermissions(patch.permissions)));
+  }
+  if (patch.status !== undefined) {
+    const status = patch.status;
+    if (!["active", "suspended", "disabled"].includes(status)) {
+      return { ok: false, error: "Invalid status." };
+    }
+    updates.push("status = ?", "is_active = ?");
+    args.push(status, status === "disabled" ? 0 : 1);
+  }
+  if (patch.suspension_reason !== undefined) {
+    updates.push("suspension_reason = ?");
+    args.push(String(patch.suspension_reason || "").slice(0, 500));
+  }
+  if (patch.suspension_expires_at !== undefined) {
+    updates.push("suspension_expires_at = ?");
+    args.push(patch.suspension_expires_at ? String(patch.suspension_expires_at) : null);
+  }
+  if (patch.password !== undefined) {
+    const strength = validatePasswordStrength(patch.password);
+    if (!strength.ok) return { ok: false, error: strength.error as string };
+    updates.push("password_hash = ?", "nonce = ?");
+    args.push(hashPassword(patch.password), generateNonce());
+  }
+
+  if (updates.length === 0) return { ok: true, id };
+  updates.push("updated_at = datetime('now')");
+  args.push(id);
+
+  await db.execute(`UPDATE moderators SET ${updates.join(", ")} WHERE id = ?`, args as never[]);
+  return { ok: true, id };
+}
+
+async function findModeratorById(id: number): Promise<ModeratorRow | null> {
+  await ensureInitialized();
+  const db = getDb();
+  const result = await db.execute("SELECT * FROM moderators WHERE id = ?", [id]);
+  const row = result.rows[0] as Record<string, unknown> | undefined;
+  return row ? rowToModerator(row) : null;
+}
+
+/** Removes a moderator row entirely. Their token stops resolving immediately. */
+export async function deleteModerator(id: number): Promise<ModeratorResult> {
+  await ensureInitialized();
+  const db = getDb();
+  await db.execute("DELETE FROM moderators WHERE id = ?", [id]);
+  return { ok: true, id };
+}
+
+/** Records a successful moderator sign-in (best effort). */
+export async function recordModeratorLogin(email: string): Promise<void> {
+  try {
+    await ensureInitialized();
+    const db = getDb();
+    await db.execute(
+      "UPDATE moderators SET last_login_at = datetime('now'), updated_at = datetime('now') WHERE email = ?",
+      [normalizeEmail(email)]
+    );
+  } catch {
+    // A login that succeeds must not fail because a timestamp could not be set.
+  }
+}
+
+/**
+ * Applies a moderator's own new password and rotates THAT account's nonce, so
+ * its other sessions stop working without touching the owner or other staff.
+ */
+export async function changeModeratorPassword(
+  email: string,
+  newPassword: string
+): Promise<ModeratorResult> {
+  const strength = validatePasswordStrength(newPassword);
+  if (!strength.ok) return { ok: false, error: strength.error as string };
+
+  await ensureInitialized();
+  const db = getDb();
+  const result = await db.execute(
+    `UPDATE moderators
+     SET password_hash = ?, nonce = ?, updated_at = datetime('now')
+     WHERE email = ?`,
+    [hashPassword(newPassword), generateNonce(), normalizeEmail(email)] as never[]
+  );
+  if (Number(result.rowsAffected) === 0) {
+    return { ok: false, error: "Moderator not found." };
+  }
+  return { ok: true };
+}
+
+function dedupePermissions(permissions: AdminPermission[]): AdminPermission[] {
+  const seen = new Set<string>();
+  const result: AdminPermission[] = [];
+  for (const permission of permissions) {
+    if (ALL_ADMIN_PERMISSIONS.includes(permission) && !seen.has(permission)) {
+      seen.add(permission);
+      result.push(permission);
+    }
+  }
+  return result;
+}
+
+/**
+ * One-time migration: converts the legacy single "second admin" account (stored
+ * in `settings` under `admin_second_*`, or configured through the optional
+ * `ADMIN_SECOND_EMAIL`/`ADMIN_SECOND_PASSWORD` environment variables) into a
+ * modern moderator row with full permissions. Idempotent: runs once per
+ * database (skips when moderators already exist) and deletes the legacy keys so
+ * it can never re-run or re-enable a removed manager.
+ */
+export async function migrateLegacyAdminAccounts(): Promise<void> {
+  await ensureInitialized();
+  const db = getDb();
+
+  const countResult = await db.execute("SELECT COUNT(*) AS c FROM moderators");
+  if (Number((countResult.rows[0] as Record<string, unknown> | undefined)?.c ?? 0) > 0) return;
+
+  // A removed manager must never come back, either from settings or from env.
+  if ((await getSetting("admin_second_disabled")) === "1") return;
+
+  const storedEmail = await getSetting("admin_second_email");
+  const storedHash = await getSetting("admin_second_password_hash");
+  const legacyNonce = await getSetting("admin_second_nonce");
+
+  if (storedEmail && storedHash) {
+    await insertLegacyManager(storedEmail, storedHash, legacyNonce || undefined);
+    await cleanupLegacyKeys();
+    return;
+  }
+
+  // Optional environment fallback, only when no manager was ever saved.
+  const envEmail = process.env.ADMIN_SECOND_EMAIL;
+  const envPassword = process.env.ADMIN_SECOND_PASSWORD;
+  const ownerEmail = process.env.ADMIN_EMAIL;
+  if (
+    envEmail &&
+    envPassword &&
+    (!ownerEmail || envEmail.trim().toLowerCase() !== ownerEmail.trim().toLowerCase()) &&
+    envPassword !== INSECURE_DEFAULTS.ADMIN_SECOND_PASSWORD &&
+    validatePasswordStrength(envPassword).ok
+  ) {
+    await insertLegacyManager(envEmail.trim().toLowerCase(), hashPassword(envPassword), legacyNonce || undefined);
+  }
+
+  await cleanupLegacyKeys();
+}
+
+async function insertLegacyManager(
+  email: string,
+  passwordHash: string,
+  nonce: string | undefined
+): Promise<void> {
+  const db = getDb();
+  await db.execute(
+    `INSERT INTO moderators
+       (name, email, password_hash, permissions_json, is_active, status, nonce, created_at, updated_at)
+     VALUES (?, ?, ?, ?, 1, 'active', ?, datetime('now'), datetime('now'))`,
+    [
+      "Manager",
+      email,
+      passwordHash,
+      JSON.stringify([...ALL_ADMIN_PERMISSIONS]),
+      nonce || generateNonce(),
+    ]
+  );
+}
+
+async function cleanupLegacyKeys(): Promise<void> {
+  await deleteSetting("admin_second_email");
+  await deleteSetting("admin_second_password_hash");
+  await deleteSetting("admin_second_nonce");
+  // Keep the disabled marker meaningful: a manager removed later is still gone.
+  await setSetting("admin_second_disabled", "1");
+}

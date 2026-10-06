@@ -40,7 +40,8 @@ async function main() {
   };
   const pass = (m: string) => console.log(`  ok   ${m}`);
 
-  const { checkAdminCredentials, generateToken } = await import("../src/lib/auth");
+  const { checkAdminCredentials, generateToken, getAdminSessionNonce } =
+    await import("../src/lib/auth");
   const { recordAdminLoginAttempt, listSecurityEvents, classifyDevice, classifyBrowser, classifyOs } =
     await import("../src/lib/audit");
   const { ensureInitialized } = await import("../src/lib/db");
@@ -63,7 +64,7 @@ async function main() {
 
   console.log("[creds] token issue + verify round trip");
   const { verifyToken } = await import("../src/lib/auth");
-  const nonce = await (await import("../src/lib/db")).getSecurityNonce();
+  const nonce = await getAdminSessionNonce(process.env.ADMIN_EMAIL!);
   const token = generateToken(process.env.ADMIN_EMAIL!, role!, nonce);
   const payload = verifyToken(token);
   console.log(`  payload=${JSON.stringify(payload)}`);

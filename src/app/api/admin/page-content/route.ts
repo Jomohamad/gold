@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authCheck, ensureDbInit } from "@/lib/admin-auth";
+import { requirePermission, ensureDbInit } from "@/lib/admin-auth";
 import { CONTENT_PAGES, resolvePageContent } from "@/lib/page-content";
 
 export const dynamic = "force-dynamic";
 
 /** Summary of every content-managed page, shown as the Admin → Pages list. */
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await requirePermission(request, "pages");
   if (authError) return authError;
 
   try {

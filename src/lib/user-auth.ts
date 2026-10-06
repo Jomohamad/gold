@@ -50,6 +50,47 @@ export interface PublicUser {
   created_at: string;
 }
 
+export type UserStatus = "active" | "suspended" | "disabled" | "deleted";
+
+/** Internal row shape carrying the membership-state fields used by admin gating. */
+interface UserRow {
+  id: number;
+  name: string;
+  email: string;
+  password_hash?: string;
+  is_active: number;
+  status: UserStatus;
+  suspension_reason: string;
+  suspension_expires_at: string | null;
+  last_login_at: string | null;
+  created_at: string;
+}
+
+/**
+ * Whether an account may keep using the site.
+ *
+ * - disabled / deleted: always blocked (soft delete keeps foreign keys intact).
+ * - suspended: blocked, UNLESS the suspension already expired (inactive set and
+ *   past) - an expired suspension is treated as automatically lifted.
+ * - is_active = 0: blocked regardless of status.
+ */
+export function userIsBlocked(row: {
+  is_active: number;
+  status: string;
+  suspension_expires_at: string | null;
+}): boolean {
+  if (Number(row.is_active) !== 1) return true;
+  if (row.status === "disabled" || row.status === "deleted") return true;
+  if (row.status === "suspended") {
+    const expiresAt = row.suspension_expires_at;
+    if (!expiresAt) return true;
+    const time = new Date(expiresAt).getTime();
+    if (Number.isNaN(time)) return true;
+    return time > Date.now();
+  }
+  return false;
+}
+
 interface UserTokenPayload {
   sub: number;
   aud: string;
@@ -132,11 +173,14 @@ export async function findUserById(id: number): Promise<PublicUser | null> {
   await ensureInitialized();
   const db = getDb();
   const result = await db.execute(
-    "SELECT id, name, email, created_at FROM users WHERE id = ? AND is_active = 1",
+    `SELECT id, name, email, is_active, status, suspension_reason, suspension_expires_at,
+            last_login_at, created_at
+     FROM users WHERE id = ?`,
     [id]
   );
   const row = result.rows[0] as Record<string, unknown> | undefined;
-  return row ? toPublicUser(row) : null;
+  if (!row || userIsBlocked(row as unknown as UserRow)) return null;
+  return toPublicUser(row);
 }
 
 export async function emailIsTaken(email: string, exceptUserId?: number): Promise<boolean> {
@@ -207,14 +251,29 @@ export async function authenticateUser(
   await ensureInitialized();
   const db = getDb();
   const result = await db.execute(
-    "SELECT id, name, email, password_hash, created_at FROM users WHERE email = ? AND is_active = 1",
+    `SELECT id, name, email, password_hash, is_active, status, suspension_reason,
+            suspension_expires_at, last_login_at, created_at
+     FROM users WHERE email = ?`,
     [normalizeEmail(email)]
   );
   const row = result.rows[0] as Record<string, unknown> | undefined;
   if (!row) return null;
+  if (userIsBlocked(row as unknown as UserRow)) return null;
 
   const stored = String(row.password_hash ?? "");
   if (!verifyPassword(password, stored)) return null;
+
+  // Touch the login timestamp so the Admin -> Users screen can show real
+  // engagement. Best effort: a failed write never fails a valid sign-in.
+  try {
+    await db.execute(
+      "UPDATE users SET last_login_at = datetime('now') WHERE id = ?",
+      [Number(row.id)] as never[]
+    );
+  } catch {
+    // Ignore.
+  }
+
   return toPublicUser(row);
 }
 

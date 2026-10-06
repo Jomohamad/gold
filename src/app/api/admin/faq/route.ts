@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authCheck, ensureDbInit } from "@/lib/admin-auth";
+import { requirePermission, ensureDbInit } from "@/lib/admin-auth";
 import {
   createFaqItem,
   deleteFaqItem,
@@ -48,14 +48,14 @@ function parseFaqInput(body: unknown, { requireQuestion }: { requireQuestion: bo
       category: normalizeFaqCategory(record.category),
       // Clamped so a crafted request cannot write an absurd ordering value.
       sort_order: Math.max(-100000, Math.min(100000, sortOrder)),
-      is_active: record.is_active === 0 || record.is_active === "0" ? 0 : 1,
+      is_active: record.is_active === false || record.is_active === 0 || record.is_active === "0" ? 0 : 1,
     },
   };
 }
 
 /** All entries, including disabled ones, plus the category list for the form. */
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await requirePermission(request, "faq");
   if (authError) return authError;
 
   try {
@@ -82,7 +82,7 @@ export async function GET(request: NextRequest) {
 
 /** Adds a new entry. */
 export async function POST(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await requirePermission(request, "faq");
   if (authError) return authError;
 
   try {
@@ -111,7 +111,7 @@ export async function POST(request: NextRequest) {
 
 /** Updates one entry, or the display order when `order` is supplied. */
 export async function PUT(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await requirePermission(request, "faq");
   if (authError) return authError;
 
   try {
@@ -157,7 +157,7 @@ export async function PUT(request: NextRequest) {
 
 /** Deletes one entry. */
 export async function DELETE(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await requirePermission(request, "faq");
   if (authError) return authError;
 
   try {

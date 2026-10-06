@@ -1,8 +1,7 @@
 import jwt from "jsonwebtoken";
-import { getSetting, setSetting, deleteSetting } from "./db";
-import { hashPassword, verifyPassword, generateNonce, validatePasswordStrength } from "./password";
+import { getSetting, setSetting } from "./db";
+import { hashPassword, verifyPassword, generateNonce } from "./password";
 import { safeEqual } from "./safe-compare";
-import { INSECURE_DEFAULTS } from "./env";
 
 const JWT_SECRET = process.env.JWT_SECRET || "";
 
@@ -16,17 +15,7 @@ if (!JWT_SECRET) {
 const JWT_ALGORITHM = "HS256" as const;
 const TOKEN_EXPIRY = "24h";
 
-export type AdminRole = "owner" | "admin";
-
-/** Settings keys holding the second admin account. */
-export const SECOND_ADMIN_EMAIL_KEY = "admin_second_email";
-export const SECOND_ADMIN_HASH_KEY = "admin_second_password_hash";
-/**
- * Set to "1" when the owner removes the manager. It also disables the optional
- * `ADMIN_SECOND_EMAIL`/`ADMIN_SECOND_PASSWORD` environment fallback, so removal
- * cannot be undone by environment variables that live outside the database.
- */
-export const SECOND_ADMIN_DISABLED_KEY = "admin_second_disabled";
+export type AdminRole = "owner" | "moderator";
 
 export interface JwtPayload {
   email: string;
@@ -42,28 +31,23 @@ const normalize = (email: string) => email.trim().toLowerCase();
  * Role of an email according to server-side configuration only.
  *
  * - OWNER: the account identified by ADMIN_EMAIL (the original account).
- * - ADMIN: the second account identified by ADMIN_SECOND_EMAIL.
+ * - MODERATOR: granted from the moderators table only; no environment variable
+ *   can ever mint a moderator role.
  * - null: unrecognized account.
  */
 export function roleForEmail(email: string): AdminRole | null {
   if (!email) return null;
   const ownerEmail = process.env.ADMIN_EMAIL;
-  const secondEmail = process.env.ADMIN_SECOND_EMAIL;
   const normalized = normalize(email);
   if (ownerEmail && normalized === normalize(ownerEmail)) return "owner";
-  if (secondEmail && normalized === normalize(secondEmail)) return "admin";
   return null;
 }
 
 /**
- * Role of an email including the second admin account saved in the database.
+ * Role of an email including the moderators table.
  *
- * The Owner creates and updates that account from Admin → Security, so the
- * stored `admin_second_email` is the authoritative source: resolving roles from
- * environment variables alone made a saved second admin unable to sign in.
- * A stored email takes precedence over the legacy `ADMIN_SECOND_EMAIL`, and the
- * OWNER is always resolved from `ADMIN_EMAIL` so a stored value can never take
- * over the owner account.
+ * The OWNER is always resolved from `ADMIN_EMAIL`, so no moderator row can ever
+ * take over the owner account; every other resolved account is a moderator.
  */
 export async function resolveRoleForEmail(email: string): Promise<AdminRole | null> {
   if (!email) return null;
@@ -72,21 +56,14 @@ export async function resolveRoleForEmail(email: string): Promise<AdminRole | nu
   if (ownerEmail && normalize(email) === normalize(ownerEmail)) return "owner";
 
   try {
-    const stored = await getSetting(SECOND_ADMIN_EMAIL_KEY);
-    if (stored) {
-      // A panel-managed account exists, so the database is authoritative and
-      // the optional environment fallback no longer applies: the env email must
-      // not keep admin access after the owner replaces or removes the manager.
-      return normalize(email) === normalize(stored) ? "admin" : null;
-    }
-
-    const disabled = await getSetting(SECOND_ADMIN_DISABLED_KEY);
-    if (disabled === "1") return null;
+    const { findModeratorByEmail } = await import("./moderators");
+    const moderator = await findModeratorByEmail(email);
+    if (moderator) return "moderator";
   } catch {
-    // Database unavailable: fall back to the environment configuration below.
+    // Database unavailable: no moderator can sign in.
   }
 
-  return roleForEmail(email);
+  return null;
 }
 
 export function generateToken(email: string, role: AdminRole, nonce = ""): string {
@@ -137,14 +114,13 @@ export async function resolveRoleFromPayload(payload: JwtPayload): Promise<Admin
 }
 
 /**
- * Validates admin credentials against the TWO configured accounts:
+ * Validates admin credentials:
  *
  * - OWNER: persists its password hash under "admin_password_hash" (set via the
  *   Owner "Change Password" flow) and falls back to the ADMIN_PASSWORD
  *   environment variable for the initial login.
- * - ADMIN: persists its password hash under "admin_second_password_hash" (set
- *   through the Owner approval workflow) and falls back to the optional
- *   ADMIN_SECOND_PASSWORD environment variable.
+ * - MODERATOR: a row in the moderators table; verifies the salted hash on that
+ *   row, and refuses sign-in when the account is disabled or suspended.
  *
  * Returns the matched role, or null when the credentials are invalid.
  */
@@ -168,39 +144,21 @@ export async function checkAdminCredentials(
     return envPassword && safeEqual(password, envPassword) ? "owner" : null;
   }
 
-  // ADMIN (second account)
+  // MODERATOR: the moderators table is the single source of truth for these
+  // accounts (email, salted hash, suspension state).
   try {
-    const storedHash = await getSetting(SECOND_ADMIN_HASH_KEY);
-    if (storedHash) {
-      return verifyPassword(password, storedHash) ? "admin" : null;
-    }
+    const { findModeratorByEmail, moderatorIsBlocked } = await import("./moderators");
+    const moderator = await findModeratorByEmail(email);
+    if (!moderator || moderatorIsBlocked(moderator)) return null;
+    return verifyPassword(password, moderator.password_hash) ? "moderator" : null;
   } catch {
-    // Fall through to the environment variable path below.
-  }
-
-  // Legacy fallback: the optional ADMIN_SECOND_PASSWORD environment variable.
-  // The startup check deliberately does not fail the whole app over this value
-  // (that would lock the OWNER out too), so the strength rule is enforced here,
-  // scoped to this one account.
-  const secondPassword = process.env.ADMIN_SECOND_PASSWORD;
-  if (!secondPassword) return null;
-  if (secondPassword === INSECURE_DEFAULTS.ADMIN_SECOND_PASSWORD) {
-    console.warn("[auth] ADMIN_SECOND_PASSWORD is still the example value; refusing it.");
     return null;
   }
-  if (!validatePasswordStrength(secondPassword).ok) {
-    console.warn(
-      "[auth] ADMIN_SECOND_PASSWORD does not meet the password policy; " +
-        "set the second admin password from Admin → Security instead."
-    );
-    return null;
-  }
-  return safeEqual(password, secondPassword) ? "admin" : null;
 }
 
 /**
  * Persists a new OWNER password as a salted hash and rotates the token nonce so
- * every previously-issued session (both Owner and Admin) is revoked.
+ * every previously-issued session (both Owner and Moderator) is revoked.
  */
 export async function updateAdminPassword(newPassword: string): Promise<void> {
   await setSetting("admin_password_hash", hashPassword(newPassword));
@@ -211,90 +169,31 @@ export function getAdminEmail(): string {
   return process.env.ADMIN_EMAIL || "";
 }
 
-/** Whether a second admin account has been saved, and which email it uses. */
-export async function getSecondAdminAccount(): Promise<{
-  email: string;
-  configured: boolean;
-  disabled: boolean;
-}> {
-  const envEmail = process.env.ADMIN_SECOND_EMAIL || "";
-  let email = envEmail;
-  let configured = false;
-  let disabled = false;
-
-  try {
-    const stored = await getSetting(SECOND_ADMIN_EMAIL_KEY);
-    if (stored) email = stored;
-
-    disabled = (await getSetting(SECOND_ADMIN_DISABLED_KEY)) === "1";
-    if (!disabled) {
-      if (stored) {
-        configured = true;
-      } else {
-        const hash = await getSetting(SECOND_ADMIN_HASH_KEY);
-        configured = Boolean(hash);
-      }
+/**
+ * Current session nonce for an admin account. Rotating it revokes the account's
+ * outstanding tokens (e.g. after a password change).
+ *
+ * - OWNER: the "security_token_nonce" setting, shared with all earlier tokens.
+ * - MODERATOR: that moderator's row nonce.
+ */
+export async function getAdminSessionNonce(email: string): Promise<string> {
+  const role = await resolveRoleForEmail(email);
+  if (role === "owner") {
+    try {
+      return (await getSetting("security_token_nonce")) ?? "";
+    } catch {
+      return "";
     }
-  } catch {
-    // Report the environment configuration when the database is unavailable.
   }
-
-  return { email, configured, disabled };
-}
-
-/**
- * Creates or replaces the second admin account (OWNER only, enforced by the
- * calling route).
- *
- * Both the address and a salted hash are written to the database, which is what
- * makes the account usable for sign-in: role resolution and password
- * verification both read these keys. The password itself is never stored.
- * Returns an error message instead of throwing so the route can answer 400.
- */
-export async function setSecondAdminAccount(
-  email: string,
-  password: string
-): Promise<{ ok: true } | { ok: false; error: string }> {
-  const normalized = normalize(email);
-  if (!normalized || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalized)) {
-    return { ok: false, error: "A valid email address is required." };
+  if (role === "moderator") {
+    try {
+      const { getModeratorNonceByEmail } = await import("./moderators");
+      return await getModeratorNonceByEmail(email);
+    } catch {
+      return "";
+    }
   }
-
-  const ownerEmail = process.env.ADMIN_EMAIL;
-  if (ownerEmail && normalized === normalize(ownerEmail)) {
-    return { ok: false, error: "This is the owner account; choose a different address." };
-  }
-
-  const strength = validatePasswordStrength(password);
-  if (!strength.ok) return { ok: false, error: strength.error as string };
-
-  await setSetting(SECOND_ADMIN_EMAIL_KEY, normalized);
-  await setSetting(SECOND_ADMIN_HASH_KEY, hashPassword(password));
-  // Creating the account re-enables it even if the owner removed one earlier.
-  await deleteSetting(SECOND_ADMIN_DISABLED_KEY);
-  // The second admin has a new credential, so any session issued before this
-  // must not keep working.
-  await setSetting("admin_second_nonce", generateNonce());
-
-  return { ok: true };
-}
-
-/**
- * Removes the second admin account entirely (OWNER only, enforced by the calling
- * route).
- *
- * The address, the stored hash and the pending password requests are all cleared,
- * and the nonce is rotated so any session already issued to that manager stops
- * working immediately. After this call the account can no longer sign in; setting
- * a new one re-enables it.
- */
-export async function clearSecondAdminAccount(): Promise<void> {
-  await deleteSetting(SECOND_ADMIN_EMAIL_KEY);
-  await deleteSetting(SECOND_ADMIN_HASH_KEY);
-  // Mark the slot as removed so the optional environment fallback cannot sign
-  // the manager back in after the owner revoked the account.
-  await setSetting(SECOND_ADMIN_DISABLED_KEY, "1");
-  await setSetting("admin_second_nonce", generateNonce());
+  return "";
 }
 
 // ---------------------------------------------------------------------------

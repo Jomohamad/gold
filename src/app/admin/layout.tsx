@@ -39,6 +39,8 @@ import { useLanguage } from "@/contexts/language-context";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { cn } from "@/lib/utils";
 import { onSessionExpired } from "@/lib/api";
+import type { AdminPermission } from "@/lib/admin-permissions";
+import { AdminAccessProvider, useAdminAccess } from "./access-context";
 
 interface AdminNavItem {
   href: string;
@@ -46,61 +48,66 @@ interface AdminNavItem {
   icon: React.ComponentType<{ className?: string }>;
   /** When set, the entry is hidden while this settings flag is "0". */
   setting?: string;
+  /** Permission a moderator must hold to see this entry (owner bypasses). */
+  permission?: AdminPermission;
+  /** Owner-only page (e.g. moderator management). */
+  ownerOnly?: boolean;
 }
 
 const NAV_GROUPS: { labelKey: string; items: AdminNavItem[] }[] = [
   {
     labelKey: "admin.nav.groupContent",
     items: [
-      { href: "/admin/announcements", labelKey: "admin.nav.announcements", icon: Megaphone },
-      { href: "/admin/news", labelKey: "admin.nav.news", icon: Newspaper },
-      { href: "/admin/sections", labelKey: "admin.nav.sections", icon: LayoutGrid },
-      { href: "/admin/blocks", labelKey: "admin.nav.blocks", icon: Puzzle },
+      { href: "/admin/announcements", labelKey: "admin.nav.announcements", icon: Megaphone, permission: "announcements" },
+      { href: "/admin/news", labelKey: "admin.nav.news", icon: Newspaper, permission: "news" },
+      { href: "/admin/sections", labelKey: "admin.nav.sections", icon: LayoutGrid, permission: "sections" },
+      { href: "/admin/blocks", labelKey: "admin.nav.blocks", icon: Puzzle, permission: "blocks" },
     ],
   },
   {
     labelKey: "admin.nav.groupPages",
     items: [
-      { href: "/admin/pages", labelKey: "admin.nav.pages", icon: FileText },
-      { href: "/admin/faq", labelKey: "admin.nav.faq", icon: HelpCircle },
-      { href: "/admin/calculators", labelKey: "admin.nav.calculators", icon: Calculator },
+      { href: "/admin/pages", labelKey: "admin.nav.pages", icon: FileText, permission: "pages" },
+      { href: "/admin/faq", labelKey: "admin.nav.faq", icon: HelpCircle, permission: "faq" },
+      { href: "/admin/calculators", labelKey: "admin.nav.calculators", icon: Calculator, permission: "calculators" },
     ],
   },
   {
     labelKey: "admin.nav.groupStore",
-    items: [{ href: "/admin/stores", labelKey: "admin.nav.stores", icon: Store }],
+    items: [{ href: "/admin/stores", labelKey: "admin.nav.stores", icon: Store, permission: "stores" }],
   },
   {
     labelKey: "admin.nav.groupPrices",
-    items: [{ href: "/admin/prices", labelKey: "admin.nav.prices", icon: DollarSign }],
+    items: [{ href: "/admin/prices", labelKey: "admin.nav.prices", icon: DollarSign, permission: "prices" }],
   },
   {
     labelKey: "admin.nav.groupCommunity",
     items: [
-      { href: "/admin/community", labelKey: "admin.nav.community", icon: MessagesSquare },
-      { href: "/admin/suggestions", labelKey: "admin.nav.suggestions", icon: Lightbulb },
+      { href: "/admin/community", labelKey: "admin.nav.community", icon: MessagesSquare, permission: "community" },
+      { href: "/admin/suggestions", labelKey: "admin.nav.suggestions", icon: Lightbulb, permission: "suggestions" },
     ],
   },
   {
     labelKey: "admin.nav.groupManagement",
     items: [
-      { href: "/admin/translations", labelKey: "admin.nav.translations", icon: Languages },
-      { href: "/admin/settings", labelKey: "admin.nav.settings", icon: Settings },
+      { href: "/admin/translations", labelKey: "admin.nav.translations", icon: Languages, permission: "translations" },
+      { href: "/admin/settings", labelKey: "admin.nav.settings", icon: Settings, permission: "settings" },
     ],
   },
   {
     labelKey: "admin.nav.groupInsights",
     items: [
-      { href: "/admin/analytics", labelKey: "admin.nav.analytics", icon: BarChart3, setting: "admin_analytics_enabled" },
-      { href: "/admin/security/access-log", labelKey: "admin.nav.accessLog", icon: ScrollText },
-      { href: "/admin/security/password-requests", labelKey: "admin.nav.passwordRequests", icon: Inbox },
+      { href: "/admin/analytics", labelKey: "admin.nav.analytics", icon: BarChart3, setting: "admin_analytics_enabled", permission: "analytics" },
+      { href: "/admin/security/access-log", labelKey: "admin.nav.accessLog", icon: ScrollText, permission: "securityLog" },
+      { href: "/admin/security/password-requests", labelKey: "admin.nav.passwordRequests", icon: Inbox, ownerOnly: true },
     ],
   },
   {
     labelKey: "admin.nav.groupSecurity",
     items: [
       { href: "/admin/security/change-password", labelKey: "admin.nav.changePassword", icon: KeyRound },
-      { href: "/admin/security/accounts", labelKey: "admin.nav.adminAccounts", icon: Users },
+      { href: "/admin/users", labelKey: "admin.nav.users", icon: Users, permission: "users" },
+      { href: "/admin/security/accounts", labelKey: "admin.nav.adminAccounts", icon: Users, ownerOnly: true },
     ],
   },
 ];
@@ -110,11 +117,8 @@ export default function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const router = useRouter();
-  const pathname = usePathname();
   const [authenticated, setAuthenticated] = useState<boolean | null>(null);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { lang, t, setLang } = useLanguage();
+  const { lang } = useLanguage();
 
   useEffect(() => {
     const id = setTimeout(() => {
@@ -124,18 +128,12 @@ export default function AdminLayout({
     return () => clearTimeout(id);
   }, []);
 
-  // A 401 from any admin request drops the stale token and returns to the
-  // login form through client-side navigation.
   useEffect(() => {
-    onSessionExpired(() => {
-      setAuthenticated(false);
-      router.replace("/admin/login");
-    });
-  }, [router]);
+    onSessionExpired(() => setAuthenticated(false));
+  }, []);
 
   const handleLogout = () => {
     localStorage.removeItem("admin_token");
-    localStorage.removeItem("admin_role");
     setAuthenticated(false);
   };
 
@@ -148,15 +146,45 @@ export default function AdminLayout({
   }
 
   if (!authenticated) {
-    return <LoginForm onSuccess={() => setAuthenticated(true)} />;
+    return (
+      <AdminAccessProvider enabled={false}>
+        <LoginForm onSuccess={() => setAuthenticated(true)} />
+      </AdminAccessProvider>
+    );
   }
+
+  return (
+    <AdminAccessProvider enabled={true}>
+      <AdminShell onLogout={handleLogout}>{children}</AdminShell>
+    </AdminAccessProvider>
+  );
+}
+
+function AdminShell({
+  onLogout,
+  children,
+}: {
+  onLogout: () => void;
+  children: React.ReactNode;
+}) {
+  const router = useRouter();
+  const pathname = usePathname();
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const { lang, t, setLang } = useLanguage();
+  const { access, loading, blocked } = useAdminAccess();
+
+  useEffect(() => {
+    router.refresh();
+    // Deliberately runs back to back with a session expiry so the panel always
+    // shows the latest access verdict for the current route.
+  }, [pathname, router]);
 
   return (
     <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex h-screen overflow-hidden bg-background">
       <Sidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
-        onLogout={handleLogout}
+        onLogout={onLogout}
       />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="z-30 flex h-14 shrink-0 items-center gap-4 border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
@@ -180,18 +208,43 @@ export default function AdminLayout({
           </Button>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-          <AnimatePresence mode="wait">
-            <motion.div
-              key={pathname}
-              initial={{ opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -8 }}
-              transition={{ duration: 0.2 }}
-            >
-              {children}
-            </motion.div>
-          </AnimatePresence>
+          {loading && !access ? (
+            <div className="flex h-full items-center justify-center">
+              <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[#FBBF24]" />
+            </div>
+          ) : blocked ? (
+            <AccessDenied />
+          ) : (
+            <AnimatePresence mode="wait">
+              <motion.div
+                key={pathname}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -8 }}
+                transition={{ duration: 0.2 }}
+              >
+                {children}
+              </motion.div>
+            </AnimatePresence>
+          )}
         </main>
+      </div>
+    </div>
+  );
+}
+
+function AccessDenied() {
+  const { t } = useLanguage();
+  return (
+    <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
+      <div className="flex size-14 items-center justify-center rounded-2xl bg-destructive/10">
+        <Shield className="size-7 text-destructive" />
+      </div>
+      <div>
+        <p className="text-base font-semibold text-foreground">{t("admin.accessDenied.title")}</p>
+        <p className="mt-1 max-w-sm text-sm text-muted-foreground">
+          {t("admin.accessDenied.description")}
+        </p>
       </div>
     </div>
   );
@@ -333,15 +386,19 @@ function Sidebar({
   const router = useRouter();
   const { lang: sidebarLang, t } = useLanguage();
   const { data: priceData } = useGoldPrices();
+  const { isOwner, hasPermission } = useAdminAccess();
 
   // Sections the owner switched off from /admin/pages are removed from the
-  // navigation. The server still refuses the API and the page itself, so this is
+  // navigation, and links the signed-in moderator cannot open are hidden too.
+  // The server still refuses the API and the page itself, so this is
   // convenience rather than the protection.
   const navGroups = NAV_GROUPS.map((group) => ({
     ...group,
-    items: group.items.filter(
-      (item) => !item.setting || (priceData?.settings?.[item.setting] ?? "1") !== "0"
-    ),
+    items: group.items.filter((item) => {
+      if (item.ownerOnly && !isOwner) return false;
+      if (item.permission && !hasPermission(item.permission)) return false;
+      return !item.setting || (priceData?.settings?.[item.setting] ?? "1") !== "0";
+    }),
   })).filter((group) => group.items.length > 0);
 
   const handleLogout = () => {
@@ -364,19 +421,21 @@ function Sidebar({
       </div>
 
 <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
-          <Link
-            href="/admin"
-            onClick={onClose}
-            className={cn(
-              "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-              pathname === "/admin"
-                ? "bg-[#FBBF24]/10 text-[#FBBF24]"
-                : "text-muted-foreground hover:bg-muted hover:text-foreground"
-            )}
-          >
-            <Shield className="size-4" />
-            {t("admin.nav.dashboard")}
-          </Link>
+          {hasPermission("dashboard") && (
+            <Link
+              href="/admin"
+              onClick={onClose}
+              className={cn(
+                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                pathname === "/admin"
+                  ? "bg-[#FBBF24]/10 text-[#FBBF24]"
+                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
+              )}
+            >
+              <Shield className="size-4" />
+              {t("admin.nav.dashboard")}
+            </Link>
+          )}
           {navGroups.map((group) => (
             <div key={group.labelKey} className="pt-3">
               <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">

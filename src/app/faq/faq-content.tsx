@@ -25,12 +25,13 @@ export interface FaqGroup {
 /**
  * Reads the FAQ on the server so the answers are present in the rendered HTML.
  *
- * The rows are the owner's editable content. When the table is still empty (or
- * unreadable) the shipped copy is used instead, so the page is never blank and
- * the ten answers that used to be hardcoded stay reachable.
+ * The rows are the owner's editable content. The shipped copy is used ONLY when
+ * the database cannot be read (rows === null). When the query genuinely returns
+ * an empty list - e.g. the owner hid every entry - the page renders empty groups
+ * instead of silently resurrecting hidden items.
  */
 async function loadFaq(): Promise<FaqGroup[]> {
-  let rows: Awaited<ReturnType<typeof listFaqItems>> = [];
+  let rows: Awaited<ReturnType<typeof listFaqItems>> | null = null;
   try {
     await seedFaqItemsIfEmpty(DEFAULT_FAQ_SEED);
     rows = await listFaqItems(false);
@@ -43,15 +44,15 @@ async function loadFaq(): Promise<FaqGroup[]> {
   }
 
   const usable =
-    rows.length > 0
-      ? rows
-      : DEFAULT_FAQ_SEED.map((item, index) => ({
+    rows === null
+      ? DEFAULT_FAQ_SEED.map((item, index) => ({
           ...item,
           id: index + 1,
           is_active: 1,
           created_at: "",
           updated_at: "",
-        }));
+        }))
+      : rows;
 
   // Group in the declared category order so the page reads in a fixed,
   // predictable sequence regardless of how the rows are stored.

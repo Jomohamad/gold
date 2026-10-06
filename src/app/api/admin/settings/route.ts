@@ -6,24 +6,7 @@ import {
   isSensitiveSettingKey,
   MAX_SETTING_VALUE_LENGTH,
 } from "@/lib/settings-keys";
-
-/**
- * The only settings a manager (role `admin`) is allowed to change.
- *
- * Page visibility is a content concern and the Admin -> Pages screen is useless
- * to a manager if it 403s, but every other setting - maintenance mode, security
- * toggles, ad and ticker configuration - stays owner-only.
- *
- * `admin_analytics_enabled` is included for the same reason: it is a
- * section-visibility switch on that screen, and it can only stop the collection
- * of analytics. It cannot expose data, because reading the analytics overview
- * keeps its own owner/admin check.
- */
-const MANAGER_WRITABLE_SETTING = /^(page_[a-z0-9_]+_enabled|admin_analytics_enabled)$/;
-
-function isManagerWritable(key: string): boolean {
-  return MANAGER_WRITABLE_SETTING.test(key);
-}
+import type { AdminPermission } from "@/lib/admin-permissions";
 
 async function readSettings(db: ReturnType<typeof getDb>): Promise<Record<string, string>> {
   const result = await db.execute("SELECT * FROM settings");
@@ -34,8 +17,27 @@ async function readSettings(db: ReturnType<typeof getDb>): Promise<Record<string
   return settings;
 }
 
+/**
+ * The single permission a moderator must hold to write each setting key.
+ *
+ * - `admin_analytics_enabled` and the page toggles are treated as their owning
+ *   sections, matching how the sidebar and dashboard are gated. Everything else
+ *   is a general "settings" concern.
+ * - Sensitive keys (auth material, internal cache state) are rejected for every
+ *   account, owner included; `isSensitiveSettingKey` handles that before this
+ *   mapping is consulted.
+ */
+function permissionForSettingKey(key: string): AdminPermission {
+  if (key === "admin_analytics_enabled") return "analytics";
+  if (key === "page_calculators_enabled" || (key.startsWith("calculator_") && key.endsWith("_enabled"))) {
+    return "calculators";
+  }
+  if (/^page_[a-z0-9_]+_enabled$/.test(key)) return "pages";
+  return "settings";
+}
+
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await authCheck(request, ["owner", "moderator"]);
   if (authError) return authError;
 
   try {
@@ -62,9 +64,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const authResult = await authenticate(request);
-  if (authResult instanceof NextResponse) return authResult;
-  const { role } = authResult;
+  const session = await authenticate(request);
+  if (session instanceof NextResponse) return session;
+  const { role, permissions } = session;
   const isOwner = role === "owner";
 
   try {
@@ -89,7 +91,7 @@ export async function POST(request: NextRequest) {
         rejected.push(key);
         continue;
       }
-      if (!isOwner && !isManagerWritable(key)) {
+      if (!isOwner && !permissions.has(permissionForSettingKey(key))) {
         forbidden.push(key);
         continue;
       }
@@ -107,10 +109,14 @@ export async function POST(request: NextRequest) {
 
     if (Object.keys(accepted).length === 0) {
       if (forbidden.length > 0) {
-        // A manager tried to change something owner-only: say so explicitly
-        // instead of returning a generic "nothing supplied" error.
+        // The account lacks the permission for the changed keys: say so
+        // explicitly instead of returning a generic "nothing supplied" error.
         return NextResponse.json(
-          { error: "Only the owner can change these settings", rejected, forbidden },
+          {
+            error: "You do not have permission to change these settings",
+            rejected,
+            forbidden,
+          },
           { status: 403 }
         );
       }
@@ -121,7 +127,7 @@ export async function POST(request: NextRequest) {
     }
 
     if (forbidden.length > 0) {
-      console.warn(`[admin settings] role=${role} attempted owner-only keys:`, forbidden);
+      console.warn(`[admin settings] role=${role} attempted unauthorized keys:`, forbidden);
     }
     if (rejected.length > 0) {
       console.warn("[admin settings] rejected non-writable keys:", rejected);
@@ -130,7 +136,7 @@ export async function POST(request: NextRequest) {
     const current = await readSettings(db);
 
     // `maintenance_*` and `ticker_temporarily_hidden*` are owner-only concerns,
-    // so a manager writing a page toggle never disturbs them.
+    // so a moderator writing a page toggle never disturbs them.
     if (isOwner) {
       const maintenanceOn = String(accepted.maintenance_mode ?? "") === "1";
       accepted.maintenance_started_at = maintenanceOn
@@ -146,7 +152,7 @@ export async function POST(request: NextRequest) {
     for (const [key, value] of Object.entries(accepted)) {
       await db.execute(
         "INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
-        [key, value]
+        [key, value] as never[]
       );
     }
 

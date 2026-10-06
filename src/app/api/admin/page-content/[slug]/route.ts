@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authCheck, ensureDbInit } from "@/lib/admin-auth";
+import { requirePermission, ensureDbInit } from "@/lib/admin-auth";
 import { getContentPage, resolvePageContent, savePageContent } from "@/lib/page-content";
 
 export const dynamic = "force-dynamic";
 
 export async function PUT(request: NextRequest, context: { params: Promise<{ slug: string }> }) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await requirePermission(request, "pages");
   if (authError) return authError;
 
   const { slug } = await context.params;

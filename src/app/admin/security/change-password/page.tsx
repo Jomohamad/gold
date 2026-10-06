@@ -25,12 +25,6 @@ export default function AdminChangePasswordPage() {
   const [showCurrent, setShowCurrent] = useState(false);
   const [showNew, setShowNew] = useState(false);
   const [loading, setLoading] = useState(false);
-  // UI hint only: the server decides whether a change applies immediately or
-  // needs the owner's approval. Read once on mount so the effect-free render
-  // does not flash the owner's copy.
-  const [needsApproval] = useState(
-    () => typeof window !== "undefined" && localStorage.getItem("admin_role") === "admin"
-  );
 
   const handleChangePassword = async () => {
     if (newPassword !== confirmPassword) {
@@ -50,17 +44,8 @@ export default function AdminChangePasswordPage() {
     try {
       await api.post("/admin/change-password", { currentPassword, newPassword });
 
-      if (needsApproval) {
-        toast.success(t("admin.security.requested"));
-        setCurrentPassword("");
-        setNewPassword("");
-        setConfirmPassword("");
-        return;
-      }
-
       toast.success(t("admin.security.changed"));
       localStorage.removeItem("admin_token");
-      localStorage.removeItem("admin_role");
       // The token is now invalid, so return to the login form through the
       // client router instead of a full page load.
       setTimeout(() => router.push("/admin/login"), 800);
@@ -87,7 +72,7 @@ export default function AdminChangePasswordPage() {
           <div className="flex items-start gap-2 rounded-lg border border-amber-500/30 bg-amber-500/10 p-3">
             <ShieldCheck className="mt-0.5 size-4 shrink-0 text-amber-500" />
             <p className="text-xs leading-relaxed text-amber-700 dark:text-amber-400">
-              {needsApproval ? t("admin.security.approvalHint") : t("admin.security.reauthHint")}
+              {t("admin.security.reauthHint")}
             </p>
           </div>
 

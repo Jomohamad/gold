@@ -1,23 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticate, ensureDbInit } from "@/lib/admin-auth";
-import {
-  checkAdminCredentials,
-  createAdminPasswordRequest,
-  getAdminEmail,
-  listAdminPasswordRequests,
-  updateAdminPassword,
-} from "@/lib/auth";
+import { checkAdminCredentials, updateAdminPassword } from "@/lib/auth";
+import { changeModeratorPassword } from "@/lib/moderators";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { PASSWORD_MIN_LENGTH, validatePasswordStrength } from "@/lib/password";
 
-function isStrongPassword(password: string): boolean {
-  return validatePasswordStrength(password).ok;
-}
-
 export async function POST(request: NextRequest) {
-  // The owner changes their own password immediately. The second admin must go
-  // through the owner's review queue instead, so the endpoint below turns their
-  // submission into a request rather than applying it.
+  // Every admin account changes its own password directly - the Owner rotates
+  // the global nonce, a moderator rotates only its own row nonce, so one
+  // account changing its password never signs the others out.
   const auth = await authenticate(request);
   if (auth instanceof NextResponse) return auth;
 
@@ -44,15 +35,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Current and new password required" }, { status: 400 });
     }
 
-    if (!isStrongPassword(newPassword)) {
+    if (!validatePasswordStrength(newPassword).ok) {
       return NextResponse.json(
         { error: `New password must be at least ${PASSWORD_MIN_LENGTH} characters and include letters and numbers.` },
         { status: 400 }
       );
     }
 
-    const isOwner = auth.role === "owner";
-    const email = isOwner ? getAdminEmail() : auth.payload.email;
+    const { email, role } = auth;
 
     if (!(await checkAdminCredentials(email, currentPassword))) {
       return NextResponse.json({ error: "Invalid current password" }, { status: 401 });
@@ -65,36 +55,18 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    if (!isOwner) {
-      // One pending request per admin, so the owner always has a single item to
-      // decide on instead of a queue of duplicates.
-      const alreadyPending = (await listAdminPasswordRequests(true)).some(
-        (r) => r.admin_email === email
-      );
-      if (alreadyPending) {
-        return NextResponse.json(
-          { error: "A password change request is already awaiting the owner's approval." },
-          { status: 409 }
-        );
+    if (role === "moderator") {
+      const changed = await changeModeratorPassword(email, newPassword);
+      if (!changed.ok) {
+        return NextResponse.json({ error: changed.error }, { status: 400 });
       }
-
-      const pending = await createAdminPasswordRequest(email, newPassword);
-      return NextResponse.json(
-        {
-          message:
-            "Your password change was submitted for the owner's approval. It takes effect once approved.",
-          requestId: pending.id,
-          status: pending.status,
-        },
-        { status: 202 }
-      );
+    } else {
+      await updateAdminPassword(newPassword);
     }
-
-    await updateAdminPassword(newPassword);
 
     return NextResponse.json({
       message:
-        "Password updated successfully. All previous sessions have been signed out. Please sign in again with the new password.",
+        "Password updated successfully. Your previous sessions have been signed out. Please sign in again with the new password.",
     });
   } catch (error) {
     console.error("admin change-password error:", error);

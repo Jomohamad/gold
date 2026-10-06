@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authCheck, ensureDbInit } from "@/lib/admin-auth";
+import { requirePermission, ensureDbInit } from "@/lib/admin-auth";
 import { getDb, getSetting } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +42,7 @@ const toGrouped = (rows: unknown[]): { g: string; c: number }[] =>
   });
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await requirePermission(request, "analytics");
   if (authError) return authError;
 
   try {
@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
     const db = getDb();
 
     if ((await getSetting(ADMIN_ANALYTICS_KEY)) === "0") {
-      return NextResponse.json({ error: "Analytics is disabled" }, { status: 404 });
+      return NextResponse.json({ error: "Analytics is disabled", code: "analytics_disabled" }, { status: 404 });
     }
 
     const overviewByPeriod: Record<string, { events: number; sessions: number; visitors: number; pageViews: number }> = {};

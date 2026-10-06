@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authCheck } from "@/lib/admin-auth";
+import { requirePermission } from "@/lib/admin-auth";
 import { listSecurityEvents } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  * view it; entries contain no passwords or tokens.
  */
 export async function GET(request: NextRequest) {
-  const denied = await authCheck(request);
+  const denied = await requirePermission(request, "securityLog");
   if (denied) return denied;
 
   try {

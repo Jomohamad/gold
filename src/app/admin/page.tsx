@@ -17,6 +17,7 @@ import { usePrices, useRefreshPrices, useAdminAnnouncements, useAdminSections } 
 import { useLanguage } from "@/contexts/language-context";
 import { useRouter } from "next/navigation";
 import AdminAnalyticsPanel from "./analytics/analytics-panel";
+import { useAdminAccess } from "./access-context";
 
 const container = {
   hidden: { opacity: 0 },
@@ -35,10 +36,14 @@ export default function AdminDashboard() {
   const { data: sections } = useAdminSections();
   const refreshPrices = useRefreshPrices();
   const { t, lang } = useLanguage();
+  const { hasPermission } = useAdminAccess();
 
   const totalPrices = pricesData?.prices?.length ?? 0;
   const totalAnnouncements = Array.isArray(announcements) ? announcements.length : 0;
   const totalSections = Array.isArray(sections) ? sections.length : 0;
+
+  const analyticsEnabled = (pricesData?.settings?.admin_analytics_enabled ?? "1") !== "0";
+  const canSeeAnalytics = hasPermission("analytics") && analyticsEnabled;
 
   const stats = [
     {
@@ -48,20 +53,28 @@ export default function AdminDashboard() {
       color: "text-[#FBBF24]",
       bg: "bg-[#FBBF24]/10",
     },
-    {
-      label: t("admin.dashboard.announcements"),
-      value: totalAnnouncements,
-      icon: Megaphone,
-      color: "text-blue-400",
-      bg: "bg-blue-400/10",
-    },
-    {
-      label: t("admin.dashboard.sections"),
-      value: totalSections,
-      icon: LayoutGrid,
-      color: "text-emerald-400",
-      bg: "bg-emerald-400/10",
-    },
+    ...(hasPermission("announcements")
+      ? [
+          {
+            label: t("admin.dashboard.announcements"),
+            value: totalAnnouncements,
+            icon: Megaphone,
+            color: "text-blue-400",
+            bg: "bg-blue-400/10",
+          },
+        ]
+      : []),
+    ...(hasPermission("sections")
+      ? [
+          {
+            label: t("admin.dashboard.sections"),
+            value: totalSections,
+            icon: LayoutGrid,
+            color: "text-emerald-400",
+            bg: "bg-emerald-400/10",
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -99,15 +112,17 @@ export default function AdminDashboard() {
             </CardTitle>
           </CardHeader>
           <CardContent className="flex flex-wrap gap-3">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/admin/prices")}
-              className="gap-1.5 border-[#FBBF24]/20 text-[#FBBF24] hover:bg-[#FBBF24]/10"
-            >
-              <Plus className="size-3.5" />
-              {t("admin.dashboard.addPrice")}
-            </Button>
+            {hasPermission("prices") && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/admin/prices")}
+                className="gap-1.5 border-[#FBBF24]/20 text-[#FBBF24] hover:bg-[#FBBF24]/10"
+              >
+                <Plus className="size-3.5" />
+                {t("admin.dashboard.addPrice")}
+              </Button>
+            )}
             <Button
               variant="outline"
               size="sm"
@@ -118,59 +133,67 @@ export default function AdminDashboard() {
               <RefreshCw className={`size-3.5 ${refreshPrices.isPending ? "animate-spin" : ""}`} />
               {t("admin.dashboard.refreshPrices")}
             </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/admin/announcements")}
-              className="gap-1.5"
-            >
-              <Plus className="size-3.5" />
-              {t("admin.dashboard.addAnnouncement")}
-            </Button>
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => router.push("/admin/sections")}
-              className="gap-1.5"
-            >
-              <Plus className="size-3.5" />
-              {t("admin.dashboard.addSection")}
-            </Button>
+            {hasPermission("announcements") && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/admin/announcements")}
+                className="gap-1.5"
+              >
+                <Plus className="size-3.5" />
+                {t("admin.dashboard.addAnnouncement")}
+              </Button>
+            )}
+            {hasPermission("sections") && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/admin/sections")}
+                className="gap-1.5"
+              >
+                <Plus className="size-3.5" />
+                {t("admin.dashboard.addSection")}
+              </Button>
+            )}
           </CardContent>
         </Card>
       </motion.div>
 
-      <motion.div variants={item}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-[#FBBF24]/10">
-              <BarChart3 className="size-5 text-[#FBBF24]" />
+      {canSeeAnalytics && (
+        <>
+          <motion.div variants={item}>
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <div className="flex size-10 items-center justify-center rounded-xl bg-[#FBBF24]/10">
+                  <BarChart3 className="size-5 text-[#FBBF24]" />
+                </div>
+                <div>
+                  <h2 className="text-xl font-bold text-foreground">{t("admin.nav.analytics")}</h2>
+                  <p className="text-sm text-muted-foreground">
+                    {lang === "ar"
+                      ? "بيانات فعلية من أحداث التتبع المسجلة في قاعدة البيانات"
+                      : "Real figures from events recorded in the database"}
+                  </p>
+                </div>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => router.push("/admin/analytics")}
+                className="gap-1.5"
+              >
+                {lang === "ar" ? "عرض التحليلات" : "View full analytics"}
+              </Button>
             </div>
-            <div>
-              <h2 className="text-xl font-bold text-foreground">{t("admin.nav.analytics")}</h2>
-              <p className="text-sm text-muted-foreground">
-                {lang === "ar"
-                  ? "بيانات فعلية من أحداث التتبع المسجلة في قاعدة البيانات"
-                  : "Real figures from events recorded in the database"}
-              </p>
-            </div>
-          </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => router.push("/admin/analytics")}
-            className="gap-1.5"
-          >
-            {lang === "ar" ? "عرض التحليلات" : "View full analytics"}
-          </Button>
-        </div>
-      </motion.div>
+          </motion.div>
 
-      {/* The same component rendered by /admin/analytics, so there is one
-          analytics implementation rather than two copies that can drift. */}
-      <motion.div variants={item}>
-        <AdminAnalyticsPanel />
-      </motion.div>
+          {/* The same component rendered by /admin/analytics, so there is one
+              analytics implementation rather than two copies that can drift. */}
+          <motion.div variants={item}>
+            <AdminAnalyticsPanel />
+          </motion.div>
+        </>
+      )}
 
       {pricesData?.prices && pricesData.prices.length > 0 && (
         <motion.div variants={item}>

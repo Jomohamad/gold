@@ -102,8 +102,8 @@ const jwtSecret = process.env.TEST_JWT_SECRET ?? process.env.JWT_SECRET;
     // The token must carry the current security nonce, otherwise
     // `authenticate` rejects it as revoked and the route returns its generic
     // 403 before ever reaching the verification gate.
-    const { getSecurityNonce } = await import("../src/lib/db");
-    const nonce = await getSecurityNonce();
+    const { getAdminSessionNonce } = await import("../src/lib/auth");
+    const nonce = await getAdminSessionNonce(adminEmail);
     console.log(`  security nonce present=${nonce.length > 0}`);
     const token = jwt.sign(
       { email: adminEmail, role: "owner", type: "admin", nonce },

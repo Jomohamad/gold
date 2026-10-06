@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authCheck, ensureDbInit } from "@/lib/admin-auth";
+import { requirePermission, ensureDbInit } from "@/lib/admin-auth";
 import { getDb, normalizeBlockFields } from "@/lib/db";
 
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await requirePermission(request, "prices");
   if (authError) return authError;
 
   try {
@@ -19,7 +19,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await requirePermission(request, "prices");
   if (authError) return authError;
 
   try {
@@ -47,7 +47,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await requirePermission(request, "prices");
   if (authError) return authError;
 
   try {
@@ -75,7 +75,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "admin"]);
+  const authError = await requirePermission(request, "prices");
   if (authError) return authError;
 
   try {
