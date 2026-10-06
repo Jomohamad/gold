@@ -12,11 +12,13 @@
 //   - /admin/faq       -> seed/list/update through db.ts
 //
 // Run with: npx tsx scripts/e2e-locked-admin-roles.ts
-import { readFileSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-console.log("BOOT-A enter");
-const ROOT = join(import.meta.dirname, "..");
+// Resolve .env files next to the script. `process.cwd()` keeps this portable
+// across tsx (ESM) and plain-node CJS bundles (neither guarantees import.meta/__dirname).
+const ROOT = process.cwd();
 for (const file of [".env.local", ".env"]) {
   let contents: string;
   try {
@@ -39,8 +41,20 @@ for (const file of [".env.local", ".env"]) {
   }
 }
 
+// Fresh, throwaway database in the OS temp dir every run: never touches
+// local.db, any live server file, or the repository. Removed first so
+// repeated runs stay deterministic.
+const E2E_DB = join(tmpdir(), "e2e-locked-admin-roles.db");
+for (const suffix of ["", "-wal", "-shm"]) {
+  try {
+    rmSync(E2E_DB + suffix);
+  } catch {
+    // missing is fine
+  }
+}
+
 // Isolated, throwaway database: never touches local.db or any live server file.
-process.env.TURSO_DATABASE_URL = "file:e2e-cli.db";
+process.env.TURSO_DATABASE_URL = "file:" + E2E_DB;
 process.env.JWT_SECRET = "E2E-LOCAL-STRONG-JWT-SECRET-0123456789ABCDEF-xyz";
 process.env.ADMIN_PASSWORD = "E2E-LOCAL-STRONG-ADMIN-PASSWORD-987";
 process.env.ADMIN_EMAIL = process.env.ADMIN_EMAIL || "admin@egoldlive.com";
@@ -79,9 +93,14 @@ interface AuthDecision {
 }
 
 async function main() {
-  const { ensureInitialized } = await import("../src/lib/db");
-  await ensureInitialized();
-
+  // Load every app module BEFORE any ensureInitialized() call. seedDefaultData()
+  // dynamically imports "./moderators" on first init; if that import runs while
+  // the db module is still mid-init it deadlocks on this box (the import hangs
+  // forever and Node exits cleanly with no pending handles). Pre-importing the
+  // modules here guarantees the dynamic import resolves from the module cache.
+  const { registerUser, authenticateUser, emailIsTaken, userIsBlocked } = await import("../src/lib/user-auth");
+  const { listFaqItems, updateFaqItem, seedFaqItemsIfEmpty, getDb, ensureInitialized } = await import("../src/lib/db");
+  const { DEFAULT_FAQ_SEED } = await import("../src/lib/faq");
   const { checkAdminCredentials, generateToken, verifyToken, getAdminSessionNonce, resolveRoleFromPayload, updateAdminPassword } =
     await import("../src/lib/auth");
   const {
@@ -96,12 +115,10 @@ async function main() {
   const { ALL_ADMIN_PERMISSIONS, parseModeratorPermissions, permissionForAdminPath, isOwnerOnlyAdminPath, hasPermission } =
     await import("../src/lib/admin-permissions");
   const { isWritableSettingKey, isSensitiveSettingKey } = await import("../src/lib/settings-keys");
-  const { registerUser, authenticateUser, emailIsTaken, userIsBlocked } = await import("../src/lib/user-auth");
-  const { listFaqItems, updateFaqItem, seedFaqItemsIfEmpty, getDb } = await import("../src/lib/db");
-  const { DEFAULT_FAQ_SEED } = await import("../src/lib/faq");
 
-  console.log('BOOT-01 top-level ok');
-const OWNER_EMAIL = process.env.ADMIN_EMAIL!.toLowerCase().trim();
+  await ensureInitialized();
+
+  const OWNER_EMAIL = process.env.ADMIN_EMAIL!.toLowerCase().trim();
   const OWNER_PASS = process.env.ADMIN_PASSWORD!;
   const MOD_EMAIL = "e2e.mod.cli@example.com";
   const MOD_PASS = "Mod-1234567890-abc";
@@ -159,7 +176,6 @@ const OWNER_EMAIL = process.env.ADMIN_EMAIL!.toLowerCase().trim();
   const ownerRole = await checkAdminCredentials(OWNER_EMAIL, OWNER_PASS);
   check("S1 owner login resolves role", ownerRole === "owner", "role=" + ownerRole);
   const ownerNonce = await getAdminSessionNonce(OWNER_EMAIL);
-  console.log('TRACE before ownerTok');
   const ownerTok = generateToken(OWNER_EMAIL, "owner", ownerNonce);
   check("S1 owner token issues + verifies", verifyToken(ownerTok) !== null);
 
@@ -172,13 +188,23 @@ const OWNER_EMAIL = process.env.ADMIN_EMAIL!.toLowerCase().trim();
 
   // S4 — Owner creates a moderator
   const created = await createModerator({ name: "E2E Mod", email: MOD_EMAIL, password: MOD_PASS, permissions: ["announcements", "faq"] });
-  check("S4 create moderator", created.ok === true, "id=" + created.id);
+  if (!created.ok) {
+    console.log(`  FAIL  S4 create moderator  error=${created.error}`);
+    failed += 1;
+    return;
+  }
+  if (created.id === undefined) {
+    console.log("  FAIL  S4 create moderator  missing id");
+    failed += 1;
+    return;
+  }
+  const createdId = created.id;
+  console.log(`  PASS  S4 create moderator  id=${createdId}`);
 
   // S5 — Moderator login
   const modRole = await checkAdminCredentials(MOD_EMAIL, MOD_PASS);
   check("S5 moderator login", modRole === "moderator", "role=" + modRole);
   const modNonce = await getAdminSessionNonce(MOD_EMAIL);
-  console.log('TRACE before modTok');
   const modTok = generateToken(MOD_EMAIL, "moderator", modNonce);
 
   // S6 — Has announcements access / S7 — lacks news + dashboard
@@ -195,7 +221,7 @@ const OWNER_EMAIL = process.env.ADMIN_EMAIL!.toLowerCase().trim();
   check("S10 mod users API 403", (await emulateRequirePermission(modTok, "users")) === 403);
 
   // S11 — Owner suspends -> immediate revoke on the existing token
-  const susp = await updateModerator(created.id!, { status: "suspended", suspension_reason: "e2e", suspension_expires_at: null });
+  const susp = await updateModerator(createdId, { status: "suspended", suspension_reason: "e2e", suspension_expires_at: null });
   check("S11a suspend moderator", susp.ok === true);
   check("S11b suspended mod token revoked immediately", (await emulateRequirePermission(modTok, "announcements")) === 403);
 
@@ -204,7 +230,7 @@ const OWNER_EMAIL = process.env.ADMIN_EMAIL!.toLowerCase().trim();
 
   // S13 — Expired suspension auto-restores
   const past = new Date(Date.now() - 30 * 60 * 1000).toISOString();
-  await updateModerator(created.id!, { status: "suspended", suspension_reason: "e2e-expired", suspension_expires_at: past });
+  await updateModerator(createdId, { status: "suspended", suspension_reason: "e2e-expired", suspension_expires_at: past });
   check("S13a mod login after expiry", (await checkAdminCredentials(MOD_EMAIL, MOD_PASS)) === "moderator");
   check("S13b mod token works after expiry", (await emulateRequirePermission(modTok, "announcements")) === 200);
 
@@ -228,24 +254,35 @@ const OWNER_EMAIL = process.env.ADMIN_EMAIL!.toLowerCase().trim();
   check("S15d sensitive key rejected for owner too", settingsDecision("security_token_nonce", true, new Set<string>(ALL_ADMIN_PERMISSIONS)) === 400);
 
   // S16 — Permission change takes effect immediately
-  await updateModerator(created.id!, { permissions: ["announcements", "faq", "news"] });
-  const aNews2 = await accessDecision(modTok2, "/admin/news");
+  const modTokS16 = generateToken(MOD_EMAIL, "moderator", await getAdminSessionNonce(MOD_EMAIL));
+  await updateModerator(createdId, { permissions: ["announcements", "faq", "news"] });
+  const aNews2 = await accessDecision(modTokS16, "/admin/news");
   check("S16a grant news -> allowed", aNews2.status === 200 && aNews2.allowed === true, "allowed=" + aNews2.allowed);
-  check("S16b news API 200", (await emulateRequirePermission(modTok2, "news")) === 200);
-  await updateModerator(created.id!, { permissions: ["announcements", "faq"] });
-  const aNews3 = await accessDecision(modTok2, "/admin/news");
+  check("S16b news API 200", (await emulateRequirePermission(modTokS16, "news")) === 200);
+  await updateModerator(createdId, { permissions: ["announcements", "faq"] });
+  const aNews3 = await accessDecision(modTokS16, "/admin/news");
   check("S16c revoke news -> denied again", aNews3.status === 200 && aNews3.allowed === false, "allowed=" + aNews3.allowed);
 
   // S17 — Unauthenticated + destroyed account
   check("S17a missing token -> 401", (await emulateRequirePermission(null, "announcements")) === 401);
   check("S17b owner-only guard on unauthenticated -> 401", (await emulateRequireOwner(null)) === 401);
-  await deleteModerator(created.id!);
+  await deleteModerator(createdId);
   check("S17c deleted moderator token -> 403 (no longer authorized)", (await emulateRequirePermission(modTok2, "announcements")) === 403);
   check("S17d deleted moderator login rejected", (await checkAdminCredentials(MOD_EMAIL, MOD_PASS)) === null);
 
   // S18 — Moderator cannot manage moderators / owner-only pages (recreate first)
   const recreated = await createModerator({ name: "E2E Mod", email: MOD_EMAIL, password: MOD_PASS, permissions: ["announcements", "faq"] });
-  check("S18a recreate moderator", recreated.ok === true);
+  if (!recreated.ok) {
+    console.log(`  FAIL  S18a recreate moderator  error=${recreated.error}`);
+    failed += 1;
+    return;
+  }
+  if (recreated.id === undefined) {
+    console.log("  FAIL  S18a recreate moderator  missing id");
+    failed += 1;
+    return;
+  }
+  console.log(`  PASS  S18a recreate moderator  id=${recreated.id}`);
   const modTok3 = generateToken(MOD_EMAIL, "moderator", await getAdminSessionNonce(MOD_EMAIL));
   check("S18b requireOwner on moderator -> 403", (await emulateRequireOwner(modTok3)) === 403);
   const aSec = await accessDecision(modTok3, "/admin/security/accounts");
@@ -268,7 +305,7 @@ const OWNER_EMAIL = process.env.ADMIN_EMAIL!.toLowerCase().trim();
   const suspendedRow = (await db.execute("SELECT * FROM users WHERE id = ?", [usrId] as never[])).rows[0];
   check("S19e userIsBlocked for suspended (token revokes)", userIsBlocked(suspendedRow as never) === true);
   await db.execute(
-    `UPDATE users SET status = 'deleted', is_active = 0, suspension_reason = NULL, suspension_expires_at = NULL,
+    `UPDATE users SET status = 'deleted', is_active = 0, suspension_reason = '', suspension_expires_at = NULL,
             email = 'deleted-' || id || '@invalid.local', name = name || ' (removed)', updated_at = datetime('now') WHERE id = ?`,
     [usrId] as never[]
   );
@@ -290,7 +327,7 @@ const OWNER_EMAIL = process.env.ADMIN_EMAIL!.toLowerCase().trim();
       category: it.category,
       sort_order: it.sort_order,
       is_active: 0,
-    } as never);
+    });
   }
   const publicHidden = await listFaqItems(false);
   check("S20b public FAQ empty when all hidden", publicHidden.length === 0, "items=" + publicHidden.length);
@@ -303,7 +340,7 @@ const OWNER_EMAIL = process.env.ADMIN_EMAIL!.toLowerCase().trim();
       category: it.category,
       sort_order: it.sort_order,
       is_active: 1,
-    } as never);
+    });
   }
   const publicRestored = await listFaqItems(false);
   check("S20c public FAQ restored", publicRestored.length === allItems.length, "items=" + publicRestored.length);
@@ -320,8 +357,7 @@ const OWNER_EMAIL = process.env.ADMIN_EMAIL!.toLowerCase().trim();
   check("S22 permissionForAdminPath maps routes", permissionForAdminPath("/admin/faq") === "faq" && permissionForAdminPath("/admin/settings") === "settings");
   check("S23 hasPermission works", hasPermission(["announcements"], "announcements") === true && hasPermission(["announcements"], "news") === false);
 
-  console.log('MAIN-DONE line');
-  console.log("\\n" + (failed === 0 ? "ALL CHECKS PASSED" : `${failed} CHECK(S) FAILED`) + ` (passed=${passed} failed=${failed})`);
+  console.log("\n" + (failed === 0 ? "ALL CHECKS PASSED" : `${failed} CHECK(S) FAILED`) + ` (passed=${passed} failed=${failed})`);
   process.exitCode = failed === 0 ? 0 : 1;
 }
 

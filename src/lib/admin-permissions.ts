@@ -37,6 +37,13 @@ const ALL_ADMIN_PERMISSION_SET = new Set<string>(ADMIN_PERMISSION_KEYS);
 
 /** Union-typed subset sorted into display order (declaration order of KEYS). */
 export function parseModeratorPermissions(raw: unknown): AdminPermission[] {
+  if (raw && typeof raw === "string") {
+    try {
+      return parseModeratorPermissions(JSON.parse(raw));
+    } catch {
+      return [];
+    }
+  }
   if (Array.isArray(raw)) {
     return raw
       .filter((p): p is AdminPermission => typeof p === "string" && ALL_ADMIN_PERMISSION_SET.has(p))

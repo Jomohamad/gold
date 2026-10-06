@@ -475,21 +475,37 @@ export async function initDb(): Promise<void> {
 }
 
 let initPromise: Promise<void> | null = null;
+let tablesReady = false;
+let initialized = false;
 
 /**
  * Runs initDb() + seedDefaultData() exactly once per process and returns the
  * same promise for every concurrent caller, so page loads and API polls no
  * longer re-run table creation and default seeding on each request.
+ *
+ * Re-entrancy: the seed phase itself reaches back into db helpers (e.g. the
+ * second-admin migration uses getSetting/setSetting, which await
+ * ensureInitialized). Awaiting the still-in-flight initPromise from inside the
+ * init chain would deadlock the very first database access, so once initDb()
+ * has created the tables, any nested call resolves immediately - the seed's
+ * work only populates rows, it never needs to be awaited to make a query safe.
  */
 export function ensureInitialized(): Promise<void> {
+  if (initialized || tablesReady) return Promise.resolve();
   if (!initPromise) {
     initPromise = (async () => {
-      await initDb();
-      await seedDefaultData();
-    })().catch((error) => {
-      initPromise = null;
-      throw error;
-    });
+      try {
+        await initDb();
+        tablesReady = true;
+        await seedDefaultData();
+        initialized = true;
+      } catch (error) {
+        initPromise = null;
+        tablesReady = false;
+        initialized = false;
+        throw error;
+      }
+    })();
   }
   return initPromise;
 }

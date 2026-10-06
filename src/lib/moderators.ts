@@ -341,8 +341,17 @@ function dedupePermissions(permissions: AdminPermission[]): AdminPermission[] {
  * it can never re-run or re-enable a removed manager.
  */
 export async function migrateLegacyAdminAccounts(): Promise<void> {
-  await ensureInitialized();
   const db = getDb();
+  try {
+    await db.execute("SELECT COUNT(*) FROM moderators");
+  } catch {
+    // Defensive path for the standalone call case (e.g. invoked from a route
+    // before any other query). When reached from seedDefaultData() the table
+    // already exists, so this branch never runs - calling ensureInitialized()
+    // unconditionally here would await the very in-flight init promise from
+    // inside itself and deadlock every first database access.
+    await ensureInitialized();
+  }
 
   const countResult = await db.execute("SELECT COUNT(*) AS c FROM moderators");
   if (Number((countResult.rows[0] as Record<string, unknown> | undefined)?.c ?? 0) > 0) return;
