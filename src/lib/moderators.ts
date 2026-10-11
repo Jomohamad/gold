@@ -1,5 +1,6 @@
 import { deleteSetting, ensureInitialized, getDb, getSetting, setSetting } from "./db";
 import { generateNonce, hashPassword, validatePasswordStrength } from "./password";
+import { breachErrorForPassword } from "./breach-check";
 import { roleForEmail } from "./auth";
 import { INSECURE_DEFAULTS } from "./env";
 import {
@@ -166,6 +167,8 @@ export async function createModerator(input: {
   }
   const strength = validatePasswordStrength(input.password);
   if (!strength.ok) return { ok: false, error: strength.error as string };
+  const breachError = await breachErrorForPassword(input.password);
+  if (breachError) return { ok: false, error: breachError };
 
   if (await findModeratorByEmail(email)) {
     return { ok: false, error: "A moderator with this email already exists." };
@@ -260,6 +263,8 @@ export async function updateModerator(id: number, patch: ModeratorPatch): Promis
     }
     const strength = validatePasswordStrength(patch.password);
     if (!strength.ok) return { ok: false, error: strength.error as string };
+    const breachError = await breachErrorForPassword(patch.password);
+    if (breachError) return { ok: false, error: breachError };
     updates.push("password_hash = ?", "nonce = ?");
     args.push(hashPassword(patch.password), generateNonce());
   }
@@ -321,6 +326,8 @@ export async function changeModeratorPassword(
 ): Promise<ModeratorResult> {
   const strength = validatePasswordStrength(newPassword);
   if (!strength.ok) return { ok: false, error: strength.error as string };
+  const breachError = await breachErrorForPassword(newPassword);
+  if (breachError) return { ok: false, error: breachError };
 
   const actorRole = roleForEmail(actorEmail);
   if (roleForEmail(targetEmail) === "owner") {

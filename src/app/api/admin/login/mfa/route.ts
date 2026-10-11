@@ -1,0 +1,82 @@
+import { NextRequest, NextResponse } from "next/server";
+import { ensureDbInit } from "@/lib/admin-auth";
+import { generateToken, getAdminSessionNonce } from "@/lib/auth";
+import { verifyChallengeCode } from "@/lib/mfa";
+import { checkDurableRateLimit, getClientIp, recordDurableHit, resetDurableRateLimit } from "@/lib/rate-limit";
+import { recordAdminLoginAttempt } from "@/lib/audit";
+
+export const dynamic = "force-dynamic";
+
+export async function POST(request: NextRequest) {
+  const ip = getClientIp(request);
+  const userAgent = request.headers.get("user-agent") || "";
+
+  try {
+    await ensureDbInit();
+  } catch (error) {
+    console.error("admin login/mfa: database unavailable:", error);
+    return NextResponse.json(
+      { error: "Server is temporarily unable to verify credentials", code: "db_unavailable" },
+      { status: 503 }
+    );
+  }
+
+  try {
+    if (!(await checkDurableRateLimit(`admin-login-mfa-ip:${ip}`, 10, 15 * 60 * 1000))) {
+      return NextResponse.json(
+        { error: "Too many attempts. Try again later." },
+        { status: 429 }
+      );
+    }
+
+    const { challengeId, code } = await request.json().catch(() => ({}));
+    if (typeof challengeId !== "string" || !challengeId || typeof code !== "string" || !code) {
+      return NextResponse.json(
+        { error: "Challenge id and verification code are required." },
+        { status: 400 }
+      );
+    }
+
+    const result = await verifyChallengeCode(challengeId, code);
+    if (!result.ok) {
+      await recordDurableHit(`admin-login-mfa-ip:${ip}`, 15 * 60 * 1000);
+      await recordAdminLoginAttempt({
+        email: result.email ?? "",
+        role: null,
+        ip,
+        userAgent,
+        success: false,
+        reason: "mfa_invalid",
+      });
+      return NextResponse.json({ error: result.error }, { status: 401 });
+    }
+
+    const role = result.accountType === "owner" ? "owner" : "moderator";
+    const nonce = await getAdminSessionNonce(result.email);
+    const token = generateToken(result.email, role, nonce);
+
+    await recordAdminLoginAttempt({
+      email: result.email,
+      role,
+      ip,
+      userAgent,
+      success: true,
+      reason: "ok",
+    });
+
+    // The password step already passed, and the MFA step just completed: the
+    // failed-attempt and login counters for this IP and account no longer apply.
+    await resetDurableRateLimit(
+      `admin-login-mfa-ip:${ip}`,
+      `admin-login-ip:${ip}`,
+      `admin-login-account:${result.email}`,
+      `admin-login-fail-ip:${ip}`,
+      `admin-login-fail-account:${result.email}`
+    );
+
+    return NextResponse.json({ token, email: result.email, role });
+  } catch (error) {
+    console.error("admin login/mfa error:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
+  }
+}

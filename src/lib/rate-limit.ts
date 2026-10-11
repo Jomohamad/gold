@@ -87,3 +87,88 @@ export async function checkDurableRateLimit(
     return true;
   }
 }
+
+/**
+ * Resets the stored buckets for the given keys. Called after a successful
+ * login so the failed-attempt counters for that IP and account restart at zero.
+ * Deletion is idempotent and fails open (a failed reset never blocks a login).
+ */
+export async function resetDurableRateLimit(...keys: string[]): Promise<void> {
+  try {
+    const { getDb, ensureInitialized } = await import("./db");
+    await ensureInitialized();
+    const db = getDb();
+    const hashed = keys.map((key) => createHash("sha256").update(key).digest("hex").slice(0, 48));
+    if (hashed.length === 0) return;
+    await db.execute(
+      `DELETE FROM rate_limit_hits WHERE hit_key IN (${hashed.map(() => "?").join(", ")})`,
+      hashed
+    );
+  } catch (error) {
+    console.error("durable rate limit reset error:", error);
+  }
+}
+
+/**
+ * Records one failed attempt (registration failure, failed login, invalid MFA
+ * code, ...) against a key. Powers both adaptive CAPTCHA and, combined with
+ * `resetDurableRateLimit`, the reset-on-success requirement.
+ */
+export async function recordDurableHit(key: string, windowMs: number): Promise<void> {
+  try {
+    const { getDb, ensureInitialized } = await import("./db");
+    await ensureInitialized();
+    const db = getDb();
+
+    const hitKey = createHash("sha256").update(key).digest("hex").slice(0, 48);
+    const now = Date.now();
+    await db.execute(
+      `INSERT INTO rate_limit_hits (hit_key, hits, reset_at) VALUES (?, 1, ?)
+       ON CONFLICT(hit_key) DO UPDATE SET
+         hits = CASE WHEN reset_at > ? THEN hits + 1 ELSE 1 END,
+         reset_at = CASE WHEN reset_at > ? THEN reset_at ELSE ? END`,
+      [hitKey, now + windowMs, now, now, now + windowMs]
+    );
+  } catch (error) {
+    console.error("durable rate limit record error:", error);
+  }
+}
+
+/** Current stored hit count for a key without mutating it. */
+export async function countDurableHits(key: string): Promise<number> {
+  try {
+    const { getDb, ensureInitialized } = await import("./db");
+    await ensureInitialized();
+    const db = getDb();
+    const hitKey = createHash("sha256").update(key).digest("hex").slice(0, 48);
+    const result = await db.execute(
+      "SELECT hits, reset_at FROM rate_limit_hits WHERE hit_key = ?",
+      [hitKey]
+    );
+    const row = result.rows[0] as Record<string, unknown> | undefined;
+    if (!row || Number(row.reset_at ?? 0) <= Date.now()) return 0;
+    return Number(row.hits ?? 0);
+  } catch (error) {
+    console.error("durable rate limit count error:", error);
+    return 0;
+  }
+}
+
+/**
+ * Adaptive human-verification gate. Returns `true` when the failed-attempt
+ * counters for this key reached `threshold`, i.e. the next attempt must present
+ * a valid CAPTCHA. A clean counter (no failures yet) returns `false`, so the
+ * FIRST attempt is never blocked by a CAPTCHA.
+ */
+export async function shouldRequireTurnstile(
+  key: string,
+  threshold: number,
+  _windowMs: number
+): Promise<boolean> {
+  try {
+    return (await countDurableHits(key)) >= Math.max(threshold, 1);
+  } catch (error) {
+    console.error("turnstile gate error:", error);
+    return false;
+  }
+}

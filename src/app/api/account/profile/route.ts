@@ -1,6 +1,7 @@
 ﻿import { NextRequest, NextResponse } from "next/server";
 import { getDb } from "@/lib/db";
 import { hashPassword, verifyPassword, validatePasswordStrength } from "@/lib/password";
+import { breachErrorForPassword } from "@/lib/breach-check";
 import {
   requireUser,
   sanitizeUserName,
@@ -90,6 +91,10 @@ export async function PATCH(request: NextRequest) {
     const strength = validatePasswordStrength(newPassword);
     if (!strength.ok) {
       return NextResponse.json({ error: strength.error ?? "Weak password" }, { status: 400 });
+    }
+    const breachError = await breachErrorForPassword(newPassword);
+    if (breachError) {
+      return NextResponse.json({ error: breachError }, { status: 400 });
     }
   }
 

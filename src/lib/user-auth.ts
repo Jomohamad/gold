@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import jwt from "jsonwebtoken";
 import { getDb, ensureInitialized } from "./db";
 import { hashPassword, verifyPassword, validatePasswordStrength } from "./password";
+import { breachErrorForPassword } from "./breach-check";
 import { AUTHOR_NAME_MAX } from "./community";
 
 /**
@@ -183,6 +184,24 @@ export async function findUserById(id: number): Promise<PublicUser | null> {
   return toPublicUser(row);
 }
 
+/**
+ * Resolves an active account by (normalized) email. Used by the MFA login step
+ * to issue the session cookie without re-verifying the password.
+ */
+export async function findUserByEmail(email: string): Promise<PublicUser | null> {
+  await ensureInitialized();
+  const db = getDb();
+  const result = await db.execute(
+    `SELECT id, name, email, is_active, status, suspension_reason, suspension_expires_at,
+            last_login_at, created_at
+     FROM users WHERE email = ?`,
+    [normalizeEmail(email)]
+  );
+  const row = result.rows[0] as Record<string, unknown> | undefined;
+  if (!row || userIsBlocked(row as unknown as UserRow)) return null;
+  return toPublicUser(row);
+}
+
 export async function emailIsTaken(email: string, exceptUserId?: number): Promise<boolean> {
   await ensureInitialized();
   const db = getDb();
@@ -217,6 +236,10 @@ export async function registerUser(input: {
   }
   const strength = validatePasswordStrength(password);
   if (!strength.ok) return { ok: false, status: 400, error: strength.error ?? "Weak password" };
+
+  // k-anonymity breach check. Fails open on network errors (see breach-check).
+  const breachError = await breachErrorForPassword(password);
+  if (breachError) return { ok: false, status: 400, error: breachError };
 
   await ensureInitialized();
   const db = getDb();

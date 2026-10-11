@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { authenticate, ensureDbInit } from "@/lib/admin-auth";
 import { checkAdminCredentials, updateAdminPassword } from "@/lib/auth";
 import { changeModeratorPassword } from "@/lib/moderators";
-import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { checkDurableRateLimit, getClientIp } from "@/lib/rate-limit";
 import { PASSWORD_MIN_LENGTH, validatePasswordStrength } from "@/lib/password";
 
 export async function POST(request: NextRequest) {
@@ -16,7 +16,15 @@ export async function POST(request: NextRequest) {
     await ensureDbInit();
 
     const ip = getClientIp(request);
-    if (!checkRateLimit(`change-password:${ip}`, 5, 15 * 60 * 1000)) {
+    if (!(await checkDurableRateLimit(`change-password-ip:${ip}`, 5, 15 * 60 * 1000))) {
+      return NextResponse.json(
+        { error: "Too many attempts. Try again later." },
+        { status: 429 }
+      );
+    }
+    if (
+      !(await checkDurableRateLimit(`change-password-account:${auth.email}`, 10, 15 * 60 * 1000))
+    ) {
       return NextResponse.json(
         { error: "Too many attempts. Try again later." },
         { status: 429 }

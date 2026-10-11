@@ -92,6 +92,16 @@ export function collectSecretProblems(
       });
     }
 
+    // TOTP secrets are encrypted at rest with this key and the OWNER admin is
+    // mandatory 2FA, so the key must exist or authentication cannot be trusted.
+    if (!env.ADMIN_MFA_SECRET_KEY || env.ADMIN_MFA_SECRET_KEY.trim().length === 0) {
+      problems.push({
+        name: "ADMIN_MFA_SECRET_KEY",
+        problem:
+          "is required in production (auth secrets are encrypted at rest with it)",
+      });
+    }
+
     // ADMIN_SECOND_PASSWORD is deliberately NOT reported here. It is an optional
     // legacy fallback for the second account, which is normally configured from
     // Admin → Security, so failing startup on it would lock the OWNER out of the

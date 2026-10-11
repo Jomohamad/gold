@@ -472,6 +472,52 @@ export async function initDb(): Promise<void> {
     reset_at INTEGER NOT NULL DEFAULT 0
   )`);
   await db.execute("CREATE INDEX IF NOT EXISTS idx_rate_limit_hits_reset ON rate_limit_hits(reset_at)");
+
+  // ---------------------------------------------------------------------
+  // Multi-factor authentication (TOTP, RFC 6238).
+  //
+  // Secrets are always stored ENCRYPTED (AES-256-GCM, `ADMIN_MFA_SECRET_KEY`).
+  // Recovery codes are stored as SHA-256 hashes and are single-use. A row with
+  // `enabled = 0` is a pending enrollment whose secret must still be confirmed
+  // with one valid code before it becomes active. Challenges back the two-step
+  // login flow: the password is verified first, a short-lived challenge is
+  // issued, and only a correct TOTP/recovery code completes sign-in.
+  // ---------------------------------------------------------------------
+  await db.execute(`CREATE TABLE IF NOT EXISTS mfa_secrets (
+    account_type TEXT NOT NULL,
+    account_email TEXT NOT NULL,
+    secret_encrypted TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (account_type, account_email)
+  )`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS mfa_recovery_codes (
+    account_type TEXT NOT NULL,
+    account_email TEXT NOT NULL,
+    code_hash TEXT NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    used_at TEXT,
+    PRIMARY KEY (account_type, account_email, code_hash)
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_mfa_recovery_used ON mfa_recovery_codes(account_type, account_email, used)"
+  );
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS mfa_challenges (
+    id TEXT PRIMARY KEY,
+    account_type TEXT NOT NULL,
+    account_email TEXT NOT NULL,
+    purpose TEXT NOT NULL DEFAULT 'verify' CHECK (purpose IN ('verify', 'enroll')),
+    created_at INTEGER NOT NULL,
+    expires_at INTEGER NOT NULL,
+    used INTEGER NOT NULL DEFAULT 0,
+    failed_attempts INTEGER NOT NULL DEFAULT 0
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_mfa_challenges_account ON mfa_challenges(account_type, account_email)"
+  );
 }
 
 let initPromise: Promise<void> | null = null;
@@ -785,6 +831,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   page_analytics_enabled: "1",
   admin_analytics_enabled: "1",
   community_moderation_enabled: "0",
+  mfa_required_for_moderators: "0",
   security_copy_protection_enabled: "1",
   security_screenshot_deterrence_enabled: "0",
   security_token_nonce: "",

@@ -1,6 +1,7 @@
 import jwt from "jsonwebtoken";
 import { getSetting, setSetting } from "./db";
 import { hashPassword, verifyPassword, generateNonce } from "./password";
+import { breachErrorForPassword } from "./breach-check";
 import { safeEqual } from "./safe-compare";
 
 const JWT_SECRET = process.env.JWT_SECRET || "";
@@ -176,6 +177,10 @@ export async function updateAdminPassword(
       error: "Only the owner can change the owner password.",
     };
   }
+
+  // k-anonymity breach check; fails open on network errors (see breach-check).
+  const breachError = await breachErrorForPassword(newPassword);
+  if (breachError) return { ok: false, error: breachError };
 
   await setSetting("admin_password_hash", hashPassword(newPassword));
   await setSetting("security_token_nonce", generateNonce());

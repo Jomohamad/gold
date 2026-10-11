@@ -141,6 +141,19 @@ export function useAdminLogin() {
   });
 }
 
+/** MFA step of admin sign-in. Completes the challenge and issues the session token. */
+export function useAdminMfaLogin() {
+  return useMutation({
+    mutationFn: async (payload: { challengeId: string; code: string }) => {
+      const { data } = await api.post("/admin/login/mfa", payload);
+      if (data.token) {
+        localStorage.setItem("admin_token", data.token);
+      }
+      return data;
+    },
+  });
+}
+
 export function useAdminPrices() {
   const queryClient = useQueryClient();
 

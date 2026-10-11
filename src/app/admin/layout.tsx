@@ -34,7 +34,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useAdminLogin, useGoldPrices } from "@/hooks/use-gold";
+import { useAdminLogin, useAdminMfaLogin, useGoldPrices } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { cn } from "@/lib/utils";
@@ -106,6 +106,7 @@ const NAV_GROUPS: { labelKey: string; items: AdminNavItem[] }[] = [
     labelKey: "admin.nav.groupSecurity",
     items: [
       { href: "/admin/security/change-password", labelKey: "admin.nav.changePassword", icon: KeyRound },
+      { href: "/admin/security/mfa", labelKey: "admin.nav.mfa", icon: Shield },
       { href: "/admin/users", labelKey: "admin.nav.users", icon: Users, permission: "users" },
       { href: "/admin/security/accounts", labelKey: "admin.nav.adminAccounts", icon: Users, ownerOnly: true },
     ],
@@ -250,13 +251,27 @@ function AccessDenied() {
   );
 }
 
+interface AdminLoginStepData {
+  challengeId: string;
+  mfaEnrolled: boolean;
+  secret?: string;
+  otpauthUri?: string;
+  recoveryCodes?: string[];
+  email?: string;
+  role?: string;
+}
+
 function LoginForm({ onSuccess }: { onSuccess: () => void }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [turnstileToken, setTurnstileToken] = useState("");
+  const [mfaStep, setMfaStep] = useState<"login" | "code">("login");
+  const [mfaData, setMfaData] = useState<AdminLoginStepData | null>(null);
+  const [mfaCode, setMfaCode] = useState("");
   const turnstileConfigured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
   const login = useAdminLogin();
+  const mfaLogin = useAdminMfaLogin();
   const { lang, t } = useLanguage();
 
   const handleVerify = (token: string) => setTurnstileToken(token);
@@ -264,26 +279,59 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (login.isPending) return;
-    setTurnstileToken("");
+    if (login.isPending || mfaLogin.isPending) return;
+
+    if (mfaStep === "code" && mfaData) {
+      setMfaCode("");
+      mfaLogin.mutate(
+        { challengeId: mfaData.challengeId, code: mfaCode },
+        { onSuccess }
+      );
+      return;
+    }
+
+    if (turnstileConfigured) setTurnstileToken("");
     login.mutate(
       { email, password, turnstileToken },
       {
-        onSuccess,
+        onSuccess: (data) => {
+          if (data.mfaRequired) {
+            setMfaStep("code");
+            setMfaData({
+              challengeId: data.challengeId,
+              mfaEnrolled: Boolean(data.mfaEnrolled),
+              secret: data.secret,
+              otpauthUri: data.otpauthUri,
+              recoveryCodes: data.recoveryCodes,
+              email: data.email,
+              role: data.role,
+            });
+          } else {
+            onSuccess();
+          }
+        },
         onSettled: () => {
-          if (turnstileConfigured) setTurnstileToken("");
+          if (turnstileConfigured && mfaStep === "login") setTurnstileToken("");
         },
       }
     );
   };
 
+  const goingBack = () => {
+    setMfaStep("login");
+    setMfaData(null);
+    setMfaCode("");
+  };
+
+  const submitDisabled = login.isPending || mfaLogin.isPending;
+
   const isTurnstileError =
+    mfaStep === "login" &&
     turnstileConfigured &&
+    !login.isPending &&
     login.isError &&
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (login.error as any)?.response?.status === 403;
-
-  const submitDisabled = login.isPending || (turnstileConfigured && !turnstileToken);
 
   return (
     <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-background p-4">
@@ -297,75 +345,146 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
             <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[#FBBF24]/10">
               <Shield className="size-6 text-[#FBBF24]" />
             </div>
-            <CardTitle className="text-lg">{t("admin.login.title")}</CardTitle>
+            <CardTitle className="text-lg">
+              {mfaStep === "code" ? t("admin.mfa.title") : t("admin.login.title")}
+            </CardTitle>
           </CardHeader>
           <CardContent>
-            <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">{t("admin.login.email")}</label>
-                <Input
-                  type="email"
-                  placeholder="admin@gold.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  className="h-9"
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label className="text-xs font-medium text-muted-foreground">{t("admin.login.password")}</label>
-                <div className="relative">
+            {mfaStep === "login" ? (
+              <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">{t("admin.login.email")}</label>
                   <Input
-                    type={showPassword ? "text" : "password"}
-                    placeholder="••••••••"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
+                    type="email"
+                    placeholder="admin@gold.com"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="h-9 pe-9"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                  >
-                    {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
-                  </button>
-                </div>
-              </div>
-
-              {turnstileConfigured && (
-                <div className="flex justify-center">
-                  <TurnstileWidget
-                    onVerify={handleVerify}
-                    onExpire={handleVerifyExpire}
-                    language={lang}
+                    className="h-9"
                   />
                 </div>
-              )}
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">{t("admin.login.password")}</label>
+                  <div className="relative">
+                    <Input
+                      type={showPassword ? "text" : "password"}
+                      placeholder="••••••••"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      className="h-9 pe-9"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute end-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                    </button>
+                  </div>
+                </div>
 
-              {isTurnstileError && (
-                <p className="text-xs text-destructive" role="alert">
-                  {t("admin.login.verification")}
-                </p>
-              )}
-              {login.isError && !isTurnstileError && (
-                <p className="text-xs text-destructive" role="alert">
-                  {(login.error as Error)?.message || t("admin.login.invalid")}
-                </p>
-              )}
-
-              <Button
-                type="submit"
-                disabled={submitDisabled}
-                className="mt-1 h-9 w-full bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
-              >
-                {login.isPending ? (
-                  <div className="size-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />
-                ) : (
-                  t("admin.login.signIn")
+                {turnstileConfigured && (
+                  <div className="flex justify-center">
+                    <TurnstileWidget
+                      onVerify={handleVerify}
+                      onExpire={handleVerifyExpire}
+                      language={lang}
+                    />
+                  </div>
                 )}
-              </Button>
-            </form>
+
+                {isTurnstileError && (
+                  <p className="text-xs text-destructive" role="alert">
+                    {t("admin.login.verification")}
+                  </p>
+                )}
+                {login.isError && !isTurnstileError && (
+                  <p className="text-xs text-destructive" role="alert">
+                    {(login.error as Error)?.message || t("admin.login.invalid")}
+                  </p>
+                )}
+
+                <Button
+                  type="submit"
+                  disabled={submitDisabled}
+                  className="mt-1 h-9 w-full bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+                >
+                  {login.isPending ? (
+                    <div className="size-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />
+                  ) : (
+                    t("admin.login.signIn")
+                  )}
+                </Button>
+              </form>
+            ) : (
+              <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+                {mfaData && !mfaData.mfaEnrolled && (
+                  <div className="flex flex-col gap-2 rounded-lg border border-border/60 p-3 text-xs">
+                    <p className="text-foreground">{t("admin.mfa.enrollTitle")}</p>
+                    <p className="text-muted-foreground">{t("admin.mfa.enrollHint")}</p>
+                    <p className="mt-1 text-muted-foreground">{t("admin.mfa.manualSetup")}</p>
+                    <div className="break-all rounded bg-muted/60 p-2 font-mono text-[0.7rem] text-foreground">
+                      {mfaData.secret}
+                    </div>
+                    <div className="break-all rounded bg-muted/60 p-2 font-mono text-[0.7rem] text-muted-foreground">
+                      {mfaData.otpauthUri}
+                    </div>
+                    {mfaData.recoveryCodes && mfaData.recoveryCodes.length > 0 && (
+                      <>
+                        <p className="mt-1 font-medium text-foreground">{t("admin.mfa.recoveryLabel")}</p>
+                        <div className="grid grid-cols-2 gap-1 font-mono text-[0.7rem] text-foreground">
+                          {mfaData.recoveryCodes.map((rc) => (
+                            <span key={rc} className="rounded bg-muted/60 p-1">
+                              {rc.slice(0, 4)}-{rc.slice(4, 8)}-{rc.slice(8)}
+                            </span>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+
+                <div className="flex flex-col gap-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">{t("admin.mfa.code")}</label>
+                  <Input
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    placeholder="123456"
+                    value={mfaCode}
+                    onChange={(e) => setMfaCode(e.target.value)}
+                    required
+                    pattern="[0-9]{4,10}"
+                    className="h-9"
+                  />
+                </div>
+
+                {mfaLogin.isError && (
+                  <p className="text-xs text-destructive" role="alert">
+                    {(mfaLogin.error as Error)?.message || t("admin.mfa.error")}
+                  </p>
+                )}
+
+                <Button
+                  type="submit"
+                  disabled={submitDisabled}
+                  className="mt-1 h-9 w-full bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+                >
+                  {mfaLogin.isPending ? (
+                    <div className="size-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />
+                  ) : (
+                    t("admin.mfa.verify")
+                  )}
+                </Button>
+                <button
+                  type="button"
+                  onClick={goingBack}
+                  className="text-xs text-muted-foreground hover:text-foreground"
+                >
+                  {t("admin.mfa.back")}
+                </button>
+              </form>
+            )}
           </CardContent>
         </Card>
       </motion.div>

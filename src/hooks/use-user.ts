@@ -109,8 +109,29 @@ export function useRegister() {
 export function useUserLogin() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { email: string; password: string }) => {
+    mutationFn: async (input: { email: string; password: string; turnstileToken?: string }) => {
       const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(input),
+      });
+      return jsonOrThrow(response);
+    },
+    onSuccess: (data) => {
+      if (!data?.mfaRequired) {
+        queryClient.setQueryData(["user", "me"], data.user ?? null);
+        void queryClient.invalidateQueries({ queryKey: ["user"] });
+      }
+    },
+  });
+}
+
+/** MFA step of member sign-in. Completes the challenge issued by /api/auth/login. */
+export function useUserMfaLogin() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { challengeId: string; code: string }) => {
+      const response = await fetch("/api/auth/login/mfa", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(input),

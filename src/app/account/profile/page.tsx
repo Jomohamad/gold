@@ -6,6 +6,7 @@ import { Loader2, Save, UserCog } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { MfaManager } from "@/components/mfa/MfaManager";
 import { useLanguage } from "@/contexts/language-context";
 import {
   useCurrentUser,
@@ -184,6 +185,10 @@ function ProfileForm({ user }: { user: AccountUser }) {
           </form>
         </CardContent>
       </Card>
+
+      <div className="mt-6">
+        <MfaManager variant="account" />
+      </div>
 
       <p className="mt-4 text-xs text-muted-foreground">
         <Link href="/account" className="text-gold hover:underline">
