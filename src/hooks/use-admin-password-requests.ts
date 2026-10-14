@@ -8,6 +8,7 @@ import { useLanguage } from "@/contexts/language-context";
 export interface PasswordRequestRow {
   id: number;
   admin_email: string;
+  target_type: "legacy_admin" | "moderator";
   status: "PENDING" | "APPROVED" | "REJECTED" | "EXPIRED";
   created_at: string;
   expires_at: string;

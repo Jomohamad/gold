@@ -189,13 +189,6 @@ export default function LoginPage() {
               {lang === "ar" ? "أنشئ حسابًا" : "Create one"}
             </Link>
           </p>
-
-          <p className="mt-4 flex items-start gap-2 rounded-lg border border-border/40 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-            <ShieldCheck className="mt-0.5 size-3.5 shrink-0 text-gold" />
-            {lang === "ar"
-              ? "كلمة المرور تُخزَّن مشفّرة ولا يمكن لأي شخص—including الإدارة—قراءة نصها."
-              : "Your password is stored hashed; nobody, including the admin, can read it."}
-          </p>
         </CardContent>
       </Card>
     </div>

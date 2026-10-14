@@ -297,6 +297,119 @@ html[dir="rtl"] .ticker-scroll {
 }
 
 /* ============================================
+   Premium design system (shared across the
+   public site and the admin panel).
+   Tokens + utilities consumed by the motion
+   and surface primitives in src/components.
+   ============================================ */
+:root {
+  --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-base: 280ms;
+  --dur-slow: 520ms;
+  --shadow-elev-1: 0 1px 2px oklch(0 0 0 / 0.05), 0 1px 3px oklch(0 0 0 / 0.07);
+  --shadow-elev-2: 0 8px 20px -8px oklch(0 0 0 / 0.22), 0 2px 6px -2px oklch(0 0 0 / 0.14);
+  --shadow-elev-3: 0 22px 48px -20px oklch(0 0 0 / 0.34), 0 8px 20px -10px oklch(0 0 0 / 0.22);
+  --shadow-gold: 0 12px 34px -14px color-mix(in oklch, var(--color-gold) 55%, transparent);
+}
+
+/* Gold gradient headline text. */
+.text-gradient-gold {
+  background: linear-gradient(100deg, var(--color-gold-light), var(--color-gold), var(--color-gold-dark));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Elevated card surface with a hairline gradient edge. */
+.surface-premium {
+  position: relative;
+  background: linear-gradient(
+    180deg,
+    color-mix(in oklch, var(--card) 94%, transparent),
+    color-mix(in oklch, var(--card) 80%, transparent)
+  );
+  border: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
+  box-shadow: var(--shadow-elev-1);
+}
+
+.dark .surface-premium {
+  background: linear-gradient(180deg, oklch(0.17 0.008 80 / 0.92), oklch(0.13 0.006 80 / 0.86));
+}
+
+.surface-premium::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 1px;
+  background: linear-gradient(
+    140deg,
+    color-mix(in oklch, var(--color-gold) 32%, transparent),
+    transparent 38%,
+    transparent 62%,
+    color-mix(in oklch, var(--color-gold) 14%, transparent)
+  );
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  pointer-events: none;
+  opacity: 0.7;
+}
+
+/* Subtle hover lift for interactive cards. */
+.elevate {
+  transition: transform var(--dur-base) var(--ease-premium),
+    box-shadow var(--dur-base) var(--ease-premium),
+    border-color var(--dur-base) var(--ease-premium);
+  will-change: transform;
+}
+
+@media (hover: hover) {
+  .elevate:hover {
+    transform: translateY(-3px);
+    box-shadow: var(--shadow-elev-2);
+  }
+  .elevate-gold:hover {
+    border-color: color-mix(in oklch, var(--color-gold) 45%, transparent);
+    box-shadow: var(--shadow-gold);
+  }
+}
+
+/* Fixed ambient backdrop for the public site. */
+.aurora-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60rem 60rem at 110% -10%, color-mix(in oklch, var(--color-gold) 9%, transparent), transparent 60%),
+    radial-gradient(50rem 50rem at -10% 8%, color-mix(in oklch, oklch(0.6 0.12 250) 10%, transparent), transparent 60%);
+}
+
+.dark .aurora-bg {
+  background:
+    radial-gradient(60rem 60rem at 110% -10%, color-mix(in oklch, var(--color-gold) 13%, transparent), transparent 60%),
+    radial-gradient(50rem 50rem at -10% 8%, color-mix(in oklch, oklch(0.55 0.14 260) 15%, transparent), transparent 60%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+  .elevate:hover {
+    transform: none;
+  }
+}
+
+
+/* ============================================
    Hide scrollbars everywhere, keep scrolling.
    Deliberately placed LAST so it wins over any
    earlier scrollbar rules (incl. .custom-scrollbar).

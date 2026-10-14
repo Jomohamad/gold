@@ -4,6 +4,7 @@ import { getDb, expireTransientSettings } from "@/lib/db";
 import {
   isWritableSettingKey,
   isSensitiveSettingKey,
+  isOwnerOnlySettingKey,
   MAX_SETTING_VALUE_LENGTH,
 } from "@/lib/settings-keys";
 import type { AdminPermission } from "@/lib/admin-permissions";
@@ -89,6 +90,12 @@ export async function POST(request: NextRequest) {
     for (const [key, value] of Object.entries(settings as Record<string, unknown>)) {
       if (isSensitiveSettingKey(key) || !isWritableSettingKey(key)) {
         rejected.push(key);
+        continue;
+      }
+      // Security policy keys (who must pass 2FA) are owner-only: a moderator
+      // must never be able to weaken them, whatever permissions they hold.
+      if (!isOwner && isOwnerOnlySettingKey(key)) {
+        forbidden.push(key);
         continue;
       }
       if (!isOwner && !permissions.has(permissionForSettingKey(key))) {

@@ -116,11 +116,11 @@ export function Navbar() {
       )}
     >
       <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="flex items-center gap-2.5">
-          <div className="flex size-9 items-center justify-center rounded-xl bg-gold/10 text-gold transition-colors hover:bg-gold/20">
+        <Link href="/" className="group flex items-center gap-2.5">
+          <div className="flex size-9 items-center justify-center rounded-xl bg-gold/10 text-gold transition-all duration-300 group-hover:bg-gold/20 group-hover:shadow-[0_0_20px_-4px_var(--color-gold)]">
             <Coins className="size-5" />
           </div>
-          <span className="text-lg font-bold tracking-tight text-foreground">
+          <span className="text-gradient-gold text-lg font-extrabold tracking-tight">
             {t("nav.brand")}
           </span>
         </Link>

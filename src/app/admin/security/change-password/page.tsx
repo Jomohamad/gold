@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/language-context";
+import { useAdminAccess } from "@/app/admin/access-context";
 import api from "@/lib/api";
 import toast from "react-hot-toast";
 
@@ -18,6 +19,7 @@ function validateStrength(password: string): boolean {
 
 export default function AdminChangePasswordPage() {
   const { t } = useLanguage();
+  const { isOwner } = useAdminAccess();
   const router = useRouter();
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -42,7 +44,18 @@ export default function AdminChangePasswordPage() {
 
     setLoading(true);
     try {
-      await api.post("/admin/change-password", { currentPassword, newPassword });
+      const { data } = await api.post("/admin/change-password", { currentPassword, newPassword });
+
+      if (data?.pending) {
+        // Delegated (moderator) change: the owner must approve it before it
+        // takes effect, so the current session stays valid and we keep the
+        // admin signed in.
+        toast.success(data.message || t("admin.security.requested"));
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+        return;
+      }
 
       toast.success(t("admin.security.changed"));
       localStorage.removeItem("admin_token");
@@ -75,6 +88,15 @@ export default function AdminChangePasswordPage() {
               {t("admin.security.reauthHint")}
             </p>
           </div>
+
+          {!isOwner && (
+            <div className="flex items-start gap-2 rounded-lg border border-sky-500/30 bg-sky-500/10 p-3">
+              <KeyRound className="mt-0.5 size-4 shrink-0 text-sky-500" />
+              <p className="text-xs leading-relaxed text-sky-700 dark:text-sky-400">
+                {t("admin.security.approvalHint")}
+              </p>
+            </div>
+          )}
 
           <div className="flex flex-col gap-1.5">
             <label className="text-xs font-medium text-muted-foreground">{t("admin.security.current")}</label>

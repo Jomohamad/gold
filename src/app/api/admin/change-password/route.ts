@@ -1,14 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import { authenticate, ensureDbInit } from "@/lib/admin-auth";
-import { checkAdminCredentials, updateAdminPassword } from "@/lib/auth";
-import { changeModeratorPassword } from "@/lib/moderators";
+import { checkAdminCredentials, createModeratorPasswordRequest, updateAdminPassword } from "@/lib/auth";
 import { checkDurableRateLimit, getClientIp } from "@/lib/rate-limit";
 import { PASSWORD_MIN_LENGTH, validatePasswordStrength } from "@/lib/password";
 
 export async function POST(request: NextRequest) {
-  // Every admin account changes its own password directly - the Owner rotates
-  // the global nonce, a moderator rotates only its own row nonce, so one
-  // account changing its password never signs the others out.
+  // The Owner changes their own password directly (they are the approver). A
+  // delegated admin (moderator) does not: their request is queued for owner
+  // approval, and only an approved request rotates that moderator's nonce, so
+  // one account changing its password never signs the others out.
   const auth = await authenticate(request);
   if (auth instanceof NextResponse) return auth;
 
@@ -67,16 +67,22 @@ export async function POST(request: NextRequest) {
     // comes from the verified session, never from the request body, and the
     // library functions re-check the actor's role server-side so a moderator
     // can never steer this endpoint at the owner or another colleague.
+    //
+    // - Owner: the password changes immediately (the owner is the approver).
+    // - Moderator (a delegated admin): the change becomes a PENDING request that
+    //   the owner must approve before it takes effect. The live password is not
+    //   touched here.
     if (role === "moderator") {
-      const changed = await changeModeratorPassword(email, email, newPassword);
-      if (!changed.ok) {
-        return NextResponse.json({ error: changed.error }, { status: 400 });
+      const requested = await createModeratorPasswordRequest(email, newPassword);
+      if (!requested.ok) {
+        return NextResponse.json({ error: requested.error }, { status: 400 });
       }
-    } else {
-      const changed = await updateAdminPassword(email, newPassword);
-      if (!changed.ok) {
-        return NextResponse.json({ error: changed.error }, { status: 403 });
-      }
+      return NextResponse.json({ pending: true });
+    }
+
+    const changed = await updateAdminPassword(email, newPassword);
+    if (!changed.ok) {
+      return NextResponse.json({ error: changed.error }, { status: 403 });
     }
 
     return NextResponse.json({

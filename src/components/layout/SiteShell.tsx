@@ -18,7 +18,7 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   const isAdmin = pathname.startsWith("/admin")
 
   if (isAdmin) {
-    return <div className="min-h-screen bg-background">{children}</div>
+    return <div className="min-h-screen bg-background">{children}</div>;
   }
 
   return <PublicSite>{children}</PublicSite>
@@ -89,7 +89,8 @@ function PublicSite({ children }: { children: React.ReactNode }) {
   }, [settings.default_language, setLang])
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="relative flex min-h-screen flex-col">
+      <div className="aurora-bg" aria-hidden />
       <a
         href="#main-content"
         className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[110] focus:rounded-lg focus:bg-gold focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-background"

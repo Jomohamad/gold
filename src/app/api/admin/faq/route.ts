@@ -4,6 +4,7 @@ import {
   createFaqItem,
   deleteFaqItem,
   listFaqItems,
+  normalizeFaqAudience,
   normalizeFaqCategory,
   normalizeFaqText,
   reorderFaqItems,
@@ -49,6 +50,7 @@ function parseFaqInput(body: unknown, { requireQuestion }: { requireQuestion: bo
       // Clamped so a crafted request cannot write an absurd ordering value.
       sort_order: Math.max(-100000, Math.min(100000, sortOrder)),
       is_active: record.is_active === false || record.is_active === 0 || record.is_active === "0" ? 0 : 1,
+      audience: normalizeFaqAudience(record.audience),
     },
   };
 }

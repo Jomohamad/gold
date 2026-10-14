@@ -42,15 +42,21 @@ export function Footer() {
   return (
     <footer className="relative border-t border-border bg-card">
       <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-gold/50 to-transparent" />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(40rem_12rem_at_50%_-20%,color-mix(in_oklch,var(--color-gold)_10%,transparent),transparent_70%)]"
+      />
 
-      <div className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+      <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-4">
             <Link href="/" className="flex items-center gap-2.5">
               <div className="flex size-9 items-center justify-center rounded-xl bg-gold/10 text-gold">
                 <Coins className="size-5" />
               </div>
-              <span className="text-lg font-bold text-foreground">{t("footer.brand")}</span>
+              <span className="text-gradient-gold text-lg font-extrabold">
+                {t("footer.brand")}
+              </span>
             </Link>
             <p className="text-sm leading-relaxed text-muted-foreground">
               {t("footer.brandDesc")}

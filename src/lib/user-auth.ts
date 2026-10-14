@@ -49,6 +49,7 @@ export interface PublicUser {
   name: string;
   email: string;
   created_at: string;
+  status: UserStatus;
 }
 
 export type UserStatus = "active" | "suspended" | "disabled" | "deleted";
@@ -65,6 +66,7 @@ interface UserRow {
   suspension_expires_at: string | null;
   last_login_at: string | null;
   created_at: string;
+  session_version?: number;
 }
 
 /**
@@ -95,6 +97,8 @@ export function userIsBlocked(row: {
 interface UserTokenPayload {
   sub: number;
   aud: string;
+  /** Session generation at signing time; compared against the stored value. */
+  ver?: number;
   iat?: number;
   exp?: number;
 }
@@ -112,15 +116,23 @@ export function sanitizeUserName(name: string): string {
   return name.replace(/[<>]/g, "").trim().slice(0, USER_NAME_MAX);
 }
 
-export function generateUserToken(userId: number): string {
-  return jwt.sign({ sub: userId, aud: USER_AUDIENCE } satisfies UserTokenPayload, JWT_SECRET, {
-    expiresIn: TOKEN_EXPIRY,
-    algorithm: JWT_ALGORITHM,
-  });
+export function generateUserToken(userId: number, sessionVersion = 0): string {
+  return jwt.sign(
+    { sub: userId, aud: USER_AUDIENCE, ver: sessionVersion } satisfies UserTokenPayload,
+    JWT_SECRET,
+    {
+      expiresIn: TOKEN_EXPIRY,
+      algorithm: JWT_ALGORITHM,
+    }
+  );
 }
 
-/** Returns the account id from a valid session token, or `null`. */
-export function verifyUserToken(token: string): number | null {
+/**
+ * Verifies a session token and returns its account id and session generation, or
+ * `null`. A token minted before the session-version column existed carries no
+ * `ver` claim and is treated as generation 0.
+ */
+export function verifyUserToken(token: string): { id: number; version: number } | null {
   try {
     const payload = jwt.verify(token, JWT_SECRET, {
       algorithms: [JWT_ALGORITHM],
@@ -132,7 +144,9 @@ export function verifyUserToken(token: string): number | null {
     if (typeof payload === "string" || !payload || typeof payload !== "object") return null;
     const id = Number((payload as UserTokenPayload).sub);
     if (!Number.isInteger(id) || id <= 0) return null;
-    return id;
+    const rawVersion = Number((payload as UserTokenPayload).ver);
+    const version = Number.isInteger(rawVersion) && rawVersion >= 0 ? rawVersion : 0;
+    return { id, version };
   } catch {
     return null;
   }
@@ -148,13 +162,26 @@ export function userCookieOptions() {
   };
 }
 
+/**
+ * Resolves a raw session token to the still-active account, enforcing the
+ * session generation. Exported so it can be exercised directly (the HTTP
+ * `cookies()` accessor is not available to the CLI verification harness).
+ */
+export async function resolveSessionToken(token: string): Promise<PublicUser | null> {
+  const claims = verifyUserToken(token);
+  if (claims === null) return null;
+  const row = await loadUserRow(claims.id);
+  if (!row) return null;
+  // Reject a token issued before the last password change.
+  if (rowSessionVersion(row) !== claims.version) return null;
+  return toPublicUser(row);
+}
+
 /** Reads the signed session cookie and resolves the still-active account. */
 export async function getCurrentUser(): Promise<PublicUser | null> {
   const token = (await cookies()).get(USER_COOKIE)?.value;
   if (!token) return null;
-  const id = verifyUserToken(token);
-  if (id === null) return null;
-  return findUserById(id);
+  return resolveSessionToken(token);
 }
 
 /**
@@ -170,18 +197,42 @@ export async function requireUser(): Promise<{ user: PublicUser } | NextResponse
   return { user };
 }
 
-export async function findUserById(id: number): Promise<PublicUser | null> {
+function rowSessionVersion(row: Record<string, unknown>): number {
+  const value = Number(row.session_version);
+  return Number.isInteger(value) && value >= 0 ? value : 0;
+}
+
+/**
+ * Loads the raw account row, returning `null` for a missing or blocked account.
+ * Internal: shared by `findUserById` and the session-version check so both use
+ * exactly the same blocking rules.
+ */
+async function loadUserRow(id: number): Promise<Record<string, unknown> | null> {
   await ensureInitialized();
   const db = getDb();
   const result = await db.execute(
     `SELECT id, name, email, is_active, status, suspension_reason, suspension_expires_at,
-            last_login_at, created_at
+            last_login_at, created_at, session_version
      FROM users WHERE id = ?`,
     [id]
   );
   const row = result.rows[0] as Record<string, unknown> | undefined;
   if (!row || userIsBlocked(row as unknown as UserRow)) return null;
-  return toPublicUser(row);
+  return row;
+}
+
+export async function findUserById(id: number): Promise<PublicUser | null> {
+  const row = await loadUserRow(id);
+  return row ? toPublicUser(row) : null;
+}
+
+/** Current session generation for one account (0 when unset). */
+export async function getUserSessionVersion(userId: number): Promise<number> {
+  await ensureInitialized();
+  const db = getDb();
+  const result = await db.execute("SELECT session_version FROM users WHERE id = ?", [userId]);
+  const row = result.rows[0] as Record<string, unknown> | undefined;
+  return row ? rowSessionVersion(row) : 0;
 }
 
 /**
@@ -306,6 +357,7 @@ function toPublicUser(row: Record<string, unknown>): PublicUser {
     name: String(row.name ?? ""),
     email: String(row.email ?? ""),
     created_at: String(row.created_at ?? ""),
+    status: (String(row.status ?? "active") as UserStatus) || "active",
   };
 }
 

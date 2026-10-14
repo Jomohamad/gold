@@ -30,6 +30,7 @@ import {
   Inbox,
   Users,
   HelpCircle,
+  LineChart,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,6 +69,7 @@ const NAV_GROUPS: { labelKey: string; items: AdminNavItem[] }[] = [
     labelKey: "admin.nav.groupPages",
     items: [
       { href: "/admin/pages", labelKey: "admin.nav.pages", icon: FileText, permission: "pages" },
+      { href: "/admin/market", labelKey: "admin.nav.market", icon: LineChart, permission: "pages" },
       { href: "/admin/faq", labelKey: "admin.nav.faq", icon: HelpCircle, permission: "faq" },
       { href: "/admin/calculators", labelKey: "admin.nav.calculators", icon: Calculator, permission: "calculators" },
     ],

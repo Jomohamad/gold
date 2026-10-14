@@ -1,4 +1,4 @@
-﻿import { listFaqItems, seedFaqItemsIfEmpty } from "@/lib/db";
+﻿import { listPublicFaqItems, seedFaqItemsIfEmpty } from "@/lib/db";
 import { DEFAULT_FAQ_SEED, FAQ_CATEGORY_META, faqCategoryLabel } from "@/lib/faq";
 import { FaqClient } from "./faq-client";
 
@@ -31,10 +31,10 @@ export interface FaqGroup {
  * instead of silently resurrecting hidden items.
  */
 async function loadFaq(): Promise<FaqGroup[]> {
-  let rows: Awaited<ReturnType<typeof listFaqItems>> | null = null;
+  let rows: Awaited<ReturnType<typeof listPublicFaqItems>> | null = null;
   try {
     await seedFaqItemsIfEmpty(DEFAULT_FAQ_SEED);
-    rows = await listFaqItems(false);
+    rows = await listPublicFaqItems();
   } catch (error) {
     console.error("[faq] falling back to shipped questions:", {
       message: (error as Error).message,
@@ -45,7 +45,7 @@ async function loadFaq(): Promise<FaqGroup[]> {
 
   const usable =
     rows === null
-      ? DEFAULT_FAQ_SEED.map((item, index) => ({
+      ? DEFAULT_FAQ_SEED.filter((item) => item.audience !== "internal").map((item, index) => ({
           ...item,
           id: index + 1,
           is_active: 1,

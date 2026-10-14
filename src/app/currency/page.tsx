@@ -1,6 +1,7 @@
 ﻿import type { Metadata } from "next";
 import CurrencyPageClient from "./currency-client";
 import { requirePageEnabled } from "@/lib/page-guard";
+import { AdminManageLink } from "@/components/admin/AdminManageLink";
 
 export const dynamic = "force-dynamic";
 
@@ -12,5 +13,10 @@ export const metadata: Metadata = {
 
 export default async function CurrencyPage() {
   await requirePageEnabled("currency");
-  return <CurrencyPageClient />;
+  return (
+    <>
+      <CurrencyPageClient />
+      <AdminManageLink href="/admin/market" />
+    </>
+  );
 }

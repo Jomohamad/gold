@@ -39,11 +39,11 @@ export default function Home() {
           <>
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
+            <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10 shadow-[0_0_24px_-8px_var(--color-gold)]">
               <Coins className="size-5 text-gold" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">{t("home.title")}</h1>
+              <h1 className="text-gradient-gold text-2xl font-extrabold tracking-tight">{t("home.title")}</h1>
               <p className="text-sm text-muted-foreground">
                 {t("home.subtitle")}
               </p>
@@ -116,7 +116,7 @@ export default function Home() {
                     transition={{ delay: i * 0.05 }}
                   >
                     <Link href={`/item/${price.karat}`} className="block" aria-label={lang === "ar" ? (karatInfo?.name_ar ?? price.name_ar) : (karatInfo?.name_en ?? price.name_en)}>
-                      <Card className="glass hover:border-gold/30 transition-colors">
+                      <Card className="surface-premium elevate elevate-gold overflow-hidden">
                       <CardContent className="p-5">
                         <div className="flex items-center justify-between mb-3">
                           <div className="flex items-center gap-2">

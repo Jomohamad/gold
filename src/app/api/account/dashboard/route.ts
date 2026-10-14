@@ -5,6 +5,7 @@ import {
   getUserComments,
   getCommentsOnUserArticles,
   getEngagementTotals,
+  getUserLikedPosts,
 } from "@/lib/community-engagement";
 
 export const dynamic = "force-dynamic";
@@ -22,10 +23,11 @@ export async function GET() {
   const { user } = auth;
 
   try {
-    const [articles, comments, receivedComments, totals] = await Promise.all([
+    const [articles, comments, receivedComments, likedPosts, totals] = await Promise.all([
       getUserArticles(user.id),
       getUserComments(user.id),
       getCommentsOnUserArticles(user.id),
+      getUserLikedPosts(user.id),
       getEngagementTotals(user.id),
     ]);
 
@@ -34,6 +36,7 @@ export async function GET() {
       articles,
       comments,
       receivedComments,
+      likedPosts,
       totals,
     });
   } catch (error) {

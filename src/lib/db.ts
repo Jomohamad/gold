@@ -154,9 +154,14 @@ export async function initDb(): Promise<void> {
     category TEXT NOT NULL DEFAULT 'gold_prices',
     sort_order INTEGER NOT NULL DEFAULT 0,
     is_active INTEGER NOT NULL DEFAULT 1,
+    audience TEXT NOT NULL DEFAULT 'public',
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
+  // Additive migration for databases created before the audience distinction.
+  // Existing rows default to 'public', so nothing that was already visible to
+  // visitors disappears; the owner can then mark internal entries as internal.
+  await ensureColumn(db, "faq_items", "audience", "audience TEXT NOT NULL DEFAULT 'public'");
   await db.execute(
     `CREATE INDEX IF NOT EXISTS idx_faq_items_active_order ON faq_items (is_active, category, sort_order)`
   );
@@ -190,6 +195,7 @@ export async function initDb(): Promise<void> {
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     admin_email TEXT NOT NULL,
     new_password_hash TEXT NOT NULL,
+    target_type TEXT NOT NULL DEFAULT 'legacy_admin',
     status TEXT NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING', 'APPROVED', 'REJECTED')),
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     expires_at TEXT NOT NULL DEFAULT (datetime('now', '+1 day')),
@@ -197,6 +203,15 @@ export async function initDb(): Promise<void> {
     reviewed_by TEXT,
     UNIQUE(id)
   )`);
+  // Additive migration for databases created before delegated (moderator)
+  // password requests. Existing rows default to 'legacy_admin' so the original
+  // second-admin approval behaviour is preserved.
+  await ensureColumn(
+    db,
+    "admin_password_requests",
+    "target_type",
+    "target_type TEXT NOT NULL DEFAULT 'legacy_admin'"
+  );
   await db.execute(`CREATE INDEX IF NOT EXISTS idx_admin_password_requests_status ON admin_password_requests (status, created_at)`);
 
   await db.execute(`CREATE TABLE IF NOT EXISTS security_audit_log (
@@ -393,6 +408,12 @@ export async function initDb(): Promise<void> {
   await ensureColumn(db, "users", "suspension_reason", "suspension_reason TEXT NOT NULL DEFAULT ''");
   await ensureColumn(db, "users", "suspension_expires_at", "suspension_expires_at TEXT");
   await ensureColumn(db, "users", "last_login_at", "last_login_at TEXT");
+  // Session generation counter. Bumped whenever the password changes so every
+  // other device's token (which carries the older value) is rejected, while the
+  // current device is handed a freshly signed token. Existing rows default to 0,
+  // so tokens issued before this column existed stay valid until the first
+  // password change. Additive and non-destructive.
+  await ensureColumn(db, "users", "session_version", "session_version INTEGER NOT NULL DEFAULT 0");
 
   await db.execute(`CREATE TABLE IF NOT EXISTS moderators (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -605,6 +626,17 @@ export const FAQ_CATEGORIES = [
 
 export type FaqCategory = (typeof FAQ_CATEGORIES)[number];
 
+/**
+ * Where an FAQ entry is allowed to appear.
+ *
+ * - `public`: shown on the public FAQ page and the homepage FAQ section.
+ * - `internal`: stored and edited in Admin -> FAQ, but never rendered to
+ *   visitors. Used for administrative/security questions that should not be
+ *   published merely because they exist in the admin panel.
+ */
+export const FAQ_AUDIENCES = ["public", "internal"] as const;
+export type FaqAudience = (typeof FAQ_AUDIENCES)[number];
+
 export interface FaqRow {
   id: number;
   question_ar: string;
@@ -614,6 +646,7 @@ export interface FaqRow {
   category: string;
   sort_order: number;
   is_active: number;
+  audience: string;
   created_at: string;
   updated_at: string;
 }
@@ -626,6 +659,8 @@ export interface FaqInput {
   category: string;
   sort_order: number;
   is_active: number;
+  /** Optional so the shipped seed stays valid; defaults to "public". */
+  audience?: string;
 }
 
 /** Longest single FAQ field, used to reject oversized payloads early. */
@@ -635,6 +670,12 @@ export function normalizeFaqCategory(value: unknown): string {
   return typeof value === "string" && FAQ_CATEGORIES.includes(value as FaqCategory)
     ? (value as FaqCategory)
     : "gold_prices";
+}
+
+export function normalizeFaqAudience(value: unknown): string {
+  return typeof value === "string" && FAQ_AUDIENCES.includes(value as FaqAudience)
+    ? (value as FaqAudience)
+    : "public";
 }
 
 export function normalizeFaqText(value: unknown, max = MAX_FAQ_TEXT): string {
@@ -652,6 +693,7 @@ function rowToFaq(row: AnyRecord): FaqRow {
     category: String(row.category ?? "gold_prices"),
     sort_order: Number(row.sort_order ?? 0),
     is_active: Number(row.is_active ?? 1),
+    audience: normalizeFaqAudience(row.audience),
     created_at: String(row.created_at ?? ""),
     updated_at: String(row.updated_at ?? ""),
   };
@@ -669,6 +711,22 @@ export async function listFaqItems(includeInactive = true): Promise<FaqRow[]> {
 }
 
 /**
+ * FAQ entries the public is allowed to see: active AND explicitly public.
+ * Internal-only entries are never returned here, so they cannot leak to a
+ * visitor through the public page or the homepage section.
+ */
+export async function listPublicFaqItems(): Promise<FaqRow[]> {
+  await ensureInitialized();
+  const db = getDb();
+  const result = await db.execute(
+    `SELECT * FROM faq_items
+     WHERE is_active = 1 AND audience = 'public'
+     ORDER BY category ASC, sort_order ASC, id ASC`
+  );
+  return result.rows.map(rowToFaq);
+}
+
+/**
  * Seeds the shipped FAQ copy into the table the first time the admin opens the
  * FAQ screen. The public page previously rendered these exact strings, so
  * nothing that was visible before disappears; the admin can then edit them.
@@ -681,8 +739,8 @@ export async function seedFaqItemsIfEmpty(seed: FaqInput[]): Promise<number> {
 
   for (const item of seed) {
     await db.execute(
-      `INSERT INTO faq_items (question_ar, question_en, answer_ar, answer_en, category, sort_order, is_active)
-       VALUES (?, ?, ?, ?, ?, ?, 1)`,
+      `INSERT INTO faq_items (question_ar, question_en, answer_ar, answer_en, category, sort_order, is_active, audience)
+       VALUES (?, ?, ?, ?, ?, ?, 1, ?)`,
       [
         item.question_ar,
         item.question_en,
@@ -690,6 +748,7 @@ export async function seedFaqItemsIfEmpty(seed: FaqInput[]): Promise<number> {
         item.answer_en,
         item.category,
         item.sort_order,
+        normalizeFaqAudience(item.audience),
       ]
     );
   }
@@ -700,8 +759,8 @@ export async function createFaqItem(input: FaqInput): Promise<number> {
   await ensureInitialized();
   const db = getDb();
   const result = await db.execute(
-    `INSERT INTO faq_items (question_ar, question_en, answer_ar, answer_en, category, sort_order, is_active)
-     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO faq_items (question_ar, question_en, answer_ar, answer_en, category, sort_order, is_active, audience)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.question_ar,
       input.question_en,
@@ -710,6 +769,7 @@ export async function createFaqItem(input: FaqInput): Promise<number> {
       input.category,
       input.sort_order,
       input.is_active,
+      normalizeFaqAudience(input.audience),
     ]
   );
   return Number(result.lastInsertRowid);
@@ -721,7 +781,7 @@ export async function updateFaqItem(id: number, input: FaqInput): Promise<void> 
   await db.execute(
     `UPDATE faq_items SET
        question_ar = ?, question_en = ?, answer_ar = ?, answer_en = ?,
-       category = ?, sort_order = ?, is_active = ?, updated_at = datetime('now')
+       category = ?, sort_order = ?, is_active = ?, audience = ?, updated_at = datetime('now')
      WHERE id = ?`,
     [
       input.question_ar,
@@ -731,6 +791,7 @@ export async function updateFaqItem(id: number, input: FaqInput): Promise<void> 
       input.category,
       input.sort_order,
       input.is_active,
+      normalizeFaqAudience(input.audience),
       id,
     ]
   );
@@ -832,6 +893,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   admin_analytics_enabled: "1",
   community_moderation_enabled: "0",
   mfa_required_for_moderators: "0",
+  mfa_required_for_owner: "1",
   security_copy_protection_enabled: "1",
   security_screenshot_deterrence_enabled: "0",
   security_token_nonce: "",

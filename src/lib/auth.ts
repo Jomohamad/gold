@@ -1,6 +1,6 @@
 import jwt from "jsonwebtoken";
 import { getSetting, setSetting } from "./db";
-import { hashPassword, verifyPassword, generateNonce } from "./password";
+import { hashPassword, verifyPassword, generateNonce, validatePasswordStrength } from "./password";
 import { breachErrorForPassword } from "./breach-check";
 import { safeEqual } from "./safe-compare";
 
@@ -231,10 +231,18 @@ export async function getAdminSessionNonce(email: string): Promise<string> {
 
 export type PasswordRequestStatus = "PENDING" | "APPROVED" | "REJECTED";
 
+/**
+ * Which account a password request targets.
+ * - `legacy_admin`: the original single "second admin" stored in settings.
+ * - `moderator`: a delegated admin row in the `moderators` table.
+ */
+export type PasswordRequestTarget = "legacy_admin" | "moderator";
+
 export interface PasswordRequestRow {
   id: number;
   admin_email: string;
   new_password_hash: string;
+  target_type: PasswordRequestTarget;
   status: PasswordRequestStatus;
   created_at: string;
   expires_at: string;
@@ -249,6 +257,9 @@ interface DbRow {
 const isUsableStatus = (s: unknown): s is "PENDING" | "APPROVED" | "REJECTED" =>
   s === "PENDING" || s === "APPROVED" || s === "REJECTED";
 
+const normalizeTarget = (t: unknown): PasswordRequestTarget =>
+  t === "moderator" ? "moderator" : "legacy_admin";
+
 async function execute(sql: string, args: unknown[] = []) {
   const { getDb, ensureInitialized } = await import("./db");
   await ensureInitialized();
@@ -256,20 +267,17 @@ async function execute(sql: string, args: unknown[] = []) {
   return db.execute(sql, args as never[]);
 }
 
-/**
- * Creates a PENDING password-change request for the ADMIN account. The current
- * password is left untouched. Returns the new request row (never exposes the
- * hash).
- */
-export async function createAdminPasswordRequest(
-  requesterEmail: string,
-  newPassword: string
+/** Shared insertion used by both the legacy admin and the moderator request paths. */
+async function insertPasswordRequest(
+  targetEmail: string,
+  newPassword: string,
+  targetType: PasswordRequestTarget
 ): Promise<PasswordRequestRow> {
   const result = await execute(
-    `INSERT INTO admin_password_requests (admin_email, new_password_hash, status, created_at, expires_at)
-     VALUES (?, ?, 'PENDING', datetime('now'), datetime('now', '+1 day'))
-     RETURNING id, admin_email, status, created_at, expires_at, reviewed_at, reviewed_by`,
-    [requesterEmail, hashPassword(newPassword)]
+    `INSERT INTO admin_password_requests (admin_email, new_password_hash, target_type, status, created_at, expires_at)
+     VALUES (?, ?, ?, 'PENDING', datetime('now'), datetime('now', '+1 day'))
+     RETURNING id, admin_email, target_type, status, created_at, expires_at, reviewed_at, reviewed_by`,
+    [normalize(targetEmail), hashPassword(newPassword), targetType]
   );
   const row = result.rows?.[0] as DbRow | undefined;
   if (!row) throw new Error("Could not create password request.");
@@ -277,12 +285,63 @@ export async function createAdminPasswordRequest(
     id: Number(row.id),
     admin_email: String(row.admin_email),
     new_password_hash: "",
-    status: (row.status as PasswordRequestStatus) ?? "PENDING",
+    target_type: normalizeTarget(row.target_type),
+    status: isUsableStatus(row.status) ? row.status : "PENDING",
     created_at: String(row.created_at),
     expires_at: String(row.expires_at),
     reviewed_at: row.reviewed_at ? String(row.reviewed_at) : null,
     reviewed_by: row.reviewed_by ? String(row.reviewed_by) : null,
   };
+}
+
+/**
+ * Creates a PENDING password-change request for the legacy ADMIN account. The
+ * current password is left untouched. Returns the new request row (never exposes
+ * the hash).
+ */
+export async function createAdminPasswordRequest(
+  requesterEmail: string,
+  newPassword: string
+): Promise<PasswordRequestRow> {
+  return insertPasswordRequest(requesterEmail, newPassword, "legacy_admin");
+}
+
+/**
+ * Creates a PENDING password-change request for a DELEGATED (moderator)
+ * account. The requested password is only hashed and stored on the request; the
+ * moderator's live password does not change until the OWNER approves. Strength
+ * and breach checks run here so a weak or breached password is refused before a
+ * request is ever queued.
+ */
+export async function createModeratorPasswordRequest(
+  requesterEmail: string,
+  newPassword: string
+): Promise<{ ok: true; request: PasswordRequestRow } | { ok: false; error: string }> {
+  const strength = validatePasswordStrength(newPassword);
+  if (!strength.ok) return { ok: false, error: String(strength.error) };
+  const breachError = await breachErrorForPassword(newPassword);
+  if (breachError) return { ok: false, error: breachError };
+
+  const role = await resolveRoleForEmail(requesterEmail);
+  if (role !== "moderator") {
+    return { ok: false, error: "Only a moderator account can request a password change here." };
+  }
+
+  const email = normalize(requesterEmail);
+  const existing = await execute(
+    `SELECT id FROM admin_password_requests
+     WHERE admin_email = ? AND target_type = 'moderator' AND status = 'PENDING' AND expires_at > datetime('now')`,
+    [email]
+  );
+  if ((existing.rows?.length ?? 0) > 0) {
+    return {
+      ok: false,
+      error: "You already have a pending password-change request awaiting owner approval.",
+    };
+  }
+
+  const request = await insertPasswordRequest(email, newPassword, "moderator");
+  return { ok: true, request };
 }
 
 /**
@@ -293,7 +352,7 @@ export async function listAdminPasswordRequests(
 ): Promise<PasswordRequestRow[]> {
   const where = onlyPending ? `WHERE status = 'PENDING' AND expires_at > datetime('now')` : "";
   const result = await execute(
-    `SELECT id, admin_email, status, created_at, expires_at, reviewed_at, reviewed_by
+    `SELECT id, admin_email, target_type, status, created_at, expires_at, reviewed_at, reviewed_by
      FROM admin_password_requests ${where} ORDER BY created_at DESC`
   );
   return (result.rows ?? []).map((r) => {
@@ -302,6 +361,7 @@ export async function listAdminPasswordRequests(
       id: Number(row.id),
       admin_email: String(row.admin_email ?? ""),
       new_password_hash: "",
+      target_type: normalizeTarget(row.target_type),
       status: isUsableStatus(row.status) ? row.status : "PENDING",
       created_at: String(row.created_at ?? ""),
       expires_at: String(row.expires_at ?? ""),
@@ -315,6 +375,11 @@ export async function listAdminPasswordRequests(
  * Applies the OWNER decision to a single password request. Only PENDING and
  * non-expired requests may be processed; already-approved/rejected/expired
  * requests return null and are never re-processed (no password change occurs).
+ *
+ * The target decides what changes on approval:
+ * - `legacy_admin`: the original settings-backed second admin.
+ * - `moderator`: the matching row in the `moderators` table (its password hash
+ *   and session nonce are updated, revoking that account's sessions).
  */
 async function reviewPasswordRequestCore(
   id: number,
@@ -325,26 +390,36 @@ async function reviewPasswordRequestCore(
     `UPDATE admin_password_requests
      SET status = ?, reviewed_by = ?, reviewed_at = datetime('now')
      WHERE id = ? AND status = 'PENDING' AND expires_at > datetime('now')
-     RETURNING id, admin_email, new_password_hash, status, created_at, expires_at, reviewed_at, reviewed_by`,
+     RETURNING id, admin_email, new_password_hash, target_type, status, created_at, expires_at, reviewed_at, reviewed_by`,
     [decision, reviewerEmail, id]
   );
   const row = result.rows?.[0] as DbRow | undefined;
   if (!row) return null;
 
   if (decision === "APPROVED") {
-    // Only now that the Owner has approved do we actually change the ADMIN
-    // password. The requested password hash was stored on the request row.
-    await setSetting("admin_second_password_hash", String(row.new_password_hash));
-    // Rotate the nonce only for the ADMIN account's session by using a
-    // separate nonce key so the OWNER session stays valid.
-    const securityNonce = await getSetting("security_token_nonce");
-    await setSetting("admin_second_nonce", securityNonce || generateNonce());
+    const targetType = normalizeTarget(row.target_type);
+    if (targetType === "moderator") {
+      // Only now that the Owner has approved do we change the moderator's live
+      // password, and we rotate that account's nonce so its other sessions stop.
+      await execute(
+        `UPDATE moderators SET password_hash = ?, nonce = ?, updated_at = datetime('now') WHERE email = ?`,
+        [String(row.new_password_hash), generateNonce(), normalize(String(row.admin_email))]
+      );
+    } else {
+      // Legacy second-admin path: the requested password hash was stored on the
+      // request row. Rotate only that account's nonce so the OWNER session stays
+      // valid.
+      await setSetting("admin_second_password_hash", String(row.new_password_hash));
+      const securityNonce = await getSetting("security_token_nonce");
+      await setSetting("admin_second_nonce", securityNonce || generateNonce());
+    }
   }
 
   return {
     id: Number(row.id),
     admin_email: String(row.admin_email),
     new_password_hash: "",
+    target_type: normalizeTarget(row.target_type),
     status: decision,
     created_at: String(row.created_at),
     expires_at: String(row.expires_at),

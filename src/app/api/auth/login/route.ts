@@ -11,6 +11,7 @@ import { createMfaChallenge, loginMfaDecision } from "@/lib/mfa";
 import {
   authenticateUser,
   generateUserToken,
+  getUserSessionVersion,
   normalizeEmail,
   USER_COOKIE,
   userCookieOptions,
@@ -110,7 +111,11 @@ export async function POST(request: NextRequest) {
     }
 
     const response = NextResponse.json({ user });
-    response.cookies.set(USER_COOKIE, generateUserToken(user.id), userCookieOptions());
+    response.cookies.set(
+      USER_COOKIE,
+      generateUserToken(user.id, await getUserSessionVersion(user.id)),
+      userCookieOptions()
+    );
     await resetDurableRateLimit(
       `user-login-ip:${ip}`,
       `user-login:${normalized}`,

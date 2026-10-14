@@ -11,6 +11,7 @@ import { PUBLIC_PAGES, ADMIN_SECTIONS, type PageDef } from "@/lib/pages";
 import { getContentPage } from "@/lib/page-content";
 import { useAdminSettings } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+import { PageVisibilityToggle } from "@/components/admin/PageVisibilityToggle";
 import api from "@/lib/api";
 
 interface PageContentSummary {
@@ -18,31 +19,6 @@ interface PageContentSummary {
   editedCount: number;
   fieldCount: number;
   status: "default" | "customized";
-}
-
-function PageToggle({ def, enabled, onToggle }: { def: PageDef; enabled: boolean; onToggle: () => void }) {
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={enabled}
-      onClick={onToggle}
-      disabled={!def.togglable}
-      title={def.togglable ? undefined : "Always visible"}
-      className={
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 " +
-        (enabled ? "bg-emerald-500" : "bg-muted border border-border/50") +
-        (def.togglable ? "" : " cursor-not-allowed opacity-40")
-      }
-    >
-      <span
-        className={
-          "absolute start-1 top-0.5 size-4 rounded-full bg-white shadow-sm transition-transform duration-200 " +
-          (enabled ? "ltr:translate-x-5 rtl:-translate-x-5" : "translate-x-0")
-        }
-      />
-    </button>
-  );
 }
 
 export default function AdminPagesPage() {
@@ -227,7 +203,7 @@ export default function AdminPagesPage() {
                                 : "Hidden"}
                           </span>
                         )}
-                        <PageToggle def={def} enabled={enabled} onToggle={() => handleToggle(def)} />
+                        <PageVisibilityToggle enabled={enabled} togglable={def.togglable} onToggle={() => handleToggle(def)} />
                         {isPending && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
                       </div>
                     </CardContent>
@@ -284,9 +260,9 @@ export default function AdminPagesPage() {
                           ? "معطّل"
                           : "Disabled"}
                     </span>
-                    <PageToggle
-                      def={{ slug: section.slug, href: section.href, labelKey: section.labelKey, group: "main", togglable: true }}
+                    <PageVisibilityToggle
                       enabled={enabled}
+                      togglable={true}
                       onToggle={() => handleToggleSetting(section.setting, enabled ? "0" : "1")}
                     />
                     {isPending && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}

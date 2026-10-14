@@ -116,6 +116,22 @@ export default function AdminPasswordRequestsPage() {
                     <p className="truncate text-sm font-medium text-foreground">
                       {request.admin_email}
                     </p>
+                    <span
+                      className={cn(
+                        "inline-block rounded-full px-2 py-0.5 text-[11px] font-medium",
+                        request.target_type === "moderator"
+                          ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
+                          : "bg-[#FBBF24]/10 text-amber-600 dark:text-amber-400"
+                      )}
+                    >
+                      {request.target_type === "moderator"
+                        ? lang === "ar"
+                          ? "مسؤول مفوّض"
+                          : "Delegated admin"
+                        : lang === "ar"
+                          ? "مسؤول فرعي"
+                          : "Secondary admin"}
+                    </span>
                     <p className="text-xs text-muted-foreground">
                       {lang === "ar" ? "تاريخ الطلب" : "Requested"}:{" "}
                       {new Date(request.created_at.replace(" ", "T") + "Z").toLocaleString(

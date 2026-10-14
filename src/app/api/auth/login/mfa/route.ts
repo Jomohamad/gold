@@ -9,6 +9,7 @@ import { verifyChallengeCode } from "@/lib/mfa";
 import {
   findUserByEmail,
   generateUserToken,
+  getUserSessionVersion,
   USER_COOKIE,
   userCookieOptions,
 } from "@/lib/user-auth";
@@ -56,7 +57,11 @@ export async function POST(request: NextRequest) {
     }
 
     const response = NextResponse.json({ user });
-    response.cookies.set(USER_COOKIE, generateUserToken(user.id), userCookieOptions());
+    response.cookies.set(
+      USER_COOKIE,
+      generateUserToken(user.id, await getUserSessionVersion(user.id)),
+      userCookieOptions()
+    );
     await resetDurableRateLimit(
       `user-login-mfa-ip:${ip}`,
       `user-login-ip:${ip}`,

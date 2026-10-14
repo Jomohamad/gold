@@ -4,6 +4,7 @@ import Link from "next/link"
 import { motion } from "framer-motion"
 import { Globe, Calculator, BarChart3, Scale, History, ArrowRight, ArrowLeft } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
+import { SectionHeading } from "@/components/ui/section-heading"
 import { useLanguage } from "@/contexts/language-context"
 import { CURRENCIES } from "@/types"
 
@@ -26,15 +27,14 @@ export function HomeQuickTools() {
       transition={{ duration: 0.5 }}
       aria-labelledby="home-tools-heading"
     >
-      <Card className="glass overflow-hidden border border-border/50">
+      <Card className="surface-premium elevate overflow-hidden">
         <CardContent className="p-6 sm:p-8">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h2 id="home-tools-heading" className="text-xl font-bold text-foreground">
-                {t("home.toolsTitle")}
-              </h2>
-              <p className="text-sm text-muted-foreground">{t("home.toolsSubtitle")}</p>
-            </div>
+            <SectionHeading
+              id="home-tools-heading"
+              title={t("home.toolsTitle")}
+              subtitle={t("home.toolsSubtitle")}
+            />
           </div>
 
           <div className="mt-6 grid gap-4 sm:grid-cols-2">

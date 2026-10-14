@@ -23,6 +23,38 @@ export interface FaqCategoryMeta {
   en: string;
 }
 
+export interface FaqAudienceMeta {
+  key: "public" | "internal";
+  ar: string;
+  en: string;
+  descriptionAr: string;
+  descriptionEn: string;
+}
+
+/** Where an entry is allowed to appear. `internal` is never rendered publicly. */
+export const FAQ_AUDIENCE_META: readonly FaqAudienceMeta[] = [
+  {
+    key: "public",
+    ar: "عام (يظهر للزوار)",
+    en: "Public (visitors see it)",
+    descriptionAr: "يظهر في صفحة الأسئلة الشائعة وقسم الأسئلة في الصفحة الرئيسية.",
+    descriptionEn: "Shown on the public FAQ page and the homepage FAQ section.",
+  },
+  {
+    key: "internal",
+    ar: "داخلي (إدارة فقط)",
+    en: "Internal (admin only)",
+    descriptionAr: "محفوظ للإدارة ولا يظهر للزوار في أي مكان.",
+    descriptionEn: "Stored for the team and never shown to visitors anywhere.",
+  },
+];
+
+export function faqAudienceLabel(key: string, lang: "ar" | "en"): string {
+  const meta = FAQ_AUDIENCE_META.find((a) => a.key === key);
+  if (!meta) return lang === "ar" ? "عام" : "Public";
+  return lang === "ar" ? meta.ar : meta.en;
+}
+
 export const FAQ_CATEGORY_META: readonly FaqCategoryMeta[] = [
   { key: "gold_prices", ar: "أسعار الذهب", en: "Gold prices" },
   { key: "price_updates", ar: "تحديث الأسعار", en: "Price updates" },
@@ -286,6 +318,7 @@ export const DEFAULT_FAQ_SEED: FaqInput[] = [
     category: "accounts",
     sort_order: 1,
     is_active: 1,
+    audience: "internal",
   },
   {
     ...q(
@@ -297,6 +330,7 @@ export const DEFAULT_FAQ_SEED: FaqInput[] = [
     category: "accounts",
     sort_order: 2,
     is_active: 1,
+    audience: "internal",
   },
   {
     ...q(

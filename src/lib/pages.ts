@@ -2,10 +2,14 @@ export interface PageDef {
   slug: string;
   href: string;
   labelKey: string;
-  group: "main" | "tools" | "info";
+  group: "main" | "tools" | "info" | "market";
   togglable: boolean;
   manageHref?: string;
   setting?: string;
+  /** Admin screen that controls the data this page renders, when one exists. */
+  dataHref?: string;
+  /** i18n key describing where this page's data comes from. */
+  noteKey?: string;
 }
 
 const SETTING = (slug: string) => `page_${slug}_enabled`;
@@ -17,25 +21,50 @@ const SETTING = (slug: string) => `page_${slug}_enabled`;
 const CONTENT = (slug: string) => `/admin/pages/${slug}`;
 
 export const PUBLIC_PAGES: PageDef[] = [
-  { slug: "charts", href: "/charts", labelKey: "nav.charts", group: "tools", togglable: true, setting: SETTING("charts") },
+  { slug: "charts", href: "/charts", labelKey: "nav.charts", group: "tools", togglable: true, setting: SETTING("charts"), manageHref: "/admin/market", dataHref: "/admin/prices", noteKey: "admin.market.noteCharts" },
   { slug: "calculators", href: "/calculators", labelKey: "nav.calculators", group: "tools", togglable: true, setting: SETTING("calculators"), manageHref: "/admin/calculators" },
   { slug: "news", href: "/news", labelKey: "nav.news", group: "tools", togglable: true, setting: SETTING("news"), manageHref: "/admin/news" },
-  { slug: "compare", href: "/compare", labelKey: "nav.compare", group: "tools", togglable: true, setting: SETTING("compare") },
-  { slug: "currency", href: "/currency", labelKey: "nav.currency", group: "tools", togglable: true, setting: SETTING("currency") },
+  { slug: "compare", href: "/compare", labelKey: "nav.compare", group: "tools", togglable: true, setting: SETTING("compare"), manageHref: "/admin/market", dataHref: "/admin/prices", noteKey: "admin.market.noteCompare" },
+  { slug: "currency", href: "/currency", labelKey: "nav.currency", group: "tools", togglable: true, setting: SETTING("currency"), manageHref: "/admin/market", dataHref: "/admin/settings", noteKey: "admin.market.noteCurrency" },
   { slug: "search", href: "/search", labelKey: "nav.search", group: "tools", togglable: true, setting: SETTING("search") },
   { slug: "store", href: "/store", labelKey: "nav.store", group: "tools", togglable: true, setting: SETTING("store"), manageHref: "/admin/stores" },
   { slug: "community", href: "/community", labelKey: "nav.community", group: "tools", togglable: true, setting: SETTING("community"), manageHref: "/admin/community" },
   { slug: "suggestions", href: "/suggestions", labelKey: "nav.suggestions", group: "tools", togglable: true, setting: SETTING("suggestions"), manageHref: "/admin/suggestions" },
-  { slug: "history", href: "/history", labelKey: "nav.history", group: "info", togglable: true, setting: SETTING("history") },
+  { slug: "history", href: "/history", labelKey: "nav.history", group: "info", togglable: true, setting: SETTING("history"), manageHref: "/admin/market", dataHref: "/admin/prices", noteKey: "admin.market.noteHistory" },
   // Public price analysis. It only renders recorded price history, so making it
   // switchable here never exposes visitor analytics.
-  { slug: "analytics", href: "/analytics", labelKey: "nav.analytics", group: "info", togglable: true, setting: SETTING("analytics") },
+  { slug: "analytics", href: "/analytics", labelKey: "nav.analytics", group: "info", togglable: true, setting: SETTING("analytics"), manageHref: "/admin/market", dataHref: "/admin/prices", noteKey: "admin.market.noteAnalytics" },
   { slug: "about", href: "/about", labelKey: "nav.about", group: "info", togglable: true, setting: SETTING("about"), manageHref: CONTENT("about") },
   { slug: "faq", href: "/faq", labelKey: "nav.faq", group: "info", togglable: true, setting: SETTING("faq"), manageHref: "/admin/faq" },
   { slug: "contact", href: "/contact", labelKey: "nav.contact", group: "info", togglable: true, setting: SETTING("contact"), manageHref: CONTENT("contact") },
   { slug: "privacy", href: "/privacy", labelKey: "nav.privacy", group: "info", togglable: true, setting: SETTING("privacy"), manageHref: CONTENT("privacy") },
   { slug: "terms", href: "/terms", labelKey: "nav.terms", group: "info", togglable: true, setting: SETTING("terms"), manageHref: CONTENT("terms") },
 ];
+
+/**
+ * Public pages that present market data and price analysis. They all render the
+ * recorded price series (except currencies, which uses the exchange-rate feed),
+ * so the Owner manages them together from the single /admin/market hub instead
+ * of scattering the controls across the pages list.
+ */
+export const MARKET_PAGE_SLUGS: readonly string[] = Object.freeze([
+  "charts",
+  "compare",
+  "history",
+  "currency",
+  "analytics",
+]);
+
+/** The market-data pages in a stable display order. */
+export const MARKET_PAGES: readonly PageDef[] = Object.freeze(
+  MARKET_PAGE_SLUGS.map((slug) => PUBLIC_PAGES.find((p) => p.slug === slug)).filter(
+    (p): p is PageDef => Boolean(p)
+  )
+);
+
+export function isMarketPage(slug: string): boolean {
+  return MARKET_PAGE_SLUGS.includes(slug);
+}
 
 /**
  * Pages whose visibility the owner can actually switch off.

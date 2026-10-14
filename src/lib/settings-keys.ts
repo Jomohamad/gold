@@ -71,5 +71,22 @@ export function isWritableSettingKey(key: string): boolean {
   return WRITABLE_SETTING_KEY_SET.has(key);
 }
 
+/**
+ * Security controls that only the OWNER may change, even when a moderator holds
+ * the general `settings` permission. These decide who must pass two-factor
+ * authentication, so a moderator must never be able to weaken them.
+ */
+export const OWNER_ONLY_SETTING_KEYS: readonly string[] = [
+  "mfa_required_for_owner",
+  "mfa_required_for_moderators",
+];
+
+const OWNER_ONLY_SETTING_KEY_SET = new Set(OWNER_ONLY_SETTING_KEYS);
+
+/** True when only the owner may write this setting. */
+export function isOwnerOnlySettingKey(key: string): boolean {
+  return OWNER_ONLY_SETTING_KEY_SET.has(key);
+}
+
 /** Maximum stored length for a single settings value. */
 export const MAX_SETTING_VALUE_LENGTH = 20_000;

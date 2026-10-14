@@ -7,8 +7,10 @@ import { randomBase32Secret, totpToken, verifyTotp } from "./totp";
 /**
  * Multi-factor authentication (TOTP, RFC 6238) for admin accounts and members.
  *
- * - The OWNER account is covered by a mandatory policy: it cannot complete a
- *   login without an MFA step, so a first login forces enrollment.
+ * - The OWNER account follows an owner-controlled policy: by default 2FA is
+ *   required (a first login forces enrollment), and only the owner can switch
+ *   that requirement off from Admin -> Security. When the owner has switched it
+ *   off the account behaves like any optional account.
  * - MODERATORs are optional unless `mfa_required_for_moderators` is enabled.
  * - USER (member) accounts are optional per account.
  *
@@ -24,8 +26,22 @@ export type MfaAccountType = "owner" | "moderator" | "user";
 export const MFA_ISSUER = "Gold Prices";
 export const RECOVERY_CODE_COUNT = 8;
 
+/** Settings key that controls whether the owner MUST pass an MFA step. */
+export const OWNER_MFA_REQUIRED_SETTING = "mfa_required_for_owner";
+/** Settings key that forces MFA for every moderator account. */
+export const MODERATOR_MFA_REQUIRED_SETTING = "mfa_required_for_moderators";
+
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const CHALLENGE_MAX_FAILURES = 5;
+
+/** Owner MFA is on unless the owner has explicitly switched it off ("0"). */
+async function ownerMfaRequired(): Promise<boolean> {
+  return (await getSetting(OWNER_MFA_REQUIRED_SETTING)) !== "0";
+}
+
+async function moderatorMfaRequired(): Promise<boolean> {
+  return (await getSetting(MODERATOR_MFA_REQUIRED_SETTING)) === "1";
+}
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -95,8 +111,8 @@ export async function getMfaStatus(
   const active = await loadMfaRow(accountType, email, true);
   const pending = active === null ? (await loadMfaRow(accountType, email, false)) !== null : false;
   const required =
-    accountType === "owner" ||
-    (accountType === "moderator" && (await getSetting("mfa_required_for_moderators")) === "1");
+    (accountType === "owner" && (await ownerMfaRequired())) ||
+    (accountType === "moderator" && (await moderatorMfaRequired()));
   return { enrolled, pending, required };
 }
 
@@ -108,10 +124,11 @@ export async function loginMfaDecision(
   const enrolled = await isMfaEnrolled(accountType, email);
 
   if (accountType === "owner") {
-    return { required: true, enrolled };
+    const forced = await ownerMfaRequired();
+    return forced ? { required: true, enrolled } : { required: enrolled, enrolled };
   }
   if (accountType === "moderator") {
-    const forced = (await getSetting("mfa_required_for_moderators")) === "1";
+    const forced = await moderatorMfaRequired();
     return forced ? { required: true, enrolled } : { required: enrolled, enrolled };
   }
   return { required: enrolled, enrolled };
@@ -263,19 +280,24 @@ export async function verifyMfaCode(
 }
 
 /**
- * Disables MFA. Refuses for the OWNER, whose account is mandatory 2FA, so the
- * guarantee cannot be turned off from a compromised request. Verification of a
- * current code (TOTP or unused recovery code) is required for everyone else.
+ * Disables MFA for the account. A current code (TOTP or an unused recovery
+ * code) must be supplied, so a hijacked session alone cannot turn 2FA off.
+ *
+ * The owner account can only be disabled once the owner has switched the
+ * "require 2FA for the owner" policy off in Security settings. While that
+ * requirement is on the call is refused, so the guarantee cannot be removed by
+ * a compromised request.
  */
 export async function disableMfa(
   accountType: MfaAccountType,
   email: string,
   code: string
 ): Promise<MfaResult> {
-  if (accountType === "owner") {
+  if (accountType === "owner" && (await ownerMfaRequired())) {
     return {
       ok: false,
-      error: "The owner account requires two-factor authentication and cannot be disabled.",
+      error:
+        "Two-factor authentication is required for the owner account. Switch the requirement off in Security settings first.",
     };
   }
   if (!(await verifyMfaCode(accountType, email, code))) {

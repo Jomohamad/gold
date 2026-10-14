@@ -1,6 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
+import Link from "next/link"
 import { motion } from "framer-motion"
 import {
   Accordion,
@@ -9,20 +10,22 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import { useLanguage } from "@/contexts/language-context"
+import { usePublicFaq } from "@/hooks/use-gold"
 
 export function HomeInfoSections() {
-  const { t } = useLanguage()
+  const { t, lang } = useLanguage()
+  const { data: faqItems } = usePublicFaq()
 
   const faqs = useMemo(
-    () => [
-      { question: t("home.faqQ1"), answer: t("home.faqA1") },
-      { question: t("home.faqQ2"), answer: t("home.faqA2") },
-      { question: t("home.faqQ3"), answer: t("home.faqA3") },
-      { question: t("home.faqQ4"), answer: t("home.faqA4") },
-      { question: t("home.faqQ5"), answer: t("home.faqA5") },
-      { question: t("home.faqQ6"), answer: t("home.faqA6") },
-    ],
-    [t]
+    () =>
+      (faqItems ?? [])
+        .map((item) => ({
+          id: item.id,
+          question: lang === "ar" ? item.question_ar || item.question_en : item.question_en || item.question_ar,
+          answer: lang === "ar" ? item.answer_ar || item.answer_en : item.answer_en || item.answer_ar,
+        }))
+        .filter((item) => item.question && item.answer),
+    [faqItems, lang]
   )
 
   const purityItems = useMemo(
@@ -37,7 +40,7 @@ export function HomeInfoSections() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.5 }}
-        className="glass rounded-2xl border border-border/50 p-6 sm:p-8"
+        className="surface-premium rounded-2xl p-6 sm:p-8"
       >
         <h2 className="mb-3 text-xl font-bold text-foreground">
           {t("home.guideTitle")}
@@ -54,7 +57,7 @@ export function HomeInfoSections() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.5 }}
-        className="glass rounded-2xl border border-border/50 p-6 sm:p-8"
+        className="surface-premium rounded-2xl p-6 sm:p-8"
       >
         <h2 className="mb-3 text-xl font-bold text-foreground">
           {t("home.purityTitle")}
@@ -77,7 +80,7 @@ export function HomeInfoSections() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.5 }}
-        className="glass rounded-2xl border border-border/50 p-6 sm:p-8"
+        className="surface-premium rounded-2xl p-6 sm:p-8"
       >
         <h2 className="mb-3 text-xl font-bold text-foreground">
           {t("home.buySellTitle")}
@@ -93,7 +96,7 @@ export function HomeInfoSections() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.5 }}
-        className="glass rounded-2xl border border-border/50 p-6 sm:p-8"
+        className="surface-premium rounded-2xl p-6 sm:p-8"
       >
         <h2 className="mb-3 text-xl font-bold text-foreground">
           {t("home.calcTitle")}
@@ -109,7 +112,7 @@ export function HomeInfoSections() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.5 }}
-        className="glass rounded-2xl border border-border/50 p-6 sm:p-8"
+        className="surface-premium rounded-2xl p-6 sm:p-8"
       >
         <h2 className="mb-3 text-xl font-bold text-foreground">
           {t("home.mfgTitle")}
@@ -125,27 +128,41 @@ export function HomeInfoSections() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.5 }}
-        className="glass overflow-hidden rounded-2xl border border-border/50"
+        className="surface-premium overflow-hidden rounded-2xl"
       >
-        <h2 className="px-6 pt-6 text-xl font-bold text-foreground sm:px-8">
-          {t("home.faqHeading")}
-        </h2>
-        <Accordion className="p-2 sm:p-4">
-          {faqs.map((faq, index) => (
-            <AccordionItem
-              key={index}
-              value={`item-${index}`}
-              className="border-b border-border/30 px-4 last:border-b-0"
-            >
-              <AccordionTrigger className="py-4 text-right text-foreground hover:no-underline hover:text-gold data-[state=open]:text-gold">
-                {faq.question}
-              </AccordionTrigger>
-              <AccordionContent className="pb-4 text-muted-foreground leading-relaxed">
-                {faq.answer}
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-6 pt-6 sm:px-8">
+          <h2 className="text-xl font-bold text-foreground">
+            {t("home.faqHeading")}
+          </h2>
+          <Link
+            href="/faq"
+            className="text-sm font-medium text-gold transition-colors hover:text-gold/80"
+          >
+            {lang === "ar" ? "كل الأسئلة" : "All questions"}
+          </Link>
+        </div>
+        {faqs.length > 0 ? (
+          <Accordion className="p-2 sm:p-4">
+            {faqs.map((faq) => (
+              <AccordionItem
+                key={faq.id}
+                value={`item-${faq.id}`}
+                className="border-b border-border/30 px-4 last:border-b-0"
+              >
+                <AccordionTrigger className="py-4 text-right text-foreground hover:no-underline hover:text-gold data-[state=open]:text-gold">
+                  {faq.question}
+                </AccordionTrigger>
+                <AccordionContent className="pb-4 text-muted-foreground leading-relaxed">
+                  {faq.answer}
+                </AccordionContent>
+              </AccordionItem>
+            ))}
+          </Accordion>
+        ) : (
+          <p className="px-6 pb-6 text-sm text-muted-foreground sm:px-8">
+            {lang === "ar" ? "لا توجد أسئلة منشورة بعد." : "No questions are published yet."}
+          </p>
+        )}
       </motion.section>
     </div>
   )

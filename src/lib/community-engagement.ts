@@ -320,6 +320,41 @@ export async function getUserComments(userId: number): Promise<UserComment[]> {
   });
 }
 
+export interface LikedPost {
+  id: number;
+  title: string;
+  created_at: string;
+  liked_at: string;
+}
+
+/**
+ * Posts one account has liked, newest like first. Only publicly visible posts
+ * are returned, so a member's own likes list cannot surface a hidden article's
+ * title. Counted from the real `post_likes` rows.
+ */
+export async function getUserLikedPosts(userId: number): Promise<LikedPost[]> {
+  await ensureInitialized();
+  const db = getDb();
+  const result = await db.execute(
+    `SELECT p.id, p.title, p.created_at, l.created_at AS liked_at
+     FROM post_likes l
+     JOIN community_posts p ON p.id = l.post_id
+     WHERE l.user_id = ? AND p.status = 'approved' AND p.is_hidden = 0
+     ORDER BY l.id DESC`,
+    [userId]
+  );
+
+  return result.rows.map((raw) => {
+    const row = raw as Record<string, unknown>;
+    return {
+      id: Number(row.id),
+      title: String(row.title ?? ""),
+      created_at: String(row.created_at ?? ""),
+      liked_at: String(row.liked_at ?? ""),
+    };
+  });
+}
+
 export interface EngagementTotals {
   articles: number;
   publishedArticles: number;

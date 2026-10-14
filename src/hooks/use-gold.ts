@@ -615,6 +615,7 @@ export interface FaqEntry {
   category: string;
   sort_order: number;
   is_active: number;
+  audience: string;
 }
 
 export interface FaqEntryInput {
@@ -625,6 +626,7 @@ export interface FaqEntryInput {
   category: string;
   sort_order?: number;
   is_active: number;
+  audience?: string;
 }
 
 /**
@@ -676,4 +678,33 @@ export function useAdminFaq() {
   });
 
   return { ...faq, saveFaq, deleteFaq, reorderFaq };
+}
+
+/** A published FAQ entry as returned by the public /api/faq endpoint. */
+export interface PublicFaqEntry {
+  id: number;
+  question_ar: string;
+  question_en: string;
+  answer_ar: string;
+  answer_en: string;
+  category: string;
+  sort_order: number;
+}
+
+/**
+ * Public FAQ entries for the homepage FAQ section.
+ *
+ * Reads the same canonical source the /faq page uses, so a question the owner
+ * edits or adds in Admin -> FAQ appears here without any code change. Internal
+ * and disabled entries are filtered out on the server.
+ */
+export function usePublicFaq() {
+  return useQuery({
+    queryKey: ["faq", "public"],
+    queryFn: async () => {
+      const { data } = await api.get<{ items: PublicFaqEntry[] }>("/faq");
+      return data.items;
+    },
+    staleTime: 60_000,
+  });
 }

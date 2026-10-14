@@ -8,10 +8,12 @@ import {
   ArrowUp,
   HelpCircle,
   Loader2,
+  Lock,
   Pencil,
   Plus,
   Save,
   Trash2,
+  Users,
   X,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -24,7 +26,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { FAQ_CATEGORY_META, faqCategoryLabel } from "@/lib/faq";
+import { FAQ_AUDIENCE_META, FAQ_CATEGORY_META, faqAudienceLabel, faqCategoryLabel } from "@/lib/faq";
 import { useAdminFaq, type FaqEntry, type FaqEntryInput } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 
@@ -35,6 +37,7 @@ const EMPTY: FaqEntryInput = {
   answer_en: "",
   category: "gold_prices",
   is_active: 1,
+  audience: "public",
 };
 
 const TEXTAREA =
@@ -63,6 +66,7 @@ export default function AdminFaqPage() {
   const [showForm, setShowForm] = useState(false);
   const [editing, setEditing] = useState<FaqEntry | null>(null);
   const [form, setForm] = useState<FaqEntryInput>(EMPTY);
+  const [confirmDelete, setConfirmDelete] = useState<FaqEntry | null>(null);
 
   const items = useMemo(() => data?.items ?? [], [data?.items]);
 
@@ -94,6 +98,7 @@ export default function AdminFaqPage() {
       answer_en: item.answer_en,
       category: item.category,
       is_active: item.is_active,
+      audience: item.audience,
     });
     setShowForm(true);
   }
@@ -120,6 +125,7 @@ export default function AdminFaqPage() {
           category: item.category,
           sort_order: item.sort_order,
           is_active: item.is_active === 1 ? 0 : 1,
+          audience: item.audience,
         },
       });
     } catch (error) {
@@ -127,9 +133,31 @@ export default function AdminFaqPage() {
     }
   }
 
+  /** Switches an entry between public and internal without touching its copy. */
+  async function toggleAudience(item: FaqEntry) {
+    try {
+      await saveFaq.mutateAsync({
+        id: item.id,
+        values: {
+          question_ar: item.question_ar,
+          question_en: item.question_en,
+          answer_ar: item.answer_ar,
+          answer_en: item.answer_en,
+          category: item.category,
+          sort_order: item.sort_order,
+          is_active: item.is_active,
+          audience: item.audience === "internal" ? "public" : "internal",
+        },
+      });
+    } catch (error) {
+      toast.error(apiMessage(error, isAr ? "تعذر تغيير الظهور" : "Could not change visibility"));
+    }
+  }
+
   async function remove(item: FaqEntry) {
     try {
       await deleteFaq.mutateAsync(item.id);
+      setConfirmDelete(null);
       toast.success(isAr ? "تم الحذف" : "Deleted");
     } catch (error) {
       toast.error(apiMessage(error, isAr ? "تعذر الحذف" : "Could not delete"));
@@ -179,6 +207,7 @@ export default function AdminFaqPage() {
   }
 
   const activeCount = items.filter((i) => i.is_active === 1).length;
+  const internalCount = items.filter((i) => i.audience === "internal").length;
   const saving = saveFaq.isPending || deleteFaq.isPending || reorderFaq.isPending;
 
   return (
@@ -213,10 +242,18 @@ export default function AdminFaqPage() {
         >
           {isAr ? `${activeCount} ظاهر` : `${activeCount} visible`}
         </Badge>
+        {internalCount > 0 ? (
+          <Badge
+            variant="secondary"
+            className="border-amber-500/40 bg-amber-500/10 text-[10px] text-amber-400"
+          >
+            {isAr ? `${internalCount} داخلي` : `${internalCount} internal`}
+          </Badge>
+        ) : null}
         <span>
           {isAr
-            ? "الأسئلة المعطّلة تبقى محفوظة لكنها لا تظهر للزوار."
-            : "Disabled entries stay saved but are hidden from visitors."}
+            ? "المعطّل يبقى محفوظاً ولا يظهر. الداخلي لا يظهر للزوار إطلاقاً."
+            : "Disabled entries stay saved but hidden. Internal entries are never shown to visitors."}
         </span>
       </div>
 
@@ -252,9 +289,22 @@ export default function AdminFaqPage() {
                     }
                   >
                     <div className="min-w-0 flex-1">
-                      <p className="truncate text-sm font-medium text-foreground">
-                        {item.question_ar || item.question_en}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="truncate text-sm font-medium text-foreground">
+                          {item.question_ar || item.question_en}
+                        </p>
+                        <Badge
+                          variant="secondary"
+                          className={
+                            "shrink-0 text-[10px] " +
+                            (item.audience === "internal"
+                              ? "border-amber-500/40 bg-amber-500/10 text-amber-400"
+                              : "border-sky-500/40 bg-sky-500/10 text-sky-400")
+                          }
+                        >
+                          {faqAudienceLabel(item.audience, isAr ? "ar" : "en")}
+                        </Badge>
+                      </div>
                       <p className="mt-0.5 truncate text-[11px] text-muted-foreground" dir="ltr">
                         {item.question_en || item.question_ar}
                       </p>
@@ -298,6 +348,28 @@ export default function AdminFaqPage() {
                       <Button
                         variant="ghost"
                         size="icon-sm"
+                        aria-label={isAr ? "تغيير الجهة" : "Change audience"}
+                        title={
+                          item.audience === "internal"
+                            ? isAr
+                              ? "تحويل إلى عام"
+                              : "Make public"
+                            : isAr
+                              ? "تحويل إلى داخلي"
+                              : "Make internal"
+                        }
+                        disabled={saving}
+                        onClick={() => void toggleAudience(item)}
+                      >
+                        {item.audience === "internal" ? (
+                          <Lock className="size-3.5 text-amber-400" />
+                        ) : (
+                          <Users className="size-3.5 text-sky-400" />
+                        )}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
                         aria-label={isAr ? "تعديل" : "Edit"}
                         onClick={() => openEdit(item)}
                       >
@@ -309,7 +381,7 @@ export default function AdminFaqPage() {
                         aria-label={isAr ? "حذف" : "Delete"}
                         className="text-destructive hover:text-destructive"
                         disabled={saving}
-                        onClick={() => void remove(item)}
+                        onClick={() => setConfirmDelete(item)}
                       >
                         <Trash2 className="size-3.5" />
                       </Button>
@@ -337,21 +409,46 @@ export default function AdminFaqPage() {
           </DialogHeader>
 
           <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-1.5">
-              <label className="text-xs font-medium text-muted-foreground">
-                {isAr ? "التصنيف" : "Category"}
-              </label>
-              <select
-                value={form.category}
-                onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                className="flex h-10 w-full rounded-lg border border-input bg-background/50 px-2.5 text-sm text-foreground outline-none focus-visible:border-ring dark:bg-input/30"
-              >
-                {FAQ_CATEGORY_META.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {isAr ? c.ar : c.en}
-                  </option>
-                ))}
-              </select>
+            <div className="grid gap-3 md:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  {isAr ? "التصنيف" : "Category"}
+                </label>
+                <select
+                  value={form.category}
+                  onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
+                  className="flex h-10 w-full rounded-lg border border-input bg-background/50 px-2.5 text-sm text-foreground outline-none focus-visible:border-ring dark:bg-input/30"
+                >
+                  {FAQ_CATEGORY_META.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {isAr ? c.ar : c.en}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  {isAr ? "الجهة المستهدفة" : "Audience"}
+                </label>
+                <select
+                  value={form.audience ?? "public"}
+                  onChange={(e) => setForm((f) => ({ ...f, audience: e.target.value }))}
+                  className="flex h-10 w-full rounded-lg border border-input bg-background/50 px-2.5 text-sm text-foreground outline-none focus-visible:border-ring dark:bg-input/30"
+                >
+                  {FAQ_AUDIENCE_META.map((a) => (
+                    <option key={a.key} value={a.key}>
+                      {isAr ? a.ar : a.en}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-muted-foreground">
+                  {isAr
+                    ? FAQ_AUDIENCE_META.find((a) => a.key === (form.audience ?? "public"))
+                        ?.descriptionAr
+                    : FAQ_AUDIENCE_META.find((a) => a.key === (form.audience ?? "public"))
+                        ?.descriptionEn}
+                </p>
+              </div>
             </div>
 
             <div className="grid gap-3 md:grid-cols-2">
@@ -415,7 +512,7 @@ export default function AdminFaqPage() {
                 onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked ? 1 : 0 }))}
                 className="size-4 accent-[#FBBF24]"
               />
-              {isAr ? "ظاهر للزوار" : "Visible to visitors"}
+              {isAr ? "ظاهر للزوار (للأسئلة العامة)" : "Visible to visitors (public entries)"}
             </label>
           </div>
 
@@ -431,6 +528,39 @@ export default function AdminFaqPage() {
                 <Save className="size-3.5" />
               )}
               {isAr ? "حفظ" : "Save"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={confirmDelete !== null} onOpenChange={(open) => !open && setConfirmDelete(null)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {isAr ? "تأكيد حذف السؤال" : "Confirm deleting the question"}
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-muted-foreground">
+            {isAr ? "سيتم حذف السؤال نهائياً ولا يمكن التراجع. " : "This permanently removes the question. "}
+            <span className="font-medium text-foreground">
+              {confirmDelete?.question_ar || confirmDelete?.question_en}
+            </span>
+          </p>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmDelete(null)}>
+              {isAr ? "إلغاء" : "Cancel"}
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deleteFaq.isPending}
+              onClick={() => confirmDelete && void remove(confirmDelete)}
+            >
+              {deleteFaq.isPending ? (
+                <Loader2 className="size-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="size-3.5" />
+              )}
+              {isAr ? "حذف" : "Delete"}
             </Button>
           </DialogFooter>
         </DialogContent>

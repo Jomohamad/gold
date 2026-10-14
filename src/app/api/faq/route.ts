@@ -1,14 +1,15 @@
 import { NextResponse } from "next/server";
-import { listFaqItems, seedFaqItemsIfEmpty } from "@/lib/db";
+import { listPublicFaqItems, seedFaqItemsIfEmpty } from "@/lib/db";
 import { DEFAULT_FAQ_SEED } from "@/lib/faq";
 
 export const dynamic = "force-dynamic";
 
 /**
- * Active FAQ entries for the public page.
+ * Published FAQ entries for the public page and the homepage section.
  *
- * Read-only and unauthenticated: it exposes published questions and answers,
- * which are already visible on the page, and nothing else.
+ * Read-only and unauthenticated: it exposes public questions and answers that
+ * are already visible on the page, and nothing else. Internal-only entries
+ * (audience = 'internal') are never returned here.
  */
 export async function GET() {
   try {
@@ -16,7 +17,7 @@ export async function GET() {
     // page is never empty on a fresh install.
     await seedFaqItemsIfEmpty(DEFAULT_FAQ_SEED);
 
-    const items = (await listFaqItems(false)).map((row) => ({
+    const items = (await listPublicFaqItems()).map((row) => ({
       id: row.id,
       question_ar: row.question_ar,
       question_en: row.question_en,

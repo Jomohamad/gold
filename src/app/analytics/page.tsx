@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import AnalyticsContent from "./analytics-content";
 import { requirePageEnabled } from "@/lib/page-guard";
+import { AdminManageLink } from "@/components/admin/AdminManageLink";
 
 export const dynamic = "force-dynamic";
 
@@ -19,5 +20,10 @@ export const metadata: Metadata = {
 export default async function AnalyticsPage() {
   await requirePageEnabled("analytics");
 
-  return <AnalyticsContent />;
+  return (
+    <>
+      <AnalyticsContent />
+      <AdminManageLink href="/admin/market" />
+    </>
+  );
 }

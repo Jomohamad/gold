@@ -99,9 +99,9 @@ async function main() {
   // forever and Node exits cleanly with no pending handles). Pre-importing the
   // modules here guarantees the dynamic import resolves from the module cache.
   const { registerUser, authenticateUser, emailIsTaken, userIsBlocked } = await import("../src/lib/user-auth");
-  const { listFaqItems, updateFaqItem, seedFaqItemsIfEmpty, getDb, ensureInitialized } = await import("../src/lib/db");
+  const { listFaqItems, listPublicFaqItems, updateFaqItem, seedFaqItemsIfEmpty, getDb, ensureInitialized } = await import("../src/lib/db");
   const { DEFAULT_FAQ_SEED } = await import("../src/lib/faq");
-  const { checkAdminCredentials, generateToken, verifyToken, getAdminSessionNonce, resolveRoleFromPayload, updateAdminPassword } =
+  const { checkAdminCredentials, generateToken, verifyToken, getAdminSessionNonce, resolveRoleFromPayload, updateAdminPassword, createModeratorPasswordRequest, listAdminPasswordRequests, approveAdminPasswordRequest, rejectAdminPasswordRequest } =
     await import("../src/lib/auth");
   const {
     createModerator,
@@ -114,7 +114,8 @@ async function main() {
   } = await import("../src/lib/moderators");
   const { ALL_ADMIN_PERMISSIONS, parseModeratorPermissions, permissionForAdminPath, isOwnerOnlyAdminPath, hasPermission } =
     await import("../src/lib/admin-permissions");
-  const { isWritableSettingKey, isSensitiveSettingKey } = await import("../src/lib/settings-keys");
+  const { isWritableSettingKey, isSensitiveSettingKey, isOwnerOnlySettingKey } = await import("../src/lib/settings-keys");
+  const { MARKET_PAGE_SLUGS, MARKET_PAGES, isMarketPage } = await import("../src/lib/pages");
 
   await ensureInitialized();
 
@@ -168,6 +169,9 @@ async function main() {
   }
   function settingsDecision(key: string, isOwner: boolean, perms: Set<string>): number {
     if (isSensitiveSettingKey(key) || !isWritableSettingKey(key)) return 400;
+    // Owner-only security policy keys (2FA requirements) even for a moderator
+    // holding the `settings` permission.
+    if (!isOwner && isOwnerOnlySettingKey(key)) return 403;
     if (!isOwner && !perms.has(permissionForSettingKey(key))) return 403;
     return 200;
   }
@@ -252,6 +256,18 @@ async function main() {
   check("S15b owner settings POST accepted", settingsDecision("page_calculators_enabled", true, new Set<string>(ALL_ADMIN_PERMISSIONS)) === 200);
   check("S15c writable keys visible to owner", isWritableSettingKey("page_calculators_enabled") && !isSensitiveSettingKey("page_calculators_enabled"));
   check("S15d sensitive key rejected for owner too", settingsDecision("security_token_nonce", true, new Set<string>(ALL_ADMIN_PERMISSIONS)) === 400);
+  // MFA policy keys: a moderator who holds `settings` still cannot change them.
+  check(
+    "S15e owner-only MFA key rejected for moderator with settings perm",
+    settingsDecision("mfa_required_for_owner", false, new Set(["settings"])) === 403 &&
+      settingsDecision("mfa_required_for_moderators", false, new Set(["settings"])) === 403
+  );
+  check(
+    "S15f owner may write MFA policy keys",
+    settingsDecision("mfa_required_for_owner", true, new Set<string>(ALL_ADMIN_PERMISSIONS)) === 200 &&
+      settingsDecision("mfa_required_for_moderators", true, new Set<string>(ALL_ADMIN_PERMISSIONS)) === 200
+  );
+  check("S15g MFA keys are writable, non-sensitive settings", isOwnerOnlySettingKey("mfa_required_for_owner") && isWritableSettingKey("mfa_required_for_owner") && !isSensitiveSettingKey("mfa_required_for_owner"));
 
   // S16 — Permission change takes effect immediately
   const modTokS16 = generateToken(MOD_EMAIL, "moderator", await getAdminSessionNonce(MOD_EMAIL));
@@ -327,6 +343,7 @@ async function main() {
       category: it.category,
       sort_order: it.sort_order,
       is_active: 0,
+      audience: it.audience,
     });
   }
   const publicHidden = await listFaqItems(false);
@@ -340,10 +357,47 @@ async function main() {
       category: it.category,
       sort_order: it.sort_order,
       is_active: 1,
+      audience: it.audience,
     });
   }
   const publicRestored = await listFaqItems(false);
   check("S20c public FAQ restored", publicRestored.length === allItems.length, "items=" + publicRestored.length);
+
+  // S20d — internal entries are active in the admin list but never public.
+  const publicView = await listPublicFaqItems();
+  const internalCount = publicView.filter((i) => i.audience === "internal").length;
+  check(
+    "S20d public list contains no internal entries",
+    internalCount === 0 && publicView.every((i) => i.is_active === 1 && i.audience === "public"),
+    "public=" + publicView.length
+  );
+  const forcedInternal = allItems[0];
+  await updateFaqItem(forcedInternal.id, {
+    question_ar: forcedInternal.question_ar,
+    question_en: forcedInternal.question_en,
+    answer_ar: forcedInternal.answer_ar,
+    answer_en: forcedInternal.answer_en,
+    category: forcedInternal.category,
+    sort_order: forcedInternal.sort_order,
+    is_active: 1,
+    audience: "internal",
+  });
+  const afterInternal = await listPublicFaqItems();
+  check(
+    "S20e marking an entry internal hides it from the public list",
+    !afterInternal.some((i) => i.id === forcedInternal.id),
+    "public=" + afterInternal.length
+  );
+  await updateFaqItem(forcedInternal.id, {
+    question_ar: forcedInternal.question_ar,
+    question_en: forcedInternal.question_en,
+    answer_ar: forcedInternal.answer_ar,
+    answer_en: forcedInternal.answer_en,
+    category: forcedInternal.category,
+    sort_order: forcedInternal.sort_order,
+    is_active: 1,
+    audience: forcedInternal.audience,
+  });
 
   // S21 — Owner change-password rotates the global nonce (all sessions die)
   check("S21a owner current password ok", (await checkAdminCredentials(OWNER_EMAIL, OWNER_PASS)) === "owner");
@@ -384,6 +438,69 @@ async function main() {
     console.log("  FAIL  S25d setup (second moderator)");
     failed += 1;
   }
+
+  // S26 — Delegated-admin (moderator) password changes require OWNER approval.
+  // A moderator's change-password request must NOT touch the live password; it
+  // only becomes effective after the owner approves it.
+  const REQ_PW = "Mod-Pending-1234567890-abc";
+  const reqCreated = await createModeratorPasswordRequest(MOD_EMAIL, REQ_PW);
+  check("S26a moderator can queue a password-change request", reqCreated.ok === true, reqCreated.ok ? "" : "error=" + reqCreated.error);
+  check("S26b live password unchanged while pending", (await checkAdminCredentials(MOD_EMAIL, MOD_PASS)) === "moderator");
+  check("S26c requested password not active while pending", (await checkAdminCredentials(MOD_EMAIL, REQ_PW)) === null);
+
+  const pending = await listAdminPasswordRequests(true);
+  const mine = pending.find((r) => r.admin_email === MOD_EMAIL && r.status === "PENDING");
+  check("S26d request is listed as a moderator request", !!mine && mine.target_type === "moderator");
+
+  const dup = await createModeratorPasswordRequest(MOD_EMAIL, "Mod-Pending-1234567890-zzz");
+  check("S26e duplicate pending request refused", dup.ok === false);
+
+  const weak = await createModeratorPasswordRequest(MOD_EMAIL, "short");
+  check("S26f weak requested password refused", weak.ok === false);
+
+  const ownerReq = await createModeratorPasswordRequest(OWNER_EMAIL, "Owner-Should-1234567890-abc");
+  check("S26g owner account cannot use the moderator request path", ownerReq.ok === false);
+
+  if (mine) {
+    const approved = await approveAdminPasswordRequest(mine.id, OWNER_EMAIL);
+    check("S26h owner approves request", approved !== null && approved.status === "APPROVED");
+    check("S26i approved password now active", (await checkAdminCredentials(MOD_EMAIL, REQ_PW)) === "moderator");
+    check("S26j previous moderator password rejected after approval", (await checkAdminCredentials(MOD_EMAIL, MOD_PASS)) === null);
+  } else {
+    console.log("  FAIL  S26h-i-j setup (pending request missing)");
+    failed += 3;
+  }
+
+  // Reject path: password stays exactly as it was.
+  const req2 = await createModeratorPasswordRequest(MOD_EMAIL, "Mod-Reject-1234567890-abc");
+  if (req2.ok) {
+    const rejected = await rejectAdminPasswordRequest(req2.request.id, OWNER_EMAIL);
+    check("S26k owner rejects request", rejected !== null && rejected.status === "REJECTED");
+    check("S26l rejected password not active", (await checkAdminCredentials(MOD_EMAIL, "Mod-Reject-1234567890-abc")) === null);
+  } else {
+    console.log("  FAIL  S26k-l setup (second request)  error=" + req2.error);
+    failed += 2;
+  }
+
+  // Restore the moderator to the original password via the owner reset path so
+  // repeated runs stay deterministic.
+  await changeModeratorPassword(OWNER_EMAIL, MOD_EMAIL, MOD_PASS);
+  check("S26m owner restores moderator password", (await checkAdminCredentials(MOD_EMAIL, MOD_PASS)) === "moderator");
+
+  // S27 — Market-data hub: the five market pages are managed together and the
+  // hub is gated by the same `pages` permission as /admin/pages.
+  const hubPerm = permissionForAdminPath("/admin/market");
+  check("S27a /admin/market requires the pages permission", hubPerm === "pages");
+  const expectedMarket = ["charts", "compare", "history", "currency", "analytics"];
+  check(
+    "S27b every market page is registered",
+    expectedMarket.every((s) => MARKET_PAGE_SLUGS.includes(s)) && MARKET_PAGE_SLUGS.length === expectedMarket.length
+  );
+  check(
+    "S27c market pages carry a visibility setting + hub link",
+    MARKET_PAGES.every((p) => p.togglable && p.setting === `page_${p.slug}_enabled` && p.manageHref === "/admin/market")
+  );
+  check("S27d isMarketPage classifies correctly", isMarketPage("charts") && !isMarketPage("news"));
 
   console.log("\n" + (failed === 0 ? "ALL CHECKS PASSED" : `${failed} CHECK(S) FAILED`) + ` (passed=${passed} failed=${failed})`);
   process.exitCode = failed === 0 ? 0 : 1;

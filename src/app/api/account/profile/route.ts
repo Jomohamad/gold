@@ -10,10 +10,17 @@ import {
   emailIsTaken,
   isUniqueViolation,
   findUserById,
+  generateUserToken,
+  getUserSessionVersion,
+  USER_COOKIE,
+  userCookieOptions,
   USER_PASSWORD_MAX,
 } from "@/lib/user-auth";
+import { checkDurableRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
+
+const WINDOW_MS = 15 * 60 * 1000;
 
 /** Returns the signed-in member's own profile. No hash, ever. */
 export async function GET() {
@@ -34,6 +41,19 @@ export async function PATCH(request: NextRequest) {
   const auth = await requireUser();
   if (auth instanceof NextResponse) return auth;
   const { user } = auth;
+
+  // Throttle sensitive edits per account and per IP so the current-password
+  // check cannot be brute-forced. Durable, so the limit holds across instances.
+  const ip = getClientIp(request);
+  if (
+    !(await checkDurableRateLimit(`user-profile:${user.id}`, 20, WINDOW_MS)) ||
+    !(await checkDurableRateLimit(`user-profile-ip:${ip}`, 40, WINDOW_MS))
+  ) {
+    return NextResponse.json(
+      { error: "Too many attempts. Please try again later." },
+      { status: 429 }
+    );
+  }
 
   let body: {
     name?: unknown;
@@ -103,15 +123,39 @@ export async function PATCH(request: NextRequest) {
   }
 
   try {
-    await db.execute(
-      "UPDATE users SET name = ?, email = ?, password_hash = ?, updated_at = datetime('now') WHERE id = ?",
-      [
-        nextName,
-        nextEmail,
-        passwordChanging ? hashPassword(newPassword) : storedHash,
-        user.id,
-      ]
-    );
+    // One atomic batch: the profile change, the optional session-generation
+    // bump (password change invalidates other sessions), and the MFA re-key.
+    // Either all of it commits or none of it does.
+    const statements: Array<{ sql: string; args: Array<string | number> }> = [];
+
+    if (passwordChanging) {
+      statements.push({
+        sql: `UPDATE users
+              SET name = ?, email = ?, password_hash = ?, updated_at = datetime('now'),
+                  session_version = session_version + 1
+              WHERE id = ?`,
+        args: [nextName, nextEmail, hashPassword(newPassword), user.id],
+      });
+    } else {
+      statements.push({
+        sql: "UPDATE users SET name = ?, email = ?, password_hash = ?, updated_at = datetime('now') WHERE id = ?",
+        args: [nextName, nextEmail, storedHash, user.id],
+      });
+    }
+
+    if (emailChanging) {
+      // MFA secrets, recovery codes and pending challenges are keyed by the
+      // account email. Re-key them to the new address so changing the email
+      // never silently drops (or bypasses) an enabled second factor.
+      for (const table of ["mfa_secrets", "mfa_recovery_codes", "mfa_challenges"]) {
+        statements.push({
+          sql: `UPDATE ${table} SET account_email = ? WHERE account_type = 'user' AND account_email = ?`,
+          args: [nextEmail, user.email],
+        });
+      }
+    }
+
+    await db.batch(statements, "write");
   } catch (error) {
     if (isUniqueViolation(error)) {
       return NextResponse.json({ error: "This email is already registered" }, { status: 409 });
@@ -121,5 +165,14 @@ export async function PATCH(request: NextRequest) {
   }
 
   const updated = await findUserById(user.id);
-  return NextResponse.json({ user: updated });
+  const response = NextResponse.json({ user: updated });
+
+  // Hand this device a token carrying the new generation, so the member stays
+  // signed in here while every other device's older token stops resolving.
+  if (passwordChanging) {
+    const version = await getUserSessionVersion(user.id);
+    response.cookies.set(USER_COOKIE, generateUserToken(user.id, version), userCookieOptions());
+  }
+
+  return response;
 }

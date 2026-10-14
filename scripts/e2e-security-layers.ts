@@ -113,10 +113,18 @@ async function main() {
     hashRecoveryCode,
     normalizeRecoveryCode,
     otpauthUri,
+    OWNER_MFA_REQUIRED_SETTING,
   } = await import("../src/lib/mfa");
   const { collectSecretProblems } = await import("../src/lib/env");
   const { registerUser } = await import("../src/lib/user-auth");
   const { createModerator, deleteModerator } = await import("../src/lib/moderators");
+  const {
+    checkAdminCredentials,
+    createModeratorPasswordRequest,
+    listAdminPasswordRequests,
+    approveAdminPasswordRequest,
+    rejectAdminPasswordRequest,
+  } = await import("../src/lib/auth");
   const { getDb, ensureInitialized, setSetting, getSetting } = await import("../src/lib/db");
   const { sha256 } = await import("../src/lib/password");
 
@@ -346,6 +354,102 @@ async function main() {
   check("14a generateRecoveryCodes returns unique codes", new Set(generateRecoveryCodes()).size === 8);
   check("14b otpauth URI encodes issuer + label", otpauthUri("owner", OWNER, "ABCD").includes(encodeURIComponent(OWNER)));
   check("14c normalizeRecoveryCode strips separators", normalizeRecoveryCode("AB-CD-EF-01") === "abcdef01");
+
+  // [15] Owner-controllable 2FA policy (default required; owner may opt out).
+  console.log("\n[15] Owner-controllable 2FA policy");
+  check("15a owner policy defaults to required", (await getSetting(OWNER_MFA_REQUIRED_SETTING)) === "1");
+  check(
+    "15b status.required defaults true for owner",
+    (await getMfaStatus("owner", OWNER)).required === true
+  );
+  await setSetting(OWNER_MFA_REQUIRED_SETTING, "0");
+  check(
+    "15c with policy off, owner status.required is false (can manage own 2FA)",
+    (await getMfaStatus("owner", OWNER)).required === false
+  );
+  check(
+    "15d enrolled owner still must pass a step at sign-in while enrolled",
+    (await loginMfaDecision("owner", OWNER)).required === true
+  );
+  const ownerDisableOptional = await disableMfa("owner", OWNER, currentTotp(ownerSecret));
+  check("15e owner may disable once the requirement is off", ownerDisableOptional.ok === true);
+  check("15f owner no longer requires MFA after disable", (await loginMfaDecision("owner", OWNER)).required === false);
+
+  // Restore: re-enroll the owner and turn the requirement back on so the
+  // mandatory guarantee is intact and the setting matches the shipped default.
+  const reenroll = await startMfaEnrollment("owner", OWNER);
+  if (reenroll.ok) {
+    check(
+      "15g owner re-enrollment confirmed",
+      (await confirmMfaEnrollment("owner", OWNER, currentTotp(reenroll.setup.secret))).ok === true
+    );
+  } else {
+    check("15g owner re-enrollment confirmed", false, reenroll.error);
+  }
+  await setSetting(OWNER_MFA_REQUIRED_SETTING, "1");
+  check("15h owner policy restored to required", (await getSetting(OWNER_MFA_REQUIRED_SETTING)) === "1");
+  check("15i owner required again after restore", (await loginMfaDecision("owner", OWNER)).required === true);
+
+  // [16] Delegated-admin (moderator) password changes require owner approval.
+  console.log("\n[16] Delegated-admin password changes require owner approval");
+  const MOD_PW_EMAIL = "e2e.pw.modc@example.com";
+  const MOD_PW_OLD = "ModPw-1234567890-old";
+  const MOD_PW_NEW = "ModPw-1234567890-new";
+  const pwMod = await createModerator({
+    name: "E2E PW Mod",
+    email: MOD_PW_EMAIL,
+    password: MOD_PW_OLD,
+    permissions: ["announcements"],
+  });
+  if (pwMod.ok && pwMod.id !== undefined) {
+    const r = await createModeratorPasswordRequest(MOD_PW_EMAIL, MOD_PW_NEW);
+    check("16a moderator request queued", r.ok === true, r.ok ? "" : "error=" + r.error);
+    check(
+      "16b current password still valid while pending",
+      (await checkAdminCredentials(MOD_PW_EMAIL, MOD_PW_OLD)) === "moderator"
+    );
+    check(
+      "16c new password inactive while pending",
+      (await checkAdminCredentials(MOD_PW_EMAIL, MOD_PW_NEW)) === null
+    );
+    const listed = (await listAdminPasswordRequests(true)).find(
+      (x) => x.admin_email === MOD_PW_EMAIL && x.status === "PENDING"
+    );
+    check("16d listed with moderator target", !!listed && listed.target_type === "moderator");
+    if (listed) {
+      const ap = await approveAdminPasswordRequest(listed.id, OWNER);
+      check("16e owner approval applies to moderator row", ap !== null && ap.status === "APPROVED");
+      check(
+        "16f approved password active",
+        (await checkAdminCredentials(MOD_PW_EMAIL, MOD_PW_NEW)) === "moderator"
+      );
+      check(
+        "16g replay of an approved request is a no-op (single-use)",
+        (await approveAdminPasswordRequest(listed.id, OWNER)) === null
+      );
+    } else {
+      check("16e owner approval applies to moderator row", false, "no pending row");
+      check("16f approved password active", false);
+      check("16g replay of an approved request is a no-op (single-use)", false);
+    }
+    const r2 = await createModeratorPasswordRequest(MOD_PW_EMAIL, "ModPw-1234567890-rej");
+    if (r2.ok) {
+      const rj = await rejectAdminPasswordRequest(r2.request.id, OWNER);
+      check(
+        "16h owner rejection leaves the password unchanged",
+        rj !== null && (await checkAdminCredentials(MOD_PW_EMAIL, MOD_PW_NEW)) === "moderator"
+      );
+    } else {
+      check("16h owner rejection leaves the password unchanged", false, r2.error);
+    }
+    check(
+      "16i owner cannot use the delegated request path",
+      (await createModeratorPasswordRequest(OWNER, "Nope-1234567890-abc")).ok === false
+    );
+    await deleteModerator(pwMod.id);
+  } else {
+    check("16a moderator request queued", false, "error" in pwMod ? pwMod.error : "setup failed");
+  }
 
   // Cleanup created moderators.
   if (modAId) await deleteModerator(modAId);

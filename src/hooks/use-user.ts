@@ -8,6 +8,7 @@ export interface AccountUser {
   name: string;
   email: string;
   created_at: string;
+  status?: string;
 }
 
 export interface DashboardArticle {
@@ -42,6 +43,13 @@ export interface DashboardReceivedComment {
   created_at: string;
 }
 
+export interface DashboardLikedPost {
+  id: number;
+  title: string;
+  created_at: string;
+  liked_at: string;
+}
+
 export interface DashboardTotals {
   articles: number;
   publishedArticles: number;
@@ -58,6 +66,7 @@ export interface DashboardData {
   articles: DashboardArticle[];
   comments: DashboardComment[];
   receivedComments: DashboardReceivedComment[];
+  likedPosts: DashboardLikedPost[];
   totals: DashboardTotals;
 }
 
@@ -181,18 +190,20 @@ export function useUpdateProfile() {
       email?: string;
       current_password?: string;
       new_password?: string;
+      successMessage?: string;
     }) => {
+      const { successMessage: _successMessage, ...body } = input;
       const response = await fetch("/api/account/profile", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(input),
+        body: JSON.stringify(body),
       });
       return jsonOrThrow(response);
     },
-    onSuccess: () => {
+    onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["user"] });
       void queryClient.invalidateQueries({ queryKey: ["account"] });
-      toast.success("تم حفظ البيانات");
+      toast.success(variables.successMessage ?? "تم حفظ البيانات");
     },
   });
 }
