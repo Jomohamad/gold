@@ -24,6 +24,7 @@ interface PricesApiResponse {
   announcements: Announcement[];
   sections: Section[];
   blocks: HomepageBlock[];
+  stale?: boolean;
 }
 
 const DEFAULT_REFRESH_MS = 1_000;

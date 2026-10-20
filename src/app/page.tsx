@@ -12,6 +12,7 @@ import { Advertisements } from "@/components/ads/Advertisements"
 import { PriceDisplay } from "@/components/price/PriceMovement"
 import { KARATS } from "@/types"
 import { useLanguage } from "@/contexts/language-context"
+import { SharePriceImage } from "@/components/share/share-price-image"
 
 export default function Home() {
   const { data, isLoading, error, isFetching } = useGoldPrices()
@@ -37,27 +38,30 @@ export default function Home() {
 
         {showPrices && (
           <>
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10 shadow-[0_0_24px_-8px_var(--color-gold)]">
-              <Coins className="size-5 text-gold" />
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10 shadow-[0_0_24px_-8px_var(--color-gold)]">
+                <Coins className="size-5 text-gold" />
+              </div>
+              <div>
+                <h1 className="text-gradient-gold text-2xl font-extrabold tracking-tight">{t("home.title")}</h1>
+                <p className="text-sm text-muted-foreground">
+                  {t("home.subtitle")}
+                </p>
+              </div>
             </div>
-            <div>
-              <h1 className="text-gradient-gold text-2xl font-extrabold tracking-tight">{t("home.title")}</h1>
-              <p className="text-sm text-muted-foreground">
-                {t("home.subtitle")}
-              </p>
+            <div className="flex items-center gap-2">
+              <SharePriceImage prices={prices} lastUpdate={data?.lastUpdate} stale={data?.stale} />
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => refreshLivePrices()}
+              >
+                <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
+                {t("common.refresh")}
+              </Button>
             </div>
           </div>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => refreshLivePrices()}
-          >
-            <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
-            {t("common.refresh")}
-          </Button>
-        </div>
 
         {error && !data ? (
           <Card className="glass">

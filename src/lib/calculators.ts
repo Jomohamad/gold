@@ -13,6 +13,13 @@ export const CALCULATORS: CalculatorDef[] = [
   { slug: "used", tabKey: "calc.tabUsed", titleKey: "calc.usedTitle", setting: SETTING("used") },
   { slug: "investment", tabKey: "calc.tabInvestment", titleKey: "calc.investTitle", setting: SETTING("investment") },
   { slug: "weight", tabKey: "calc.tabWeight", titleKey: "calc.weightTitle", setting: SETTING("weight") },
+  { slug: "zakat", tabKey: "calc.zakatTab", titleKey: "calc.zakatTitle", setting: SETTING("zakat") },
+  { slug: "premium", tabKey: "calc.premiumTab", titleKey: "calc.premiumTitle", setting: SETTING("premium") },
+  { slug: "resale", tabKey: "calc.resaleTab", titleKey: "calc.resaleTitle", setting: SETTING("resale") },
+  { slug: "one_year", tabKey: "calc.oneYearTab", titleKey: "calc.oneYearTitle", setting: SETTING("one_year") },
+  { slug: "ratio", tabKey: "calc.ratioTab", titleKey: "calc.ratioTitle", setting: SETTING("ratio") },
+  { slug: "savings", tabKey: "calc.savingsTab", titleKey: "calc.savingsTitle", setting: SETTING("savings") },
+  { slug: "trend", tabKey: "calc.trendTab", titleKey: "calc.trendTitle", setting: SETTING("trend") },
 ];
 
 export function calculatorEnabled(

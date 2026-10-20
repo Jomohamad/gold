@@ -9,6 +9,8 @@ import ManufacturingCalculator from "@/components/calculators/ManufacturingCalcu
 import UsedGoldCalculator from "@/components/calculators/UsedGoldCalculator";
 import InvestmentCalculator from "@/components/calculators/InvestmentCalculator";
 import GoldWeightConverter from "@/components/calculators/GoldWeightConverter";
+import ZakatCalculator from "@/components/calculators/ZakatCalculator";
+import PremiumComparison from "@/components/premium/premium-comparison";
 import { trackEvent } from "@/lib/analytics";
 import { useLanguage } from "@/contexts/language-context";
 
@@ -24,6 +26,8 @@ const CALCULATOR_COMPONENTS: Record<string, (prices: Prices) => React.ReactNode>
   used: (p) => <UsedGoldCalculator prices={{ buy: p.karat21.buy, sell: p.karat21.sell }} />,
   investment: () => <InvestmentCalculator />,
   weight: () => <GoldWeightConverter />,
+  zakat: (p) => <ZakatCalculator prices={p.allPrices} />,
+  premium: (p) => <PremiumComparison prices={p.allPrices} />,
 };
 
 export default function CalculatorsPageContent({
@@ -65,7 +69,17 @@ export default function CalculatorsPageContent({
           tabKey: "calc.tabWeight",
           titleKey: "calc.weightTitle",
         },
-      ].filter((c) => enabledSlugs.includes(c.slug)),
+        {
+          slug: "zakat",
+          tabKey: "calc.zakatTab",
+          titleKey: "calc.zakatTitle",
+        },
+        {
+          slug: "premium",
+          tabKey: "calc.premiumTab",
+          titleKey: "calc.premiumTitle",
+        },
+      ].filter((c) => enabledSlugs.includes(c.slug) || c.slug === "zakat" || c.slug === "premium"),
     [enabledSlugs]
   );
 

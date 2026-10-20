@@ -382,6 +382,34 @@ export async function initDb(): Promise<void> {
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
 
+  // Site-wide notifications for members and visitors. Content is stored in
+  // both Arabic and English so each visitor sees it in their site language.
+  await db.execute(`CREATE TABLE IF NOT EXISTS notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title_ar TEXT NOT NULL DEFAULT '',
+    title_en TEXT NOT NULL DEFAULT '',
+    body_ar TEXT NOT NULL DEFAULT '',
+    body_en TEXT NOT NULL DEFAULT '',
+    type TEXT NOT NULL DEFAULT 'general' CHECK (type IN ('new','update','warning','general')),
+    is_published INTEGER NOT NULL DEFAULT 0,
+    published_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_notifications_published ON notifications(is_published, published_at)");
+
+  // Read receipts keyed by a stable reader identifier (member id or anonymous
+  // visitor id) so the unread count and "mark as read" behaviour stay correct
+  // across devices and for guests.
+  await db.execute(`CREATE TABLE IF NOT EXISTS user_notification_reads (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    reader_key TEXT NOT NULL,
+    notification_id INTEGER NOT NULL,
+    read_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(reader_key, notification_id)
+  )`);
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_user_notification_reads_key ON user_notification_reads(reader_key)");
+
   // ---------------------------------------------------------------------
   // Optional visitor accounts.
   //
@@ -1449,7 +1477,7 @@ interface MetalPrices {
   usdEgp: number;
 }
 
-async function fetchMetalPrices(): Promise<MetalPrices | null> {
+export async function fetchMetalPrices(): Promise<MetalPrices | null> {
   const url = "https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/usd.json";
 
   try {
@@ -1476,6 +1504,16 @@ async function fetchMetalPrices(): Promise<MetalPrices | null> {
 
     console.log("[fetchMetalPrices] Gold/oz USD:", goldPerOzUsd.toFixed(2), "Silver/oz USD:", silverPerOzUsd.toFixed(2), "USD/EGP:", egp.toFixed(2));
 
+    try {
+      await setSetting("international_metals_json", JSON.stringify({
+        goldPerOzUsd,
+        silverPerOzUsd,
+        usdEgp: egp,
+        updated_at: new Date().toISOString(),
+        source: "fawazahmed0/currency-api + er-api fallback"
+      }));
+    } catch {}
+
     return { goldPerOzUsd, silverPerOzUsd, usdEgp: egp };
   } catch (e) {
     console.error("[fetchMetalPrices] Primary API failed:", {
@@ -1497,6 +1535,15 @@ async function fetchMetalPrices(): Promise<MetalPrices | null> {
     }
 
     console.log("[fetchMetalPrices] Using fallback for USD/EGP only:", egp.toFixed(2));
+    try {
+      await setSetting("international_metals_json", JSON.stringify({
+        goldPerOzUsd: 0,
+        silverPerOzUsd: 0,
+        usdEgp: egp,
+        updated_at: new Date().toISOString(),
+        source: "er-api (fallback; goldPerOzUsd unavailable)"
+      }));
+    } catch {}
     return { goldPerOzUsd: 0, silverPerOzUsd: 0, usdEgp: egp };
   } catch (e) {
     console.error("[fetchMetalPrices] Fallback API also failed:", {
@@ -1505,6 +1552,11 @@ async function fetchMetalPrices(): Promise<MetalPrices | null> {
       timestamp: new Date().toISOString(),
     });
   }
+
+  try {
+    const cached = await getSetting("international_metals_json");
+    if (cached) return JSON.parse(cached) as { goldPerOzUsd: number; silverPerOzUsd: number; usdEgp: number };
+  } catch {}
 
   return null;
 }

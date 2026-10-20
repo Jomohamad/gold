@@ -21,6 +21,7 @@ import {
   LogOut,
   Settings2,
 } from "lucide-react"
+import { NotificationBell } from "@/components/notifications/notification-bell"
 import { pageEnabled } from "@/lib/pages"
 import { Button } from "@/components/ui/button"
 import {
@@ -193,6 +194,8 @@ export function Navbar() {
               <User className="size-4" />
             </Button>
           )}
+
+          <NotificationBell />
 
           <Button
             variant="ghost"
