@@ -20,6 +20,8 @@ export function Footer() {
     { href: "/", slug: "home" },
     { href: "/charts", slug: "charts" },
     { href: "/calculators", slug: "calculators" },
+    { href: "/manufacturers", slug: "manufacturers" },
+    { href: "/portfolio", slug: "portfolio" },
     { href: "/news", slug: "news" },
     { href: "/compare", slug: "compare" },
     { href: "/currency", slug: "currency" },

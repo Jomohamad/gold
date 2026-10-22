@@ -1,6 +1,6 @@
 ﻿"use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
@@ -32,12 +32,20 @@ import {
   HelpCircle,
   LineChart,
   Bell,
+  Home,
+  ChevronDown,
+  ChevronRight,
+  ChevronLeft,
+  Search,
+  Factory,
+  Scale,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAdminLogin, useAdminMfaLogin, useGoldPrices } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+import { getTranslation } from "@/lib/translations";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { cn } from "@/lib/utils";
 import { onSessionExpired } from "@/lib/api";
@@ -58,31 +66,35 @@ interface AdminNavItem {
 
 const NAV_GROUPS: { labelKey: string; items: AdminNavItem[] }[] = [
   {
-    labelKey: "admin.nav.groupContent",
+    labelKey: "admin.nav.groupDashboard",
     items: [
-      { href: "/admin/announcements", labelKey: "admin.nav.announcements", icon: Megaphone, permission: "announcements" },
-      { href: "/admin/notifications", labelKey: "admin.nav.notifications", icon: Bell, permission: "announcements" },
-      { href: "/admin/news", labelKey: "admin.nav.news", icon: Newspaper, permission: "news" },
-      { href: "/admin/sections", labelKey: "admin.nav.sections", icon: LayoutGrid, permission: "sections" },
-      { href: "/admin/blocks", labelKey: "admin.nav.blocks", icon: Puzzle, permission: "blocks" },
+      { href: "/admin", labelKey: "admin.nav.dashboard", icon: Home, permission: "dashboard" },
     ],
   },
   {
-    labelKey: "admin.nav.groupPages",
+    labelKey: "admin.nav.groupContent",
     items: [
+      { href: "/admin/news", labelKey: "admin.nav.news", icon: Newspaper, permission: "news" },
+      { href: "/admin/announcements", labelKey: "admin.nav.announcements", icon: Megaphone, permission: "announcements" },
+      { href: "/admin/notifications", labelKey: "admin.nav.notifications", icon: Bell, permission: "announcements" },
+      { href: "/admin/sections", labelKey: "admin.nav.sections", icon: LayoutGrid, permission: "sections" },
+      { href: "/admin/blocks", labelKey: "admin.nav.blocks", icon: Puzzle, permission: "blocks" },
       { href: "/admin/pages", labelKey: "admin.nav.pages", icon: FileText, permission: "pages" },
-      { href: "/admin/market", labelKey: "admin.nav.market", icon: LineChart, permission: "pages" },
       { href: "/admin/faq", labelKey: "admin.nav.faq", icon: HelpCircle, permission: "faq" },
+    ],
+  },
+  {
+    labelKey: "admin.nav.groupPrices",
+    items: [
+      { href: "/admin/prices", labelKey: "admin.nav.prices", icon: DollarSign, permission: "prices" },
+      { href: "/admin/market", labelKey: "admin.nav.market", icon: LineChart, permission: "pages" },
       { href: "/admin/calculators", labelKey: "admin.nav.calculators", icon: Calculator, permission: "calculators" },
+      { href: "/admin/manufacturers", labelKey: "admin.nav.manufacturers", icon: Factory, permission: "prices" },
     ],
   },
   {
     labelKey: "admin.nav.groupStore",
     items: [{ href: "/admin/stores", labelKey: "admin.nav.stores", icon: Store, permission: "stores" }],
-  },
-  {
-    labelKey: "admin.nav.groupPrices",
-    items: [{ href: "/admin/prices", labelKey: "admin.nav.prices", icon: DollarSign, permission: "prices" }],
   },
   {
     labelKey: "admin.nav.groupCommunity",
@@ -92,27 +104,28 @@ const NAV_GROUPS: { labelKey: string; items: AdminNavItem[] }[] = [
     ],
   },
   {
-    labelKey: "admin.nav.groupManagement",
+    labelKey: "admin.nav.groupUsersSecurity",
     items: [
-      { href: "/admin/translations", labelKey: "admin.nav.translations", icon: Languages, permission: "translations" },
-      { href: "/admin/settings", labelKey: "admin.nav.settings", icon: Settings, permission: "settings" },
+      { href: "/admin/users", labelKey: "admin.nav.users", icon: Users, permission: "users" },
+      { href: "/admin/security/accounts", labelKey: "admin.nav.adminAccounts", icon: Users, ownerOnly: true },
+      { href: "/admin/security/access-log", labelKey: "admin.nav.accessLog", icon: ScrollText, permission: "securityLog" },
+      { href: "/admin/security/password-requests", labelKey: "admin.nav.passwordRequests", icon: Inbox, ownerOnly: true },
+      { href: "/admin/security/mfa", labelKey: "admin.nav.mfa", icon: Shield },
+      { href: "/admin/security/change-password", labelKey: "admin.nav.changePassword", icon: KeyRound },
     ],
   },
   {
     labelKey: "admin.nav.groupInsights",
     items: [
       { href: "/admin/analytics", labelKey: "admin.nav.analytics", icon: BarChart3, setting: "admin_analytics_enabled", permission: "analytics" },
-      { href: "/admin/security/access-log", labelKey: "admin.nav.accessLog", icon: ScrollText, permission: "securityLog" },
-      { href: "/admin/security/password-requests", labelKey: "admin.nav.passwordRequests", icon: Inbox, ownerOnly: true },
     ],
   },
   {
-    labelKey: "admin.nav.groupSecurity",
+    labelKey: "admin.nav.groupSettings",
     items: [
-      { href: "/admin/security/change-password", labelKey: "admin.nav.changePassword", icon: KeyRound },
-      { href: "/admin/security/mfa", labelKey: "admin.nav.mfa", icon: Shield },
-      { href: "/admin/users", labelKey: "admin.nav.users", icon: Users, permission: "users" },
-      { href: "/admin/security/accounts", labelKey: "admin.nav.adminAccounts", icon: Users, ownerOnly: true },
+      { href: "/admin/translations", labelKey: "admin.nav.translations", icon: Languages, permission: "translations" },
+      { href: "/admin/zakat", labelKey: "admin.nav.zakat", icon: Scale, permission: "settings" },
+      { href: "/admin/settings", labelKey: "admin.nav.settings", icon: Settings, permission: "settings" },
     ],
   },
 ];
@@ -175,8 +188,28 @@ function AdminShell({
   const router = useRouter();
   const pathname = usePathname();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const { lang, t, setLang } = useLanguage();
   const { access, loading, blocked } = useAdminAccess();
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      try {
+        setSidebarCollapsed(localStorage.getItem("admin_sidebar_collapsed") === "1");
+      } catch {}
+    }, 0);
+    return () => clearTimeout(id);
+  }, []);
+
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("admin_sidebar_collapsed", next ? "1" : "0");
+      } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
     router.refresh();
@@ -190,10 +223,18 @@ function AdminShell({
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
         onLogout={onLogout}
+        collapsed={sidebarCollapsed}
+        onToggleCollapse={toggleSidebarCollapsed}
       />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header className="z-30 flex h-14 shrink-0 items-center gap-4 border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
-          <Button variant="ghost" size="icon" className="sm:hidden" onClick={() => setSidebarOpen(true)}>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="sm:hidden"
+            onClick={() => setSidebarOpen(true)}
+            aria-label={t("admin.sidebar.open")}
+          >
             <Menu className="size-5" />
           </Button>
           <div className="flex items-center gap-2">
@@ -496,107 +537,315 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
   );
 }
 
+function isPathActive(pathname: string, href: string) {
+  if (href === "/admin") return pathname === "/admin";
+  return pathname === href || pathname.startsWith(href + "/");
+}
+
 function Sidebar({
   open,
   onClose,
   onLogout,
+  collapsed,
+  onToggleCollapse,
 }: {
   open: boolean;
   onClose: () => void;
   onLogout: () => void;
+  collapsed: boolean;
+  onToggleCollapse: () => void;
 }) {
   const pathname = usePathname();
   const router = useRouter();
   const { lang: sidebarLang, t } = useLanguage();
   const { data: priceData } = useGoldPrices();
   const { isOwner, hasPermission } = useAdminAccess();
+  const [query, setQuery] = useState("");
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [activeIndex, setActiveIndex] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
 
-  // Sections the owner switched off from /admin/pages are removed from the
-  // navigation, and links the signed-in moderator cannot open are hidden too.
-  // The server still refuses the API and the page itself, so this is
-  // convenience rather than the protection.
-  const navGroups = NAV_GROUPS.map((group) => ({
-    ...group,
-    items: group.items.filter((item) => {
-      if (item.ownerOnly && !isOwner) return false;
-      if (item.permission && !hasPermission(item.permission)) return false;
-      return !item.setting || (priceData?.settings?.[item.setting] ?? "1") !== "0";
-    }),
-  })).filter((group) => group.items.length > 0);
+  const navGroups = useMemo(
+    () =>
+      NAV_GROUPS.map((group) => ({
+        ...group,
+        items: group.items.filter((item) => {
+          if (item.ownerOnly && !isOwner) return false;
+          if (item.permission && !hasPermission(item.permission)) return false;
+          return !item.setting || (priceData?.settings?.[item.setting] ?? "1") !== "0";
+        }),
+      })).filter((group) => group.items.length > 0),
+    [priceData, isOwner, hasPermission]
+  );
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      try {
+        const saved = localStorage.getItem("admin_nav_expanded");
+        if (saved) setExpanded(JSON.parse(saved));
+      } catch {}
+    }, 0);
+    return () => clearTimeout(id);
+  }, []);
+
+  const toggleGroup = (labelKey: string) => {
+    setExpanded((prev) => {
+      const next = { ...prev, [labelKey]: !prev[labelKey] };
+      try {
+        localStorage.setItem("admin_nav_expanded", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
+
+  const matches = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return [] as Array<{ groupKey: string; item: AdminNavItem }>;
+    const results: Array<{ groupKey: string; item: AdminNavItem }> = [];
+    for (const group of navGroups) {
+      for (const item of group.items) {
+        const ar = getTranslation(item.labelKey, "ar").toLowerCase();
+        const en = getTranslation(item.labelKey, "en").toLowerCase();
+        if (ar.includes(q) || en.includes(q)) {
+          results.push({ groupKey: group.labelKey, item });
+        }
+      }
+    }
+    return results;
+  }, [query, navGroups]);
+
+  const currentIndex = activeIndex >= 0 && activeIndex < matches.length ? activeIndex : 0;
+
+  const goTo = (labelKey: string, href: string) => {
+    setExpanded((prev) => {
+      const next = { ...prev, [labelKey]: true };
+      try {
+        localStorage.setItem("admin_nav_expanded", JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+    setQuery("");
+    setActiveIndex(0);
+    onClose();
+    router.push(href);
+  };
+
+  const handleSearchKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Escape") {
+      setQuery("");
+      return;
+    }
+    if (matches.length === 0) return;
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      setActiveIndex((i) => (i + 1) % matches.length);
+    } else if (e.key === "ArrowUp") {
+      e.preventDefault();
+      setActiveIndex((i) => (i - 1 + matches.length) % matches.length);
+    } else if (e.key === "Enter") {
+      e.preventDefault();
+      const m = matches[currentIndex] || matches[0];
+      if (m) goTo(m.groupKey, m.item.href);
+    }
+  };
 
   const handleLogout = () => {
     onLogout();
     router.refresh();
   };
 
-  const sidebarContent = (
+  const navLinkClasses = (active: boolean, isCollapsed: boolean) =>
+    cn(
+      "flex items-center rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60",
+      isCollapsed ? "justify-center px-0 py-2" : "gap-3 px-3 py-2",
+      active
+        ? "bg-[#FBBF24]/10 text-[#FBBF24]"
+        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+    );
+
+  const sidebarContent = (isCollapsed: boolean) => (
     <div className="flex h-full flex-col bg-card/50 backdrop-blur-md border-s border-border">
-      <div className="flex h-14 items-center justify-between border-b border-border px-4">
+      <div
+        className={cn(
+          "flex h-14 shrink-0 items-center border-b border-border",
+          isCollapsed ? "justify-center px-2" : "justify-between px-4"
+        )}
+      >
         <div className="flex items-center gap-2">
           <div className="flex size-7 items-center justify-center rounded-lg bg-[#FBBF24]">
             <span className="text-xs font-bold text-black">G</span>
           </div>
-          <span className="text-sm font-bold text-foreground">{t("admin.brand")}</span>
+          {!isCollapsed && <span className="text-sm font-bold text-foreground">{t("admin.brand")}</span>}
         </div>
-        <Button variant="ghost" size="icon-sm" className="sm:hidden" onClick={onClose}>
-          <X className="size-4" />
-        </Button>
+        <div className="flex items-center gap-1">
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="hidden sm:inline-flex"
+            onClick={onToggleCollapse}
+            aria-label={isCollapsed ? t("admin.sidebar.expand") : t("admin.sidebar.collapse")}
+            title={isCollapsed ? t("admin.sidebar.expand") : t("admin.sidebar.collapse")}
+          >
+            {sidebarLang === "ar" ? (
+              isCollapsed ? <ChevronLeft className="size-4" /> : <ChevronRight className="size-4" />
+            ) : isCollapsed ? (
+              <ChevronRight className="size-4" />
+            ) : (
+              <ChevronLeft className="size-4" />
+            )}
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="sm:hidden"
+            onClick={onClose}
+            aria-label={t("admin.sidebar.close")}
+          >
+            <X className="size-4" />
+          </Button>
+        </div>
       </div>
 
-<nav className="min-h-0 flex-1 space-y-1 overflow-y-auto p-3">
-          {hasPermission("dashboard") && (
-            <Link
-              href="/admin"
-              onClick={onClose}
-              className={cn(
-                "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                pathname === "/admin"
-                  ? "bg-[#FBBF24]/10 text-[#FBBF24]"
-                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
-              )}
-            >
-              <Shield className="size-4" />
-              {t("admin.nav.dashboard")}
-            </Link>
-          )}
-          {navGroups.map((group) => (
-            <div key={group.labelKey} className="pt-3">
-              <p className="px-3 pb-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground/60">
-                {t(group.labelKey)}
-              </p>
-              <div className="space-y-1">
+      {!isCollapsed && (
+        <div className="border-b border-border p-3">
+          <div className="relative">
+            <Search className="pointer-events-none absolute start-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              ref={searchRef}
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setActiveIndex(0);
+              }}
+              onKeyDown={handleSearchKeyDown}
+              placeholder={t("admin.search.placeholder")}
+              aria-label={t("admin.search.placeholder")}
+              className="h-8 ps-8 pe-8 text-xs"
+            />
+            {query && (
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  searchRef.current?.focus();
+                }}
+                aria-label={t("admin.search.clear")}
+                className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60"
+              >
+                <X className="size-3.5" />
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      <nav className="min-h-0 flex-1 overflow-y-auto p-3" aria-label={t("admin.brand")}>
+        {query.trim() ? (
+          matches.length === 0 ? (
+            <p className="px-3 py-4 text-center text-xs text-muted-foreground">{t("admin.search.empty")}</p>
+          ) : (
+            <div className="space-y-1">
+              {matches.map((m, index) => {
+                const Icon = m.item.icon;
+                const active = isPathActive(pathname, m.item.href);
+                return (
+                  <Link
+                    key={m.item.href}
+                    href={m.item.href}
+                    onClick={() => goTo(m.groupKey, m.item.href)}
+                    onMouseEnter={() => setActiveIndex(index)}
+                    className={cn(navLinkClasses(active, false), index === currentIndex && !active && "bg-muted text-foreground")}
+                  >
+                    <Icon className="size-4 shrink-0" />
+                    <span className="truncate">{t(m.item.labelKey)}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          )
+        ) : isCollapsed ? (
+          <div className="space-y-1">
+            {navGroups.map((group, gi) => (
+              <div key={group.labelKey} className={cn("space-y-1", gi > 0 && "border-t border-border pt-1")}>
                 {group.items.map((item) => {
                   const Icon = item.icon;
-                  const active = pathname.startsWith(item.href);
+                  const active = isPathActive(pathname, item.href);
+                  const label = t(item.labelKey);
                   return (
                     <Link
                       key={item.href}
                       href={item.href}
                       onClick={onClose}
-                      className={cn(
-                        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
-                        active
-                          ? "bg-[#FBBF24]/10 text-[#FBBF24]"
-                          : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                      )}
+                      title={label}
+                      aria-label={label}
+                      className={navLinkClasses(active, true)}
                     >
-                      <Icon className="size-4" />
-                      {t(item.labelKey)}
+                      <Icon className="size-4 shrink-0" />
+                      <span className="sr-only">{label}</span>
                     </Link>
                   );
                 })}
               </div>
-            </div>
-          ))}
-        </nav>
+            ))}
+          </div>
+        ) : (
+          <div className="space-y-1">
+            {navGroups.map((group) => {
+              const groupActive = group.items.some((item) => isPathActive(pathname, item.href));
+              const groupOpen = expanded[group.labelKey] ?? groupActive;
+              return (
+                <div key={group.labelKey} className="pt-2">
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(group.labelKey)}
+                    aria-expanded={groupOpen}
+                    className={cn(
+                      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60",
+                      groupActive ? "text-[#FBBF24]" : "text-muted-foreground/60 hover:text-foreground"
+                    )}
+                  >
+                    <span className="truncate">{t(group.labelKey)}</span>
+                    <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", !groupOpen && "-rotate-90")} />
+                  </button>
+                  {groupOpen && (
+                    <div className="mt-1 space-y-1">
+                      {group.items.map((item) => {
+                        const Icon = item.icon;
+                        const active = isPathActive(pathname, item.href);
+                        return (
+                          <Link
+                            key={item.href}
+                            href={item.href}
+                            onClick={onClose}
+                            aria-current={active ? "page" : undefined}
+                            className={navLinkClasses(active, false)}
+                          >
+                            <Icon className="size-4 shrink-0" />
+                            <span className="truncate">{t(item.labelKey)}</span>
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </nav>
 
-      <div className="border-t border-border p-3">
+      <div className="shrink-0 border-t border-border p-3">
         <button
           onClick={handleLogout}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive"
+          title={isCollapsed ? t("admin.logout") : undefined}
+          aria-label={isCollapsed ? t("admin.logout") : undefined}
+          className={cn(
+            "flex w-full items-center rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/60",
+            isCollapsed ? "justify-center px-0 py-2" : "gap-3 px-3 py-2"
+          )}
         >
-          <LogOut className="size-4" />
-          {t("admin.logout")}
+          <LogOut className="size-4 shrink-0" />
+          {!isCollapsed && <span>{t("admin.logout")}</span>}
         </button>
       </div>
     </div>
@@ -605,7 +854,14 @@ function Sidebar({
   return (
     <>
       {/* Desktop sidebar */}
-      <aside className="hidden w-60 shrink-0 border-s border-border sm:block">{sidebarContent}</aside>
+      <aside
+        className={cn(
+          "hidden shrink-0 border-s border-border transition-[width] duration-200 sm:block",
+          collapsed ? "w-16" : "w-60"
+        )}
+      >
+        {sidebarContent(collapsed)}
+      </aside>
 
       {/* Mobile sidebar */}
       <AnimatePresence>
@@ -625,7 +881,7 @@ function Sidebar({
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
               className="fixed inset-y-0 end-0 z-50 w-60 sm:hidden"
             >
-              {sidebarContent}
+              {sidebarContent(false)}
             </motion.aside>
           </>
         )}

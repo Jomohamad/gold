@@ -88,6 +88,11 @@ export async function POST(request: NextRequest) {
       generateUserToken(result.user.id),
       userCookieOptions()
     );
+    try {
+      const { notifyWelcomeRegistered } = await import("@/lib/notifications-dual");
+      const lang = (result.user as any)?.lang === "en" ? "en" : "ar";
+      await notifyWelcomeRegistered(result.user.id, lang);
+    } catch {}
     await resetDurableRateLimit(`user-register:${ip}`, `user-register-fail-ip:${ip}`);
     return response;
   } catch (error) {

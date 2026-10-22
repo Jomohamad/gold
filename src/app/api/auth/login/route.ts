@@ -116,6 +116,17 @@ export async function POST(request: NextRequest) {
       generateUserToken(user.id, await getUserSessionVersion(user.id)),
       userCookieOptions()
     );
+    try {
+      const { notifyWelcomeBack } = await import("@/lib/notifications-dual");
+      const { cookies } = await import("next/headers");
+      const c = await cookies();
+      const last = c.get("egold_last_logout")?.value;
+      if (last) {
+        const lang = (user as any)?.lang === "en" ? "en" : "ar";
+        await notifyWelcomeBack(user.id, lang);
+        response.cookies.set("egold_last_logout", "", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 0 });
+      }
+    } catch {}
     await resetDurableRateLimit(
       `user-login-ip:${ip}`,
       `user-login:${normalized}`,

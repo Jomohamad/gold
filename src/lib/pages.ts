@@ -23,6 +23,8 @@ const CONTENT = (slug: string) => `/admin/pages/${slug}`;
 export const PUBLIC_PAGES: PageDef[] = [
   { slug: "charts", href: "/charts", labelKey: "nav.charts", group: "tools", togglable: true, setting: SETTING("charts"), manageHref: "/admin/market", dataHref: "/admin/prices", noteKey: "admin.market.noteCharts" },
   { slug: "calculators", href: "/calculators", labelKey: "nav.calculators", group: "tools", togglable: true, setting: SETTING("calculators"), manageHref: "/admin/calculators" },
+  { slug: "manufacturers", href: "/manufacturers", labelKey: "nav.manufacturers", group: "tools", togglable: true, setting: SETTING("manufacturers"), manageHref: "/admin/manufacturers" },
+  { slug: "portfolio", href: "/portfolio", labelKey: "nav.portfolio", group: "tools", togglable: true, setting: SETTING("portfolio") },
   { slug: "news", href: "/news", labelKey: "nav.news", group: "tools", togglable: true, setting: SETTING("news"), manageHref: "/admin/news" },
   { slug: "compare", href: "/compare", labelKey: "nav.compare", group: "tools", togglable: true, setting: SETTING("compare"), manageHref: "/admin/market", dataHref: "/admin/prices", noteKey: "admin.market.noteCompare" },
   { slug: "currency", href: "/currency", labelKey: "nav.currency", group: "tools", togglable: true, setting: SETTING("currency"), manageHref: "/admin/market", dataHref: "/admin/settings", noteKey: "admin.market.noteCurrency" },

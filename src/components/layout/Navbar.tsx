@@ -20,6 +20,8 @@ import {
   User,
   LogOut,
   Settings2,
+  Wallet,
+  Factory,
 } from "lucide-react"
 import { NotificationBell } from "@/components/notifications/notification-bell"
 import { pageEnabled } from "@/lib/pages"
@@ -43,6 +45,7 @@ const navLinks = [
   { href: "/", key: "nav.home", icon: Home, slug: "home" },
   { href: "/charts", key: "nav.charts", icon: BarChart3, slug: "charts" },
   { href: "/calculators", key: "nav.calculators", icon: Calculator, slug: "calculators" },
+  { href: "/manufacturers", key: "nav.manufacturers", icon: Factory, slug: "manufacturers" },
   { href: "/news", key: "nav.news", icon: Newspaper, slug: "news" },
   { href: "/compare", key: "nav.compare", icon: GitCompareArrows, slug: "compare" },
   { href: "/currency", key: "nav.currency", icon: Globe, slug: "currency" },
@@ -162,6 +165,18 @@ export function Navbar() {
             <>
               <Button
                 variant="ghost"
+                size="icon-sm"
+                className="hidden text-muted-foreground hover:text-gold md:inline-flex"
+                aria-label={lang === "ar" ? "محفظتي" : "My portfolio"}
+                title={lang === "ar" ? "محفظتي" : "My portfolio"}
+                render={
+                  <Link href="/portfolio">
+                    <Wallet className="size-4" />
+                  </Link>
+                }
+              />
+              <Button
+                variant="ghost"
                 size="sm"
                 className="hidden gap-1.5 text-muted-foreground hover:text-gold md:inline-flex"
                 render={
@@ -275,6 +290,17 @@ export function Navbar() {
                         >
                           <User className="size-4 text-gold" />
                           {accountUser.name}
+                        </SheetClose>
+                        <SheetClose
+                          render={
+                            <Link
+                              href="/portfolio"
+                              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            />
+                          }
+                        >
+                          <Wallet className="size-4" />
+                          {lang === "ar" ? "محفظتي" : "My portfolio"}
                         </SheetClose>
                         <SheetClose
                           render={

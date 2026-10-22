@@ -97,6 +97,8 @@ const EXACT_PAGE_PERMISSION: Record<string, AdminPermission> = {
   "/admin/calculators": "calculators",
   "/admin/stores": "stores",
   "/admin/prices": "prices",
+  "/admin/manufacturers": "prices",
+  "/admin/zakat": "settings",
   "/admin/community": "community",
   "/admin/suggestions": "suggestions",
   "/admin/translations": "translations",

@@ -410,6 +410,135 @@ export async function initDb(): Promise<void> {
   )`);
   await db.execute("CREATE INDEX IF NOT EXISTS idx_user_notification_reads_key ON user_notification_reads(reader_key)");
 
+  // Per-user in-app notifications (for authenticated members)
+  await db.execute(`CREATE TABLE IF NOT EXISTS user_notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    type TEXT NOT NULL DEFAULT 'info',
+    title_ar TEXT NOT NULL DEFAULT '',
+    title_en TEXT NOT NULL DEFAULT '',
+    body_ar TEXT NOT NULL DEFAULT '',
+    body_en TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '/',
+    lang TEXT NOT NULL DEFAULT 'ar',
+    read_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    event_key TEXT UNIQUE
+  )`);
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_user_notifications_user ON user_notifications(user_id, created_at)");
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_user_notifications_unread ON user_notifications(user_id, read_at)");
+
+  // Web Push subscriptions per user/device
+  await db.execute(`CREATE TABLE IF NOT EXISTS push_subscriptions (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    endpoint TEXT NOT NULL UNIQUE,
+    p256dh TEXT NOT NULL,
+    auth TEXT NOT NULL,
+    user_agent TEXT DEFAULT '',
+    device_name TEXT DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_sent_at TEXT,
+    last_error_at TEXT
+  )`);
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_push_subs_user ON push_subscriptions(user_id, enabled)");
+
+  // ---------------------------------------------------------------------
+  // Member gold portfolio.
+  //
+  // One row per holding the member entered themselves. Nothing here is priced
+  // by the site: `purchase_price` is the amount the member reports having paid
+  // (either as a total or per gram), and the live valuation is computed from
+  // `gold_prices` at read time. `making_charges` is a breakdown of that amount,
+  // never an extra cost added on top of it, so money is never double-counted.
+  // ---------------------------------------------------------------------
+  await db.execute(`CREATE TABLE IF NOT EXISTS portfolio_holdings (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    name TEXT NOT NULL DEFAULT '',
+    asset_type TEXT NOT NULL DEFAULT 'other',
+    brand TEXT NOT NULL DEFAULT '',
+    karat INTEGER NOT NULL,
+    weight_grams REAL NOT NULL,
+    quantity INTEGER NOT NULL DEFAULT 1,
+    purchase_basis TEXT NOT NULL DEFAULT 'total',
+    purchase_price REAL NOT NULL DEFAULT 0,
+    making_charges REAL NOT NULL DEFAULT 0,
+    purchase_date TEXT,
+    notes TEXT NOT NULL DEFAULT '',
+    receipt_ref TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_portfolio_holdings_user ON portfolio_holdings(user_id, created_at)");
+
+  // ---------------------------------------------------------------------
+  // Gold bar/coin manufacturers and their published fees.
+  //
+  // Fees are entered by an admin from a named source, with a verification date
+  // and status, rather than scraped or inferred. Every commercial metric is a
+  // separate nullable column so the UI can show "not published" instead of
+  // guessing a number that was never provided.
+  // ---------------------------------------------------------------------
+  await db.execute(`CREATE TABLE IF NOT EXISTS gold_manufacturers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    name_ar TEXT NOT NULL DEFAULT '',
+    name_en TEXT NOT NULL DEFAULT '',
+    logo_url TEXT NOT NULL DEFAULT '',
+    country TEXT NOT NULL DEFAULT 'EG',
+    website_url TEXT NOT NULL DEFAULT '',
+    description_ar TEXT NOT NULL DEFAULT '',
+    description_en TEXT NOT NULL DEFAULT '',
+    is_active INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_gold_manufacturers_active ON gold_manufacturers(is_active, sort_order)");
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS gold_manufacturer_products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    manufacturer_id INTEGER NOT NULL,
+    name_ar TEXT NOT NULL DEFAULT '',
+    name_en TEXT NOT NULL DEFAULT '',
+    product_type TEXT NOT NULL DEFAULT 'bar',
+    weight_grams REAL NOT NULL,
+    karat INTEGER NOT NULL,
+    making_charge_egp_per_gram REAL,
+    making_charge_percent REAL,
+    cashback_percent REAL,
+    retail_price_egp_per_gram REAL,
+    buyback_price_egp_per_gram REAL,
+    conditions_ar TEXT NOT NULL DEFAULT '',
+    conditions_en TEXT NOT NULL DEFAULT '',
+    notes_ar TEXT NOT NULL DEFAULT '',
+    notes_en TEXT NOT NULL DEFAULT '',
+    source_url TEXT NOT NULL DEFAULT '',
+    verification_status TEXT NOT NULL DEFAULT 'unverified',
+    verified_at TEXT,
+    is_public INTEGER NOT NULL DEFAULT 1,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_gold_manufacturer_products_manufacturer ON gold_manufacturer_products(manufacturer_id, sort_order)");
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_gold_manufacturer_products_public ON gold_manufacturer_products(is_public, verification_status)");
+
+  // Audit trail for the Zakat nisab/rate configuration. The live values also
+  // live in `settings` (read by the calculator), but every admin change writes
+  // an immutable row here so a past rate can always be explained.
+  await db.execute(`CREATE TABLE IF NOT EXISTS zakat_nisab_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    nisab_grams REAL NOT NULL,
+    rate_percent REAL NOT NULL DEFAULT 2.5,
+    changed_by TEXT NOT NULL DEFAULT '',
+    note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
   // ---------------------------------------------------------------------
   // Optional visitor accounts.
   //
@@ -904,6 +1033,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   calculator_weight_enabled: "1",
   page_charts_enabled: "1",
   page_calculators_enabled: "1",
+  page_portfolio_enabled: "1",
+  page_manufacturers_enabled: "1",
   page_news_enabled: "1",
   page_compare_enabled: "1",
   page_currency_enabled: "1",
