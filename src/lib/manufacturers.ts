@@ -62,6 +62,8 @@ export interface GoldManufacturerProduct {
 export interface ProductMetrics {
   meltValue: number | null;
   meltPerGram: number | null;
+  /** Fine-gold content: weight × karat / 24. */
+  pureGrams: number;
   makingChargePerGram: number | null;
   /** True when `makingChargePerGram` was derived from a stated percentage. */
   makingChargeDerived: boolean;
@@ -286,6 +288,7 @@ export function computeProductMetrics(
   return {
     meltValue,
     meltPerGram,
+    pureGrams: roundGrams(pureGrams),
     makingChargePerGram,
     makingChargeDerived,
     retailPerGram,

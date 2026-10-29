@@ -1,48 +1,211 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDb, ensureInitialized } from "@/lib/db";
 import { requirePageEnabled } from "@/lib/page-guard";
+import { excerptFromContent, sanitizeUrl } from "@/lib/news-content";
+import { parseTimestamp } from "@/lib/daily-report-core";
 import NewsArticleClient from "./news-article-client";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ id: string }> };
 
-export default async function NewsArticlePage({ params }: Props) {
-  await requirePageEnabled("news");
-  const { id } = await params;
-  const numId = Number(id);
-  if (!Number.isInteger(numId) || numId <= 0) notFound();
+interface ArticleRow {
+  id: number;
+  title_ar: string;
+  title_en: string;
+  summary_ar: string;
+  summary_en: string;
+  content_ar: string;
+  content_en: string;
+  image_url: string | null;
+  source_url: string | null;
+  published_at: string;
+  updated_at: string | null;
+}
 
+const SITE_URL = "https://egoldlive.com";
+
+async function loadArticle(id: number): Promise<ArticleRow | null> {
   await ensureInitialized();
   const db = getDb();
-
   const result = await db.execute(
     `SELECT id, title_ar, title_en, summary_ar, summary_en, content_ar, content_en,
-            image_url, source_url, is_active, published_at, created_at
+            image_url, source_url, is_active, published_at, created_at, updated_at
      FROM news
      WHERE id = ? AND is_active = 1
        AND (published_at IS NULL OR datetime(published_at) <= datetime('now'))`,
-    [numId]
+    [id]
   );
 
   const row = result.rows[0] as Record<string, unknown> | undefined;
+  if (!row) return null;
 
-  if (!row) notFound();
+  return {
+    id: Number(row.id),
+    title_ar: String(row.title_ar ?? ""),
+    title_en: String(row.title_en ?? ""),
+    summary_ar: String(row.summary_ar ?? ""),
+    summary_en: String(row.summary_en ?? ""),
+    content_ar: String(row.content_ar ?? ""),
+    content_en: String(row.content_en ?? ""),
+    image_url: typeof row.image_url === "string" && row.image_url ? row.image_url : null,
+    source_url: typeof row.source_url === "string" && row.source_url ? row.source_url : null,
+    published_at: String(row.published_at ?? ""),
+    updated_at: typeof row.updated_at === "string" ? row.updated_at : null,
+  };
+}
+
+function parseId(raw: string): number | null {
+  const value = Number(raw);
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+function isoDate(value: string | null): string | undefined {
+  if (!value) return undefined;
+  const time = parseTimestamp(value);
+  return time === null ? undefined : new Date(time).toISOString();
+}
+
+function articleTitle(article: ArticleRow): string {
+  return article.title_ar || article.title_en;
+}
+
+function articleDescription(article: ArticleRow): string {
+  return (
+    article.summary_ar ||
+    article.summary_en ||
+    excerptFromContent(article.content_ar || article.content_en, 180)
+  );
+}
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { id } = await params;
+  const numericId = parseId(id);
+  if (numericId === null) return { title: "Article not found" };
+
+  const article = await loadArticle(numericId);
+  if (!article) return { title: "Article not found" };
+
+  const canonical = `/news/${article.id}`;
+  const title = articleTitle(article);
+  const description = articleDescription(article);
+  const image = sanitizeUrl(article.image_url ?? "", true);
+  const published = isoDate(article.published_at);
+  const modified = isoDate(article.updated_at) ?? published;
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    robots: { index: true, follow: true },
+    openGraph: {
+      type: "article",
+      title,
+      description,
+      url: `${SITE_URL}${canonical}`,
+      siteName: "ذهب",
+      locale: "ar_EG",
+      publishedTime: published,
+      modifiedTime: modified,
+      images: image
+        ? [{ url: image, alt: title }]
+        : [{ url: "/og-image.png", width: 1200, height: 630, alt: title }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title,
+      description,
+      images: image ? [image] : ["/og-image.png"],
+    },
+  };
+}
+
+export default async function NewsArticlePage({ params }: Props) {
+  await requirePageEnabled("news");
+  const { id } = await params;
+  const numericId = parseId(id);
+  if (numericId === null) notFound();
+
+  const article = await loadArticle(numericId);
+  if (!article) notFound();
+
+  const title = articleTitle(article);
+  const description = articleDescription(article);
+  const image = sanitizeUrl(article.image_url ?? "", true);
+  const published = isoDate(article.published_at);
+  const modified = isoDate(article.updated_at) ?? published;
+
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "NewsArticle",
+        "@id": `${SITE_URL}/news/${article.id}#article`,
+        headline: title,
+        name: title,
+        description,
+        url: `${SITE_URL}/news/${article.id}`,
+        mainEntityOfPage: {
+          "@type": "WebPage",
+          "@id": `${SITE_URL}/news/${article.id}`,
+        },
+        datePublished: published,
+        dateModified: modified,
+        inLanguage: "ar-EG",
+        isAccessibleForFree: true,
+        ...(image ? { image: [image] } : {}),
+        author: { "@id": `${SITE_URL}/#organization` },
+        publisher: { "@id": `${SITE_URL}/#organization` },
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          {
+            "@type": "ListItem",
+            position: 1,
+            name: "الرئيسية",
+            item: SITE_URL,
+          },
+          {
+            "@type": "ListItem",
+            position: 2,
+            name: "الأخبار",
+            item: `${SITE_URL}/news`,
+          },
+          {
+            "@type": "ListItem",
+            position: 3,
+            name: title,
+            item: `${SITE_URL}/news/${article.id}`,
+          },
+        ],
+      },
+    ],
+  };
 
   return (
-    <NewsArticleClient
-      article={{
-        id: Number(row.id),
-        title_ar: String(row.title_ar ?? ""),
-        title_en: String(row.title_en ?? ""),
-        summary_ar: String(row.summary_ar ?? ""),
-        summary_en: String(row.summary_en ?? ""),
-        content_ar: String(row.content_ar ?? ""),
-        content_en: String(row.content_en ?? ""),
-        image_url: typeof row.image_url === "string" && row.image_url ? row.image_url : null,
-        source_url: typeof row.source_url === "string" && row.source_url ? row.source_url : null,
-        published_at: String(row.published_at ?? ""),
-      }}
-    />
+    <>
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c"),
+        }}
+      />
+      <NewsArticleClient
+        article={{
+          id: article.id,
+          title_ar: article.title_ar,
+          title_en: article.title_en,
+          summary_ar: article.summary_ar,
+          summary_en: article.summary_en,
+          content_ar: article.content_ar,
+          content_en: article.content_en,
+          image_url: article.image_url,
+          source_url: article.source_url,
+          published_at: article.published_at,
+        }}
+      />
+    </>
   );
 }

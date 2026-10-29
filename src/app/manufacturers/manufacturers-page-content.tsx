@@ -17,6 +17,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { SaveItemButton } from "@/components/account/SaveItemButton";
 import { useLanguage } from "@/contexts/language-context";
 import { useManufacturers, type ManufacturerWithProducts } from "@/hooks/use-manufacturers";
 import type {
@@ -139,6 +140,11 @@ export default function ManufacturersPageContent() {
     return [...set].sort((a, b) => b - a);
   }, [manufacturers]);
 
+  const productCount = useMemo(
+    () => manufacturers.reduce((sum, manufacturer) => sum + manufacturer.products.length, 0),
+    [manufacturers]
+  );
+
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -180,7 +186,67 @@ export default function ManufacturersPageContent() {
         </div>
       )}
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+      {manufacturers.length > 0 && (
+        <section className="mt-6" aria-labelledby="manufacturer-directory">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 id="manufacturer-directory" className="text-sm font-semibold text-foreground">
+              {isAr ? "دليل المصنّعين" : "Manufacturer directory"}
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              {isAr
+                ? `${manufacturers.length} مصنّعًا · ${productCount} منتجًا منشورًا`
+                : `${manufacturers.length} manufacturers · ${productCount} published products`}
+            </span>
+          </div>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
+            {manufacturers.map((manufacturer) => {
+              const name = isAr
+                ? manufacturer.name_ar || manufacturer.name_en
+                : manufacturer.name_en || manufacturer.name_ar;
+              const description = isAr
+                ? manufacturer.description_ar || manufacturer.description_en
+                : manufacturer.description_en || manufacturer.description_ar;
+              return (
+                <Card key={manufacturer.id} className="border-border/60 bg-card/40">
+                  <CardContent className="space-y-2 p-4">
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-foreground">{name}</p>
+                      <Badge variant="outline" className="shrink-0 text-[10px]" dir="ltr">
+                        {manufacturer.country}
+                      </Badge>
+                    </div>
+                    {description && (
+                      <p className="text-xs leading-relaxed text-muted-foreground">{description}</p>
+                    )}
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-[11px]">
+                      <span className="text-muted-foreground">
+                        {isAr
+                          ? `${manufacturer.products.length} منتجًا موثّقًا`
+                          : `${manufacturer.products.length} verified products`}
+                      </span>
+                      {manufacturer.website_url && (
+                        <a
+                          href={manufacturer.website_url}
+                          target="_blank"
+                          rel="noopener noreferrer nofollow"
+                          className="inline-flex items-center gap-1 text-gold hover:underline"
+                          dir="ltr"
+                        >
+                          <ExternalLink className="size-3" />
+                          {isAr ? "الموقع الرسمي" : "Official site"}
+                        </a>
+                      )}
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </section>
+      )}
+
+      {productCount > 0 && (
+        <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-medium text-muted-foreground">{isAr ? "بحث" : "Search"}</span>
           <div className="relative">
@@ -257,7 +323,8 @@ export default function ManufacturersPageContent() {
             ))}
           </select>
         </label>
-      </div>
+        </div>
+      )}
 
       {isLoading ? (
         <div className="flex justify-center py-16">
@@ -281,6 +348,17 @@ export default function ManufacturersPageContent() {
               {isAr
                 ? "لم تُنشر بيانات مصنّعين بعد. تُضاف الرسوم من لوحة الإدارة فقط بعد التحقق من مصدرها."
                 : "No manufacturer data has been published yet. Fees are added from the admin dashboard only after their source is verified."}
+            </p>
+          </CardContent>
+        </Card>
+      ) : productCount === 0 ? (
+        <Card className="mt-6">
+          <CardContent className="flex flex-col items-center gap-3 py-12 text-center">
+            <Factory className="size-8 text-muted-foreground/40" />
+            <p className="max-w-xl text-sm text-muted-foreground">
+              {isAr
+                ? "المصنّعون موثّقون في الدليل أعلاه، لكن لم تُنشر أي رسوم مصنعية أو أسعار إعادة بيع بعد. لا نعرض أرقامًا غير منشورة؛ تُضاف من لوحة الإدارة بعد التحقق من المصدر."
+                : "The manufacturers are verified in the directory above, but no making charges or buyback prices have been published yet. We do not display unpublished figures; they are added from the admin dashboard after source verification."}
             </p>
           </CardContent>
         </Card>
@@ -323,12 +401,15 @@ export default function ManufacturersPageContent() {
               </thead>
               <tbody className="divide-y divide-border/60">
                 {rows.map((row) => (
-                  <tr key={row.product.id} className="align-top">
+                  <tr key={row.product.id} id={`product-${row.product.id}`} className="scroll-mt-24 align-top">
                     <td className="px-3 py-3">
                       <ProductName row={row} isAr={isAr} />
                     </td>
                     <td className="whitespace-nowrap px-3 py-3 text-muted-foreground" dir="ltr">
                       {formatNumber(row.product.weight_grams, lang)}g · {row.product.karat}K
+                      <span className="mt-0.5 block text-[10px] text-muted-foreground/80">
+                        {formatNumber(row.product.metrics.pureGrams, lang)}g {isAr ? "ذهب خالص" : "fine gold"}
+                      </span>
                     </td>
                     <td className="px-3 py-3">
                       <MetricText
@@ -415,12 +496,15 @@ export default function ManufacturersPageContent() {
 
           <div className="mt-6 grid gap-3 md:hidden">
             {rows.map((row) => (
-              <Card key={row.product.id} className="border-border/60">
+              <Card key={row.product.id} id={`product-${row.product.id}`} className="scroll-mt-24 border-border/60">
                 <CardContent className="space-y-3 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <ProductName row={row} isAr={isAr} />
                     <span className="shrink-0 text-xs text-muted-foreground" dir="ltr">
                       {formatNumber(row.product.weight_grams, lang)}g · {row.product.karat}K
+                      <span className="mt-0.5 block text-right text-[10px] text-muted-foreground/80">
+                        {formatNumber(row.product.metrics.pureGrams, lang)}g {isAr ? "ذهب خالص" : "fine gold"}
+                      </span>
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-sm">
@@ -534,6 +618,21 @@ function ProductName({ row, isAr }: { row: Row; isAr: boolean }) {
           {isAr ? row.product.conditions_ar : row.product.conditions_en}
         </p>
       )}
+      <div className="mt-2">
+        <SaveItemButton
+          item={{
+            item_type: "product",
+            item_key: `${row.manufacturer.slug}:${row.product.id}`,
+            label_ar: `${row.product.name_ar || row.product.name_en} — ${
+              row.manufacturer.name_ar || row.manufacturer.name_en
+            }`,
+            label_en: `${row.product.name_en || row.product.name_ar} — ${
+              row.manufacturer.name_en || row.manufacturer.name_ar
+            }`,
+            href: `/manufacturers#product-${row.product.id}`,
+          }}
+        />
+      </div>
     </div>
   );
 }

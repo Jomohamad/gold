@@ -3,13 +3,15 @@
 import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { RefreshCw } from "lucide-react"
+import toast from "react-hot-toast"
 import { Button } from "@/components/ui/button"
 import { useLanguage } from "@/contexts/language-context"
 import { useRefreshLivePrices } from "@/hooks/use-gold"
 
 export function RefreshButton() {
   const refreshLivePrices = useRefreshLivePrices()
-  const { t } = useLanguage()
+  const { lang, t } = useLanguage()
+  const isAr = lang === "ar"
   const [visible, setVisible] = useState(false)
   const [refreshing, setRefreshing] = useState(false)
 
@@ -20,9 +22,24 @@ export function RefreshButton() {
   }, [])
 
   const refreshPrices = async () => {
+    if (refreshing) return
     setRefreshing(true)
     try {
-      await refreshLivePrices()
+      const result = await refreshLivePrices()
+      if (!result.ok) {
+        toast.error(isAr ? "تعذر تحديث الأسعار. حاول مرة أخرى." : "Could not refresh prices. Try again.")
+      } else if (result.updated && !result.stale) {
+        toast.success(isAr ? "تم تحديث الأسعار" : "Prices updated")
+      } else if (result.stale) {
+        toast(
+          isAr
+            ? "لم تتوفر أسعار أحدث الآن. نعرض آخر أسعار محفوظة."
+            : "No newer prices are available right now. Showing the last stored prices.",
+          { icon: "⏳" }
+        )
+      } else {
+        toast(isAr ? "الأسعار محدثة بالفعل" : "Prices are already up to date", { icon: "✓" })
+      }
     } finally {
       setRefreshing(false)
     }
@@ -40,8 +57,11 @@ export function RefreshButton() {
         >
           <Button
             onClick={refreshPrices}
+            disabled={refreshing}
             size="icon"
             aria-label={t("a11y.refreshPrices")}
+            aria-busy={refreshing}
+            title={t("a11y.refreshPrices")}
             className="rounded-full bg-gold text-background shadow-lg shadow-gold/20 hover:bg-gold-dark hover:shadow-gold/30"
           >
             <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />

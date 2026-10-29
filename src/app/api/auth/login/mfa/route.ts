@@ -68,7 +68,7 @@ export async function POST(request: NextRequest) {
       const c = await cookies();
       const last = c.get("egold_last_logout")?.value;
       if (last) {
-        const lang = (user as any)?.lang === "en" ? "en" : "ar";
+        const lang = (user as { lang?: string })?.lang === "en" ? "en" : "ar";
         await notifyWelcomeBack(user.id, lang);
         response.cookies.set("egold_last_logout", "", { httpOnly: true, sameSite: "lax", secure: process.env.NODE_ENV === "production", path: "/", maxAge: 0 });
       }

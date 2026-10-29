@@ -9,6 +9,7 @@ export interface AccountUser {
   email: string;
   created_at: string;
   status?: string;
+  avatar_url?: string;
 }
 
 export interface DashboardArticle {
@@ -165,7 +166,11 @@ export function useLogout() {
       queryClient.setQueryData(["user", "me"], null);
       queryClient.removeQueries({ queryKey: ["account"] });
       void queryClient.invalidateQueries({ queryKey: ["user"] });
-      toast.success("تم تسجيل الخروج");
+      let lang = "ar";
+      try {
+        lang = localStorage.getItem("lang") === "en" ? "en" : "ar";
+      } catch {}
+      toast.success(lang === "ar" ? "تم تسجيل الخروج" : "Signed out");
     },
   });
 }
@@ -190,6 +195,7 @@ export function useUpdateProfile() {
       email?: string;
       current_password?: string;
       new_password?: string;
+      avatar_url?: string;
       successMessage?: string;
     }) => {
       const { successMessage: _successMessage, ...body } = input;
@@ -203,7 +209,12 @@ export function useUpdateProfile() {
     onSuccess: (_data, variables) => {
       void queryClient.invalidateQueries({ queryKey: ["user"] });
       void queryClient.invalidateQueries({ queryKey: ["account"] });
-      toast.success(variables.successMessage ?? "تم حفظ البيانات");
+      toast.success(
+        variables.successMessage ??
+          (typeof window !== "undefined" && localStorage.getItem("lang") === "en"
+            ? "Profile saved"
+            : "تم حفظ البيانات")
+      );
     },
   });
 }

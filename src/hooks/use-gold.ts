@@ -86,29 +86,50 @@ export function useGoldPrices() {
   });
 }
 
+export interface RefreshResult {
+  ok: boolean;
+  stale: boolean;
+  updated: boolean;
+  lastUpdate: string | null;
+  error?: string;
+}
+
+/**
+ * Asks the public prices endpoint for fresh data.
+ *
+ * `/api/prices` kicks off the upstream fetch in the background, so this waits a
+ * moment and reads again. It reports what actually happened (new timestamp,
+ * still stale, or failed) instead of assuming the refresh succeeded. The
+ * restricted `/api/fetch-prices` route is intentionally not called from here:
+ * in production it only accepts the cron secret or an authenticated admin.
+ */
 export function useRefreshLivePrices() {
   const queryClient = useQueryClient();
-  return useCallback(async () => {
+  return useCallback(async (): Promise<RefreshResult> => {
+    const before = queryClient.getQueryData<PricesApiResponse>(["prices"]);
     try {
-      await queryClient.refetchQueries({ queryKey: ["prices"], exact: true });
-      try {
-        await api.get("/fetch-prices", { params: { t: Date.now() } });
-      } catch (fetchError) {
-        console.error("[refreshLivePrices] External refresh failed:", {
-          message: (fetchError as Error).message,
-          timestamp: new Date().toISOString(),
-        });
-      }
-      await queryClient.refetchQueries({
-        queryKey: ["prices"],
-        exact: true,
-        type: "active",
-      });
+      await queryClient.refetchQueries({ queryKey: ["prices"], exact: true, type: "active" });
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      await queryClient.refetchQueries({ queryKey: ["prices"], exact: true, type: "active" });
+      const after = queryClient.getQueryData<PricesApiResponse>(["prices"]);
+      return {
+        ok: Boolean(after),
+        stale: after?.stale !== false,
+        updated: Boolean(after?.lastUpdate && after.lastUpdate !== before?.lastUpdate),
+        lastUpdate: after?.lastUpdate ?? null,
+      };
     } catch (error) {
       console.error("[refreshLivePrices] Failed to refresh prices:", {
         message: (error as Error).message,
         timestamp: new Date().toISOString(),
       });
+      return {
+        ok: false,
+        stale: true,
+        updated: false,
+        lastUpdate: before?.lastUpdate ?? null,
+        error: (error as Error).message,
+      };
     }
   }, [queryClient]);
 }

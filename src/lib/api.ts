@@ -11,6 +11,18 @@ export function onSessionExpired(handler: () => void) {
   navigateToLogin = handler;
 }
 
+// Only admin requests should be able to clear the admin token and bounce the
+// visitor to the admin login. Public/member endpoints (prices, notifications,
+// suggestions, community, ...) also use this client and may legitimately
+// return 401 for guests; redirecting those to /admin/login would be wrong.
+function isAdminSessionRequest(url?: string) {
+  if (!url) return false;
+  const path = url.split("?")[0];
+  if (!path.startsWith("/admin")) return false;
+  // A failed login must stay on the login form and show its own error.
+  return path !== "/admin/login" && path !== "/admin/login/mfa";
+}
+
 const api = axios.create({
   baseURL: "/api",
   headers: {
@@ -40,7 +52,7 @@ api.interceptors.response.use(
         message: error.message,
         timestamp: new Date().toISOString(),
       });
-      if (error.response.status === 401) {
+      if (error.response.status === 401 && isAdminSessionRequest(error.config?.url)) {
         if (typeof window !== "undefined") {
           localStorage.removeItem("admin_token");
           // `navigateToLogin` is registered by the admin shell. The

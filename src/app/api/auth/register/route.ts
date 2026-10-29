@@ -1,4 +1,4 @@
-﻿import { NextRequest, NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import {
   checkDurableRateLimit,
   getClientIp,
@@ -90,7 +90,7 @@ export async function POST(request: NextRequest) {
     );
     try {
       const { notifyWelcomeRegistered } = await import("@/lib/notifications-dual");
-      const lang = (result.user as any)?.lang === "en" ? "en" : "ar";
+      const lang = (result.user as { lang?: string })?.lang === "en" ? "en" : "ar";
       await notifyWelcomeRegistered(result.user.id, lang);
     } catch {}
     await resetDurableRateLimit(`user-register:${ip}`, `user-register-fail-ip:${ip}`);

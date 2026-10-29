@@ -7,7 +7,9 @@ export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "مقارنة الأسعار | Compare Prices",
-  description: "مقارنة أسعار الذهب عبر الفترات الزمنية المختلفة",
+  description:
+    "قارن العيارات والعملات ومنتجات المصنعين عبر 24 ساعة و7 و30 و90 يوماً وسنة، بالقيمة أو نسبة التغيير أو المؤشر، بناءً على أسعار مسجلة فعلياً.",
+  alternates: { canonical: "/compare" },
 };
 
 export default async function ComparePage() {

@@ -1,6 +1,14 @@
 import { getDb, ensureInitialized } from "./db";
 
 export type NotificationType = "new" | "update" | "warning" | "general";
+export type NotificationAudience = "all" | "members" | "guests";
+export type NotificationDeliveryStatus =
+  | "not_requested"
+  | "queued"
+  | "sent"
+  | "partial"
+  | "failed"
+  | "no_subscribers";
 
 export interface Notification {
   id: number;
@@ -13,6 +21,13 @@ export interface Notification {
   published_at: string | null;
   created_at: string;
   updated_at: string;
+  audience: NotificationAudience;
+  send_push: number;
+  push_sent: number;
+  push_failed: number;
+  delivery_status: NotificationDeliveryStatus;
+  delivered_at: string | null;
+  created_by: string;
 }
 
 export interface PublicNotification {
@@ -41,6 +56,13 @@ function rowToNotification(row: Record<string, unknown>): Notification {
     published_at: row.published_at ? String(row.published_at) : null,
     created_at: String(row.created_at ?? ""),
     updated_at: String(row.updated_at ?? ""),
+    audience: (String(row.audience ?? "all") as NotificationAudience) || "all",
+    send_push: Number(row.send_push ?? 0),
+    push_sent: Number(row.push_sent ?? 0),
+    push_failed: Number(row.push_failed ?? 0),
+    delivery_status: (String(row.delivery_status ?? "not_requested") as NotificationDeliveryStatus) || "not_requested",
+    delivered_at: row.delivered_at ? String(row.delivered_at) : null,
+    created_by: String(row.created_by ?? ""),
   };
 }
 
@@ -60,14 +82,20 @@ export async function createNotification(input: {
   body_en: string;
   type: NotificationType;
   is_published: boolean;
+  audience?: NotificationAudience;
+  send_push?: boolean;
+  created_by?: string;
 }): Promise<Notification> {
   await ensureInitialized();
   const db = getDb();
   const ts = now();
   const publishedAt = input.is_published ? ts : null;
+  const deliveryStatus: NotificationDeliveryStatus = input.send_push ? "queued" : "not_requested";
   const res = await db.execute(
-    `INSERT INTO notifications (title_ar, title_en, body_ar, body_en, type, is_published, published_at, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO notifications
+       (title_ar, title_en, body_ar, body_en, type, is_published, published_at,
+        audience, send_push, delivery_status, created_by, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.title_ar,
       input.title_en,
@@ -76,6 +104,10 @@ export async function createNotification(input: {
       input.type,
       input.is_published ? 1 : 0,
       publishedAt,
+      input.audience ?? "all",
+      input.send_push ? 1 : 0,
+      deliveryStatus,
+      input.created_by ?? "",
       ts,
       ts,
     ]
@@ -83,6 +115,29 @@ export async function createNotification(input: {
   const id = Number(res.lastInsertRowid);
   const all = await listAllNotifications();
   return all.find((n) => n.id === id)!;
+}
+
+/** Records the real outcome of the push attempt next to the stored row. */
+export async function recordNotificationDelivery(
+  id: number,
+  result: { sent: number; failed: number }
+): Promise<void> {
+  await ensureInitialized();
+  const db = getDb();
+  const status: NotificationDeliveryStatus =
+    result.sent > 0 && result.failed > 0
+      ? "partial"
+      : result.sent > 0
+        ? "sent"
+        : result.failed > 0
+          ? "failed"
+          : "no_subscribers";
+  await db.execute(
+    `UPDATE notifications
+     SET push_sent = ?, push_failed = ?, delivery_status = ?, delivered_at = ?, updated_at = ?
+     WHERE id = ?`,
+    [result.sent, result.failed, status, result.sent > 0 ? now() : null, now(), id]
+  );
 }
 
 export async function updateNotification(
@@ -94,6 +149,7 @@ export async function updateNotification(
     body_en: string;
     type: NotificationType;
     is_published: boolean;
+    audience: NotificationAudience;
   }>
 ): Promise<Notification | null> {
   await ensureInitialized();
@@ -120,6 +176,10 @@ export async function updateNotification(
   if (input.type !== undefined) {
     sets.push("type = ?");
     args.push(input.type);
+  }
+  if (input.audience !== undefined) {
+    sets.push("audience = ?");
+    args.push(input.audience);
   }
   if (input.is_published !== undefined) {
     sets.push("is_published = ?");
@@ -159,17 +219,20 @@ export function getReaderKey(opts: { userId?: number | null; anonId?: string | n
 
 export async function listPublishedNotifications(
   readerKey: string,
-  lang: "ar" | "en"
+  lang: "ar" | "en",
+  options: { signedIn?: boolean } = {}
 ): Promise<{ notifications: PublicNotification[]; unreadCount: number }> {
   await ensureInitialized();
   const db = getDb();
+  const allowedAudience = options.signedIn ? ["all", "members"] : ["all", "guests"];
   const res = await db.execute(
     `SELECT n.id, n.title_ar, n.title_en, n.body_ar, n.body_en, n.type, n.created_at, n.published_at,
             (SELECT 1 FROM user_notification_reads r WHERE r.notification_id = n.id AND r.reader_key = ? LIMIT 1) AS read_flag
      FROM notifications n
      WHERE n.is_published = 1
+       AND n.audience IN (${allowedAudience.map(() => "?").join(", ")})
      ORDER BY COALESCE(n.published_at, n.created_at) DESC, n.id DESC`,
-    [readerKey]
+    [readerKey, ...allowedAudience]
   );
   const notifications: PublicNotification[] = (res.rows as Record<string, unknown>[]).map((row) => {
     const read = Number(row.read_flag ?? 0) === 1;

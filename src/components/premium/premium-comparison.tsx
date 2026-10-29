@@ -13,14 +13,22 @@ interface Props {
   prices: Record<string, { buy: number; sell: number }>;
 }
 
+interface MetalsData {
+  goldPerOzUsd?: number;
+  usdEgp?: number;
+  updated_at?: string;
+  source?: string;
+  [key: string]: unknown;
+}
+
 export default function PremiumComparison({ prices }: Props) {
   const { lang, t } = useLanguage();
   const isAr = lang === "ar";
 
-  const { data } = useQuery<{ metals: any; localUpdated?: string }>({
+  const { data } = useQuery<{ metals: MetalsData; localUpdated?: string }>({
     queryKey: ["international-metals"],
     queryFn: async () => {
-      const res = await api.get("/api/market/international");
+      const res = await api.get("/market/international");
       return res.data;
     },
     refetchInterval: 120000,
@@ -35,7 +43,6 @@ export default function PremiumComparison({ prices }: Props) {
     const intlPerGramUsd = goldPerOzUsd / TROY_OZ_GRAMS;
     const intlPerGramEgpPure = intlPerGramUsd * usdEgp;
     const local24Sell = prices["24K"]?.sell || 0;
-    const local24Buy = prices["24K"]?.buy || 0;
     const localSellComparable = local24Sell; // 24K pure
     const premiumEgp = localSellComparable - intlPerGramEgpPure;
     const premiumPct = intlPerGramEgpPure > 0 ? (premiumEgp / intlPerGramEgpPure) * 100 : 0;

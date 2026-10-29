@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { Bell } from "lucide-react";
-import { useQuery } from "@tanstack/react-query";
+import { useRouter } from "next/navigation";
+import { Bell, ChevronRight } from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useLanguage } from "@/contexts/language-context";
@@ -19,6 +20,28 @@ interface PublicNotification {
   created_at: string;
   published_at: string | null;
   read: boolean;
+}
+
+interface UserNotification {
+  id: number;
+  type: string;
+  title: string;
+  body: string;
+  url: string;
+  read_at: string | null;
+  created_at: string;
+}
+
+interface MergedNotification {
+  key: string;
+  source: "broadcast" | "user";
+  id: number;
+  title: string;
+  body: string;
+  type: NotificationType;
+  created_at: string;
+  read: boolean;
+  url?: string;
 }
 
 const TYPE_DOT: Record<NotificationType, string> = {
@@ -42,48 +65,112 @@ function getAnonId() {
   }
 }
 
+function asType(value: string): NotificationType {
+  return value === "new" || value === "update" || value === "warning" ? value : "general";
+}
+
 export function NotificationBell() {
   const { lang } = useLanguage();
+  const router = useRouter();
+  const queryClient = useQueryClient();
   const isAr = lang === "ar";
   const [open, setOpen] = useState(false);
   const [anonId, setAnonId] = useState<string | null>(null);
 
   useEffect(() => {
-    setAnonId(getAnonId());
+    const id = getAnonId();
+    if (id) {
+      const timer = setTimeout(() => setAnonId(id), 0);
+      return () => clearTimeout(timer);
+    }
   }, []);
 
-  const queryKey = useMemo(() => ["notifications", lang, anonId], [lang, anonId]);
+  const publicKey = useMemo(() => ["notifications", "public", lang, anonId], [lang, anonId]);
 
-  const { data, refetch } = useQuery<{ notifications: PublicNotification[]; unreadCount: number }>({
-    queryKey,
+  const publicQuery = useQuery<{ notifications: PublicNotification[]; unreadCount: number }>({
+    queryKey: publicKey,
     queryFn: async () => {
-      const res = await api.get("/api/notifications", { params: { lang, anonId } });
+      const res = await api.get("/notifications", { params: { lang, anonId } });
       return res.data;
     },
     enabled: true,
     refetchInterval: 60000,
   });
 
-  const unread = data?.unreadCount ?? 0;
-  const items = data?.notifications ?? [];
+  const userQuery = useQuery<{ items: UserNotification[]; unread: number }>({
+    queryKey: ["notifications", "user", lang],
+    queryFn: async () => {
+      const res = await api.get("/user/notifications", { params: { lang } });
+      return res.data;
+    },
+    refetchInterval: 60000,
+    retry: false,
+  });
+
+  const items = useMemo<MergedNotification[]>(() => {
+    const broadcasts: MergedNotification[] = (publicQuery.data?.notifications ?? []).map((n) => ({
+      key: `b:${n.id}`,
+      source: "broadcast",
+      id: n.id,
+      title: n.title,
+      body: n.body,
+      type: n.type,
+      created_at: n.published_at ?? n.created_at,
+      read: n.read,
+    }));
+    const personal: MergedNotification[] = (userQuery.data?.items ?? []).map((n) => ({
+      key: `u:${n.id}`,
+      source: "user",
+      id: n.id,
+      title: n.title,
+      body: n.body,
+      type: asType(n.type),
+      created_at: n.created_at,
+      read: Boolean(n.read_at),
+      url: n.url,
+    }));
+    return [...broadcasts, ...personal].sort(
+      (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+    );
+  }, [publicQuery.data, userQuery.data]);
+
+  const unread = items.filter((item) => !item.read).length;
+
+  const refresh = async () => {
+    await Promise.allSettled([publicQuery.refetch(), userQuery.refetch()]);
+    await queryClient.invalidateQueries({ queryKey: ["notifications"] });
+  };
 
   const markAll = async () => {
     try {
-      await api.post("/api/notifications", { lang, anonId, action: "readAll" });
-      await refetch();
+      await Promise.allSettled([
+        api.post("/notifications", { lang, anonId, action: "readAll" }),
+        api.patch("/user/notifications", { all: true }),
+      ]);
+      await refresh();
     } catch {
-      // ignore
+      // The next poll retries; the UI does not pretend the call succeeded.
     }
   };
 
-  const markOne = async (id: number) => {
+  const openOne = async (item: MergedNotification) => {
     try {
-      await api.post("/api/notifications", { lang, anonId, action: "read", notificationId: id });
-      await refetch();
+      if (item.source === "broadcast") {
+        await api.post("/notifications", { lang, anonId, action: "read", notificationId: item.id });
+      } else {
+        await api.patch("/user/notifications", { id: item.id });
+      }
+      await refresh();
     } catch {
-      // ignore
+      // Ignore read-state errors; navigation below still works.
+    }
+    if (item.url && item.url !== "/") {
+      setOpen(false);
+      router.push(item.url);
     }
   };
+
+  const empty = items.length === 0;
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>
@@ -119,7 +206,11 @@ export function NotificationBell() {
           </SheetTitle>
         </SheetHeader>
         <div className="flex-1 overflow-y-auto p-4">
-          {items.length === 0 ? (
+          {publicQuery.isLoading && userQuery.isLoading ? (
+            <div className="mt-10 flex justify-center">
+              <div className="size-6 animate-spin rounded-full border-2 border-border border-t-gold" />
+            </div>
+          ) : empty ? (
             <div className="mt-10 text-center text-sm text-muted-foreground">
               {isAr ? "لا توجد إشعارات" : "No notifications"}
             </div>
@@ -127,8 +218,8 @@ export function NotificationBell() {
             <div className="space-y-3">
               {items.map((n) => (
                 <button
-                  key={n.id}
-                  onClick={() => markOne(n.id)}
+                  key={n.key}
+                  onClick={() => openOne(n)}
                   className={cn(
                     "w-full rounded-lg border p-3 text-start transition-colors",
                     n.read
@@ -141,10 +232,11 @@ export function NotificationBell() {
                     <div className="flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className={cn("font-medium", n.read && "text-muted-foreground")}>{n.title}</p>
-                        {!n.read && <span className="size-2 rounded-full bg-gold" />}
+                        {!n.read && <span className="size-2 shrink-0 rounded-full bg-gold" />}
                       </div>
                       {n.body && <p className="text-sm text-muted-foreground whitespace-pre-wrap">{n.body}</p>}
                     </div>
+                    {n.url && n.url !== "/" && <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground" />}
                   </div>
                 </button>
               ))}

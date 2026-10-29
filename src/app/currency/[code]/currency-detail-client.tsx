@@ -18,6 +18,7 @@ import { ArrowLeft, RefreshCw, AlertTriangle, Globe } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
+import { SaveItemButton } from "@/components/account/SaveItemButton"
 import { useLanguage } from "@/contexts/language-context"
 import { CURRENCIES } from "@/types"
 
@@ -239,10 +240,21 @@ const fetchLive = useCallback(async () => {
               </div>
             </div>
           </div>
-          <Button variant="outline" size="sm" onClick={reload} disabled={isLoading}>
-            <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />
-            {t("common.refresh")}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <SaveItemButton
+              item={{
+                item_type: "currency",
+                item_key: entry.code,
+                label_ar: entry.name_ar,
+                label_en: entry.name_en,
+                href: `/currency/${entry.code}`,
+              }}
+            />
+            <Button variant="outline" size="sm" onClick={reload} disabled={isLoading}>
+              <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />
+              {t("common.refresh")}
+            </Button>
+          </div>
         </div>
 
         {error && !isLoading ? (

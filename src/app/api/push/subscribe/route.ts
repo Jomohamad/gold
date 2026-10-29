@@ -14,12 +14,26 @@ function validEndpoint(e: unknown) {
   }
 }
 
+interface PushSubscriptionPayload {
+  subscription?: {
+    endpoint?: string;
+    keys?: {
+      p256dh?: string;
+      auth?: string;
+    };
+  };
+}
+
+interface PushDeletePayload {
+  endpoint?: string;
+}
+
 export async function POST(req: Request) {
   try {
     const user = await getCurrentUser();
-    if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-    const body = await req.json();
-    const sub = (body as any)?.subscription;
+    const userId = user?.id ?? 0;
+    const body = (await req.json()) as PushSubscriptionPayload | null;
+    const sub = body?.subscription;
     if (!sub?.endpoint || !sub?.keys?.p256dh || !sub?.keys?.auth) {
       return NextResponse.json({ error: "invalid" }, { status: 400 });
     }
@@ -30,10 +44,10 @@ export async function POST(req: Request) {
     await db.execute(
       `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent, updated_at) VALUES (?,?,?,?,?,datetime('now'))
        ON CONFLICT(endpoint) DO UPDATE SET user_id=excluded.user_id, p256dh=excluded.p256dh, auth=excluded.auth, user_agent=excluded.user_agent, enabled=1, updated_at=datetime('now')`,
-      [user.id, sub.endpoint, sub.keys.p256dh, sub.keys.auth, ua]
+      [userId, sub.endpoint, sub.keys.p256dh, sub.keys.auth, ua]
     );
     return NextResponse.json({ ok: true });
-  } catch (e) {
+  } catch {
     return NextResponse.json({ ok: false }, { status: 500 });
   }
 }
@@ -41,16 +55,16 @@ export async function POST(req: Request) {
 export async function DELETE(req: Request) {
   try {
     const user = await getCurrentUser();
-    if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-    const body = await req.json().catch(() => ({}));
-    const endpoint = (body as any)?.endpoint;
+    const userId = user?.id ?? 0;
+    const body = ((await req.json().catch(() => ({}))) as PushDeletePayload) || {};
+    const endpoint = body.endpoint;
     if (typeof endpoint === "string") {
       await ensureInitialized();
       const db = getDb();
-      await db.execute("DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?", [endpoint, user.id]);
+      await db.execute("DELETE FROM push_subscriptions WHERE endpoint = ? AND (user_id = ? OR user_id = 0)", [endpoint, userId]);
     }
     return NextResponse.json({ ok: true });
-  } catch (e) {
+  } catch {
     return NextResponse.json({ ok: false }, { status: 500 });
   }
 }

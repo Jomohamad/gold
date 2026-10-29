@@ -3,6 +3,7 @@
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { TrendingUp, TrendingDown, Coins, RefreshCw, AlertTriangle } from "lucide-react"
+import toast from "react-hot-toast"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { useGoldPrices, useRefreshLivePrices } from "@/hooks/use-gold"
@@ -25,6 +26,24 @@ export default function Home() {
   const showPrices = (s?.home_show_prices ?? "1") !== "0"
   const showQuickTools = (s?.home_show_quick_tools ?? "1") !== "0"
   const showInfoSections = (s?.home_show_info_sections ?? "1") !== "0"
+
+  const handleRefresh = async () => {
+    const result = await refreshLivePrices()
+    if (!result.ok) {
+      toast.error(lang === "ar" ? "تعذر تحديث الأسعار" : "Could not refresh prices")
+    } else if (result.updated && !result.stale) {
+      toast.success(lang === "ar" ? "تم تحديث الأسعار" : "Prices updated")
+    } else if (result.stale) {
+      toast(
+        lang === "ar"
+          ? "لا توجد أسعار أحدث الآن — نعرض آخر أسعار محفوظة."
+          : "No newer prices right now — showing the last stored prices.",
+        { icon: "⏳" }
+      )
+    } else {
+      toast(lang === "ar" ? "الأسعار محدثة بالفعل" : "Prices are already up to date", { icon: "✓" })
+    }
+  }
 
   return (
     <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
@@ -55,7 +74,7 @@ export default function Home() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => refreshLivePrices()}
+                onClick={() => handleRefresh()}
               >
                 <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
                 {t("common.refresh")}
@@ -71,7 +90,7 @@ export default function Home() {
               <p className="text-sm text-muted-foreground text-center max-w-md">
                 {t("home.loadErrorDesc")}
               </p>
-              <Button variant="outline" size="sm" className="mt-4" onClick={() => refreshLivePrices()}>
+              <Button variant="outline" size="sm" className="mt-4" onClick={() => handleRefresh()}>
                 <RefreshCw className="size-4" />
                 {t("common.retry")}
               </Button>
@@ -99,7 +118,7 @@ export default function Home() {
             <CardContent className="flex flex-col items-center justify-center py-16">
               <Coins className="size-12 text-muted-foreground/40 mb-4" />
               <p className="text-muted-foreground">{t("home.noPrices")}</p>
-              <Button variant="outline" size="sm" className="mt-4" onClick={() => refreshLivePrices()}>
+              <Button variant="outline" size="sm" className="mt-4" onClick={() => handleRefresh()}>
                 <RefreshCw className="size-4" />
                 {t("common.refresh")}
               </Button>

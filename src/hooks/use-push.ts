@@ -21,10 +21,14 @@ export function usePush() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    setSupported("serviceWorker" in navigator && "PushManager" in window && "Notification" in window);
-    if ("Notification" in window) {
-      setPermission(Notification.permission);
-    }
+    const isSupp = "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+    const timer = setTimeout(() => {
+      setSupported(isSupp);
+      if ("Notification" in window) {
+        setPermission(Notification.permission);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
   }, []);
 
   const register = useCallback(async () => {
@@ -55,7 +59,7 @@ export function usePush() {
       setPermission("granted");
       setLoading(false);
       return true;
-    } catch (e) {
+    } catch {
       setLoading(false);
       return false;
     }
@@ -77,7 +81,7 @@ export function usePush() {
       setSubscribed(false);
       setLoading(false);
       return true;
-    } catch (e) {
+    } catch {
       setLoading(false);
       return false;
     }

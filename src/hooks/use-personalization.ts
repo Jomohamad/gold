@@ -1,0 +1,306 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import { useLanguage } from "@/contexts/language-context";
+import { useCurrentUser } from "@/hooks/use-user";
+import type { SavedItem, SavedItemInput, SavedItemType } from "@/lib/user-saved-items";
+import type { UserPreferences, UserPreferencesPatch } from "@/lib/user-preferences";
+
+const GUEST_SAVED_KEY = "egold_saved_items_v1";
+
+function readGuestItems(): SavedItemInput[] {
+  if (typeof window === "undefined") return [];
+  try {
+    const raw = localStorage.getItem(GUEST_SAVED_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (item): item is SavedItemInput =>
+        Boolean(item) &&
+        typeof item.item_type === "string" &&
+        typeof item.item_key === "string" &&
+        typeof item.href === "string"
+    );
+  } catch {
+    return [];
+  }
+}
+
+function writeGuestItems(items: SavedItemInput[]) {
+  if (typeof window === "undefined") return;
+  try {
+    localStorage.setItem(GUEST_SAVED_KEY, JSON.stringify(items.slice(0, 200)));
+  } catch {
+    // Storage can be full or blocked; the in-memory state still works.
+  }
+}
+
+async function jsonOrThrow(response: Response) {
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error((data as { error?: string }).error ?? "Request failed");
+  }
+  return data;
+}
+
+function guestToSavedItem(item: SavedItemInput, index: number): SavedItem {
+  return {
+    id: -(index + 1),
+    item_type: item.item_type,
+    item_key: item.item_key,
+    label_ar: item.label_ar ?? "",
+    label_en: item.label_en ?? "",
+    href: item.href,
+    pinned: Boolean(item.pinned),
+    sort_order: item.sort_order ?? 0,
+    created_at: "",
+    updated_at: "",
+  };
+}
+
+function sortSaved(items: SavedItem[]): SavedItem[] {
+  return [...items].sort((a, b) => {
+    if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
+    if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
+    return a.created_at < b.created_at ? 1 : -1;
+  });
+}
+
+/**
+ * Favourites and pins for signed-in members and guests.
+ *
+ * Guests write to localStorage; members read and write the database. On the
+ * first render after sign-in the guest list is merged into the account once,
+ * additively, and only removed from localStorage after the server confirms it.
+ */
+export function useSavedItems() {
+  const { lang } = useLanguage();
+  const { data: user } = useCurrentUser();
+  const queryClient = useQueryClient();
+  const [guestItems, setGuestItems] = useState<SavedItemInput[]>([]);
+  const [guestReady, setGuestReady] = useState(false);
+  const mergeStarted = useRef(false);
+
+  useEffect(() => {
+    const id = setTimeout(() => {
+      setGuestItems(readGuestItems());
+      setGuestReady(true);
+    }, 0);
+    return () => clearTimeout(id);
+  }, []);
+
+  const signedIn = Boolean(user);
+  const queryKey = useMemo(() => ["saved-items", user?.id ?? "guest"], [user?.id]);
+
+  const { data: serverItems = [], isLoading } = useQuery<SavedItem[]>({
+    queryKey,
+    enabled: signedIn,
+    queryFn: async () => {
+      const response = await fetch("/api/account/saved-items", { cache: "no-store" });
+      const data = await jsonOrThrow(response);
+      return (data as { items: SavedItem[] }).items ?? [];
+    },
+  });
+
+  // One-way, once-per-session merge of local favourites into the account.
+  useEffect(() => {
+    if (!signedIn || !guestReady || mergeStarted.current) return;
+    if (guestItems.length === 0) return;
+    mergeStarted.current = true;
+    const local = guestItems;
+    void (async () => {
+      try {
+        const response = await fetch("/api/account/saved-items/merge", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: local }),
+        });
+        const data = await jsonOrThrow(response);
+        writeGuestItems([]);
+        setGuestItems([]);
+        queryClient.setQueryData(queryKey, (data as { items: SavedItem[] }).items ?? []);
+        if (local.length > 0) {
+          toast.success(
+            lang === "ar"
+              ? `تم دمج ${local.length} من المفضلة في حسابك`
+              : `Merged ${local.length} saved item(s) into your account`
+          );
+        }
+      } catch {
+        // Keep the local list when the merge fails; the next sign-in retries.
+        mergeStarted.current = false;
+      }
+    })();
+  }, [signedIn, guestReady, guestItems, queryKey, queryClient, lang]);
+
+  const items = useMemo(() => {
+    if (signedIn) return sortSaved(serverItems);
+    return sortSaved(guestItems.map(guestToSavedItem));
+  }, [signedIn, serverItems, guestItems]);
+
+  const savedKeys = useMemo(
+    () => new Set(items.map((item) => `${item.item_type}:${item.item_key}`)),
+    [items]
+  );
+
+  const isSaved = useCallback(
+    (itemType: SavedItemType, itemKey: string) => savedKeys.has(`${itemType}:${itemKey}`),
+    [savedKeys]
+  );
+
+  const add = useCallback(
+    async (input: SavedItemInput) => {
+      if (signedIn) {
+        const response = await fetch("/api/account/saved-items", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(input),
+        });
+        const data = await jsonOrThrow(response);
+        queryClient.setQueryData(queryKey, (data as { items: SavedItem[] }).items ?? []);
+      } else {
+        setGuestItems((prev) => {
+          const next = prev.filter(
+            (item) => !(item.item_type === input.item_type && item.item_key === input.item_key)
+          );
+          const updated = [{ ...input, pinned: Boolean(input.pinned) }, ...next];
+          writeGuestItems(updated);
+          return updated;
+        });
+      }
+      toast.success(lang === "ar" ? "أُضيف إلى المفضلة" : "Added to favourites");
+    },
+    [signedIn, queryKey, queryClient, lang]
+  );
+
+  const remove = useCallback(
+    async (itemType: SavedItemType, itemKey: string) => {
+      if (signedIn) {
+        const response = await fetch("/api/account/saved-items", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ item_type: itemType, item_key: itemKey }),
+        });
+        const data = await jsonOrThrow(response);
+        queryClient.setQueryData(queryKey, (data as { items: SavedItem[] }).items ?? []);
+      } else {
+        setGuestItems((prev) => {
+          const updated = prev.filter(
+            (item) => !(item.item_type === itemType && item.item_key === itemKey)
+          );
+          writeGuestItems(updated);
+          return updated;
+        });
+      }
+      toast.success(lang === "ar" ? "أُزيل من المفضلة" : "Removed from favourites");
+    },
+    [signedIn, queryKey, queryClient, lang]
+  );
+
+  const toggle = useCallback(
+    async (input: SavedItemInput) => {
+      if (isSaved(input.item_type, input.item_key)) {
+        await remove(input.item_type, input.item_key);
+      } else {
+        await add(input);
+      }
+    },
+    [isSaved, add, remove]
+  );
+
+  const setPinned = useCallback(
+    async (itemType: SavedItemType, itemKey: string, pinned: boolean) => {
+      if (signedIn) {
+        const response = await fetch("/api/account/saved-items", {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ item_type: itemType, item_key: itemKey, pinned }),
+        });
+        const data = await jsonOrThrow(response);
+        queryClient.setQueryData(queryKey, (data as { items: SavedItem[] }).items ?? []);
+      } else {
+        setGuestItems((prev) => {
+          const updated = prev.map((item) =>
+            item.item_type === itemType && item.item_key === itemKey ? { ...item, pinned } : item
+          );
+          writeGuestItems(updated);
+          return updated;
+        });
+      }
+    },
+    [signedIn, queryKey, queryClient]
+  );
+
+  const pinned = useMemo(() => items.filter((item) => item.pinned), [items]);
+  const favourites = useMemo(() => items.filter((item) => !item.pinned), [items]);
+
+  return {
+    items,
+    pinned,
+    favourites,
+    isSaved,
+    add,
+    remove,
+    toggle,
+    setPinned,
+    isLoading: signedIn ? isLoading : !guestReady,
+    signedIn,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Preferences                                                                */
+/* -------------------------------------------------------------------------- */
+
+const DEFAULT_PREFERENCES: UserPreferences = {
+  language: "",
+  theme: "",
+  notification_push: true,
+  notification_in_app: true,
+  notification_price_alerts: true,
+  privacy_show_activity: true,
+  privacy_show_profile: true,
+  updated_at: null,
+};
+
+export function usePreferences(enabled = true) {
+  const queryClient = useQueryClient();
+  const { data: user } = useCurrentUser();
+  const signedIn = Boolean(user) && enabled;
+
+  const query = useQuery<UserPreferences>({
+    queryKey: ["user-preferences", user?.id ?? "guest"],
+    enabled: signedIn,
+    queryFn: async () => {
+      const response = await fetch("/api/account/preferences", { cache: "no-store" });
+      const data = await jsonOrThrow(response);
+      return (data as { preferences: UserPreferences }).preferences;
+    },
+  });
+
+  const mutation = useMutation({
+    mutationFn: async (patch: UserPreferencesPatch) => {
+      const response = await fetch("/api/account/preferences", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const data = await jsonOrThrow(response);
+      return (data as { preferences: UserPreferences }).preferences;
+    },
+    onSuccess: (preferences) => {
+      queryClient.setQueryData(["user-preferences", user?.id ?? "guest"], preferences);
+    },
+  });
+
+  return {
+    preferences: query.data ?? DEFAULT_PREFERENCES,
+    isLoading: signedIn ? query.isLoading : false,
+    signedIn,
+    update: mutation.mutateAsync,
+    isSaving: mutation.isPending,
+  };
+}

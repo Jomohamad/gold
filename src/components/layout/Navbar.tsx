@@ -11,7 +11,6 @@ import {
   Calculator,
   Newspaper,
   GitCompareArrows,
-  Search,
   Store,
   Menu,
   Globe,
@@ -24,6 +23,8 @@ import {
   Factory,
 } from "lucide-react"
 import { NotificationBell } from "@/components/notifications/notification-bell"
+import { AccountMenu } from "@/components/layout/account-menu"
+import { SiteSearch } from "@/components/search/site-search"
 import { pageEnabled } from "@/lib/pages"
 import { Button } from "@/components/ui/button"
 import {
@@ -35,11 +36,10 @@ import {
   SheetClose,
 } from "@/components/ui/sheet"
 import { cn } from "@/lib/utils"
+import { THEME_EVENT, THEME_KEY, type ThemeName } from "@/lib/theme"
 import { useLanguage } from "@/contexts/language-context"
 import { useGoldPrices } from "@/hooks/use-gold"
 import { useCurrentUser, useLogout } from "@/hooks/use-user"
-
-const THEME_KEY = "theme"
 
 const navLinks = [
   { href: "/", key: "nav.home", icon: Home, slug: "home" },
@@ -50,7 +50,6 @@ const navLinks = [
   { href: "/compare", key: "nav.compare", icon: GitCompareArrows, slug: "compare" },
   { href: "/currency", key: "nav.currency", icon: Globe, slug: "currency" },
   { href: "/store", key: "nav.store", icon: Store, slug: "store" },
-  { href: "/search", key: "nav.search", icon: Search, slug: "search" },
 ]
 
 export function Navbar() {
@@ -92,6 +91,17 @@ export function Navbar() {
     setDark(isDark)
     document.documentElement.classList.toggle("dark", isDark)
   }, [defaultTheme])
+
+  useEffect(() => {
+    const onThemeChange = (event: Event) => {
+      const theme = (event as CustomEvent<ThemeName>).detail
+      if (theme !== "light" && theme !== "dark") return
+      storedThemeRef.current = theme
+      setDark(theme === "dark")
+    }
+    window.addEventListener(THEME_EVENT, onThemeChange)
+    return () => window.removeEventListener(THEME_EVENT, onThemeChange)
+  }, [])
 
   const toggleTheme = () => {
     const next = !dark
@@ -159,56 +169,11 @@ export function Navbar() {
         </div>
 
         <div className="flex items-center gap-2">
-          {/* Accounts are optional: the button is only a shortcut to the member
+          <SiteSearch />
+
+          {/* Accounts are optional: the control is only a shortcut to the member
               area and never gates the public pages. */}
-          {accountUser ? (
-            <>
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                className="hidden text-muted-foreground hover:text-gold md:inline-flex"
-                aria-label={lang === "ar" ? "محفظتي" : "My portfolio"}
-                title={lang === "ar" ? "محفظتي" : "My portfolio"}
-                render={
-                  <Link href="/portfolio">
-                    <Wallet className="size-4" />
-                  </Link>
-                }
-              />
-              <Button
-                variant="ghost"
-                size="sm"
-                className="hidden gap-1.5 text-muted-foreground hover:text-gold md:inline-flex"
-                render={
-                  <Link href="/account">
-                    <User className="size-4" />
-                    {accountUser.name}
-                  </Link>
-                }
-              />
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={() => logout.mutate()}
-                aria-label={lang === "ar" ? "تسجيل الخروج" : "Sign out"}
-                title={lang === "ar" ? "تسجيل الخروج" : "Sign out"}
-                className="text-muted-foreground hover:text-gold"
-              >
-                <LogOut className="size-4" />
-              </Button>
-            </>
-          ) : (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              aria-label={lang === "ar" ? "تسجيل الدخول" : "Sign in"}
-              title={lang === "ar" ? "تسجيل الدخول" : "Sign in"}
-              className="text-muted-foreground hover:text-gold"
-              render={<Link href="/login" />}
-            >
-              <User className="size-4" />
-            </Button>
-          )}
+          <AccountMenu user={accountUser ?? null} />
 
           <NotificationBell />
 

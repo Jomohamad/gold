@@ -22,6 +22,31 @@ export const dynamic = "force-dynamic";
 
 const WINDOW_MS = 15 * 60 * 1000;
 
+/** ~300 KB of base64 text, which is roughly a 220 KB image. */
+const AVATAR_MAX_LENGTH = 300_000;
+const AVATAR_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+
+/**
+ * Accepts only a small raster image data URL produced by the client resizer.
+ * SVG is deliberately excluded: it can carry script and would run from a data
+ * URL. An empty string is valid and means "fall back to the initials avatar".
+ */
+function validateAvatar(
+  input: unknown
+): { ok: true; value: string } | { ok: false; error: string } {
+  if (input === null || input === undefined) return { ok: true, value: "" };
+  if (typeof input !== "string") return { ok: false, error: "Invalid avatar" };
+  const value = input.trim();
+  if (!value) return { ok: true, value: "" };
+  if (value.length > AVATAR_MAX_LENGTH) {
+    return { ok: false, error: "Avatar is too large (maximum 300 KB)." };
+  }
+  if (!AVATAR_DATA_URL_RE.test(value)) {
+    return { ok: false, error: "Avatar must be a PNG, JPEG or WebP image." };
+  }
+  return { ok: true, value };
+}
+
 /** Returns the signed-in member's own profile. No hash, ever. */
 export async function GET() {
   const auth = await requireUser();
@@ -60,6 +85,7 @@ export async function PATCH(request: NextRequest) {
     email?: unknown;
     current_password?: unknown;
     new_password?: unknown;
+    avatar_url?: unknown;
   };
   try {
     body = await request.json();
@@ -73,6 +99,15 @@ export async function PATCH(request: NextRequest) {
   const currentPassword =
     typeof body.current_password === "string" ? body.current_password : "";
   const newPassword = typeof body.new_password === "string" ? body.new_password : "";
+
+  let nextAvatar = user.avatar_url;
+  if (body.avatar_url !== undefined) {
+    const avatar = validateAvatar(body.avatar_url);
+    if (!avatar.ok) {
+      return NextResponse.json({ error: avatar.error }, { status: 400 });
+    }
+    nextAvatar = avatar.value;
+  }
 
   if (nextName.length < 2) {
     return NextResponse.json({ error: "Name is too short" }, { status: 400 });
@@ -131,15 +166,15 @@ export async function PATCH(request: NextRequest) {
     if (passwordChanging) {
       statements.push({
         sql: `UPDATE users
-              SET name = ?, email = ?, password_hash = ?, updated_at = datetime('now'),
+              SET name = ?, email = ?, password_hash = ?, avatar_url = ?, updated_at = datetime('now'),
                   session_version = session_version + 1
               WHERE id = ?`,
-        args: [nextName, nextEmail, hashPassword(newPassword), user.id],
+        args: [nextName, nextEmail, hashPassword(newPassword), nextAvatar, user.id],
       });
     } else {
       statements.push({
-        sql: "UPDATE users SET name = ?, email = ?, password_hash = ?, updated_at = datetime('now') WHERE id = ?",
-        args: [nextName, nextEmail, storedHash, user.id],
+        sql: "UPDATE users SET name = ?, email = ?, password_hash = ?, avatar_url = ?, updated_at = datetime('now') WHERE id = ?",
+        args: [nextName, nextEmail, storedHash, nextAvatar, user.id],
       });
     }
 

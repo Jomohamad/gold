@@ -18,6 +18,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { PriceAlertCard } from "@/components/alerts/PriceAlertCard"
+import { SaveItemButton } from "@/components/account/SaveItemButton"
 import { PriceDisplay } from "@/components/price/PriceMovement"
 import { useGoldPrices } from "@/hooks/use-gold"
 import { useLanguage } from "@/contexts/language-context"
@@ -172,14 +173,25 @@ export default function ItemDetailClient({
                   </p>
                 </div>
               </div>
-              {item && (
-                <p className="text-xs text-muted-foreground/70">
-                  {t("home.lastUpdate")}:{" "}
-                  {item.updated_at
-                    ? new Date(item.updated_at).toLocaleString(locale)
-                    : t("common.notAvailable")}
-                </p>
-              )}
+              <div className="flex flex-col items-start gap-2 sm:items-end">
+                <SaveItemButton
+                  item={{
+                    item_type: coinInfo ? "coin" : "karat",
+                    item_key: slug,
+                    label_ar: item?.name_ar || displayName,
+                    label_en: item?.name_en || displayName,
+                    href: `/item/${slug}`,
+                  }}
+                />
+                {item && (
+                  <p className="text-xs text-muted-foreground/70">
+                    {t("home.lastUpdate")}:{" "}
+                    {item.updated_at
+                      ? new Date(item.updated_at).toLocaleString(locale)
+                      : t("common.notAvailable")}
+                  </p>
+                )}
+              </div>
             </div>
 
             {item && (

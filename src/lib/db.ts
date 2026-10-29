@@ -696,6 +696,241 @@ export async function initDb(): Promise<void> {
   await db.execute(
     "CREATE INDEX IF NOT EXISTS idx_mfa_challenges_account ON mfa_challenges(account_type, account_email)"
   );
+
+  // ---------------------------------------------------------------------
+  // Member personalization (additive only).
+  //
+  // Everything below is new and defaults to safe values, so an existing
+  // database keeps every row it already has. No column is dropped or renamed.
+  // ---------------------------------------------------------------------
+
+  // Optional avatar stored as a small resized data URL. The profile API caps
+  // its size and validates the MIME type; an empty string means "use initials".
+  await ensureColumn(db, "users", "avatar_url", "avatar_url TEXT NOT NULL DEFAULT ''");
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS user_preferences (
+    user_id INTEGER PRIMARY KEY,
+    language TEXT NOT NULL DEFAULT '',
+    theme TEXT NOT NULL DEFAULT '',
+    notification_push INTEGER NOT NULL DEFAULT 1,
+    notification_in_app INTEGER NOT NULL DEFAULT 1,
+    notification_price_alerts INTEGER NOT NULL DEFAULT 1,
+    privacy_show_activity INTEGER NOT NULL DEFAULT 1,
+    privacy_show_profile INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  // Favourites and pinned shortcuts. `item_key` is the stable identifier from
+  // the source page (e.g. "21K", "USD", "btc"), never a display label, so a
+  // rename in one language cannot duplicate a saved item.
+  await db.execute(`CREATE TABLE IF NOT EXISTS user_saved_items (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER NOT NULL,
+    item_type TEXT NOT NULL,
+    item_key TEXT NOT NULL,
+    label_ar TEXT NOT NULL DEFAULT '',
+    label_en TEXT NOT NULL DEFAULT '',
+    href TEXT NOT NULL DEFAULT '/',
+    pinned INTEGER NOT NULL DEFAULT 0,
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(user_id, item_type, item_key)
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_user_saved_items_user ON user_saved_items(user_id, pinned DESC, created_at DESC)"
+  );
+
+  // Delivery metadata for admin notifications. Keeping the push outcome next to
+  // the notification lets the admin screen distinguish "stored" from "sent".
+  const notificationColumns: Record<string, string> = {
+    audience: "TEXT NOT NULL DEFAULT 'all'",
+    send_push: "INTEGER NOT NULL DEFAULT 0",
+    push_sent: "INTEGER NOT NULL DEFAULT 0",
+    push_failed: "INTEGER NOT NULL DEFAULT 0",
+    delivery_status: "TEXT NOT NULL DEFAULT 'not_requested'",
+    delivered_at: "TEXT",
+    created_by: "TEXT NOT NULL DEFAULT ''",
+  };
+  for (const [column, definition] of Object.entries(notificationColumns)) {
+    // ensureColumn expects the full column definition, including its name.
+    await ensureColumn(db, "notifications", column, `${column} ${definition}`);
+  }
+
+  // Stable key for generated articles (daily reports), so re-running the job
+  // can never create a second article for the same date.
+  await ensureColumn(db, "news", "external_key", "external_key TEXT");
+  await db.execute(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_news_external_key ON news(external_key) WHERE external_key IS NOT NULL"
+  );
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS daily_market_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    report_date TEXT NOT NULL UNIQUE,
+    timezone TEXT NOT NULL DEFAULT 'Africa/Cairo',
+    status TEXT NOT NULL DEFAULT 'complete',
+    data_json TEXT NOT NULL DEFAULT '{}',
+    news_id INTEGER,
+    generated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_daily_market_reports_date ON daily_market_reports(report_date DESC)"
+  );
+
+  // Price history is read by charts, comparisons and the daily report; these
+  // indexes keep those reads bounded as the table grows.
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_price_history_karat_recorded ON price_history(karat, recorded_at DESC)"
+  );
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_price_history_recorded ON price_history(recorded_at DESC)"
+  );
+
+  await seedVerifiedManufacturers(db);
+}
+
+/**
+ * One-time, non-destructive seed of manufacturer identities that were checked
+ * against their official websites. Only the manufacturer record is seeded:
+ * no making charge, cashback, buyback or retail figure is invented here.
+ * Commercial figures remain admin-entered with a per-product source URL.
+ *
+ * The `manufacturers_seed_v1` marker means an admin can delete or rename a
+ * seeded row without it being recreated on the next boot.
+ */
+async function seedVerifiedManufacturers(db: LibsqlClient): Promise<void> {
+  const marker = await db.execute(
+    "SELECT value FROM settings WHERE key = 'manufacturers_seed_v1'"
+  );
+  if (marker.rows.length > 0) return;
+
+  const manufacturers = [
+    {
+      slug: "gold-era-egypt",
+      name_ar: "جولد إيرا مصر",
+      name_en: "Gold Era Egypt",
+      country: "EG",
+      website_url: "https://gold-era.eg/",
+      description_ar:
+        "شركة مصرية لبيع سبائك الذهب والفضة والجنيهات الذهبية، تعرض سبائك 24 قيراطًا بأوزان تبدأ من ربع جرام وجنيهات 21 قيراطًا.",
+      description_en:
+        "Egyptian gold and silver bullion retailer offering 24K bars from 0.25 g, 21K gold coins and silver bars.",
+      sort_order: 10,
+    },
+    {
+      slug: "swiss-gold-egypt",
+      name_ar: "سويس جولد",
+      name_en: "Swiss Gold Egypt",
+      country: "EG",
+      website_url: "https://swissgold.com.eg/",
+      description_ar:
+        "متجر مصري للذهب والفضة يعرض سبائك ذهب 24 قيراطًا وعملات 21 قيراطًا وسبائك فضة، مع فروع في القاهرة والإسكندرية وطنطا.",
+      description_en:
+        "Egyptian gold and silver retailer offering 24K bars, 21K coins and silver bars, with branches across Cairo, Alexandria and Tanta.",
+      sort_order: 20,
+    },
+    {
+      slug: "selema-gold",
+      name_ar: "سيليما",
+      name_en: "Selema Gold",
+      country: "EG",
+      website_url: "https://selemagold.com/",
+      description_ar:
+        "علامة مصرية للمجوهرات تعرض أيضًا سبائك ذهب 24 قيراطًا وسبائك وعملات 21 قيراطًا ضمن أقسام السبائك والعملات.",
+      description_en:
+        "Egyptian jewellery brand that also lists 24K gold bars plus 21K bars and coins in its bullion section.",
+      sort_order: 30,
+    },
+    {
+      slug: "btc-bullion-trading-center",
+      name_ar: "بي تي سي — مركز تجارة السبائك",
+      name_en: "BTC — Bullion Trading Center",
+      country: "EG",
+      website_url: "https://bulliontradingcenter.com/",
+      description_ar:
+        "شركة مصرية لتجارة السبائك والمعادن النفيسة، تعرض سبائك وجنيهات ذهبية وفضية وتصف نفسها كأحد أكبر المصافي في أفريقيا والشرق الأوسط.",
+      description_en:
+        "Egyptian bullion and precious-metals company offering gold and silver bars and coins, describing itself as one of Africa and the Middle East's largest refineries.",
+      sort_order: 40,
+    },
+    {
+      slug: "sam-precious-metals",
+      name_ar: "سام للمعادن الثمينة",
+      name_en: "SAM Precious Metals",
+      country: "AE",
+      website_url: "https://sampreciousmetals.com/",
+      description_ar:
+        "مصفاة للمعادن الثمينة مقرها دبي ولها فرع في القاهرة، تقدم خدمات التكرير والسبك والدمغ وتنتج سبائك وعملات ذهبية وفضية.",
+      description_en:
+        "Dubai-headquartered precious-metals refinery with a Cairo branch, providing refining, minting and assaying and producing gold and silver bars and coins.",
+      sort_order: 50,
+    },
+    {
+      slug: "nagm-ad-din",
+      name_ar: "نجم الدين",
+      name_en: "Nagm Ad-din",
+      country: "EG",
+      website_url: "https://nagmadin.com/",
+      description_ar:
+        "علامة مصرية للذهب والفضة تعرض سبائك وعملات ذهبية وفضية، وتنشر على صفحات منتجاتها سياسة سعر موحد عند إعادة البيع واسترداد جزء من المصنعية.",
+      description_en:
+        "Egyptian gold and silver brand offering bullion bars and coins; its product pages state a unified resale price and a partial workmanship refund on resale.",
+      sort_order: 60,
+    },
+    {
+      slug: "dewan-al-dahab",
+      name_ar: "ديوان الذهب",
+      name_en: "Dewan Al Dahab",
+      country: "AE",
+      website_url: "https://dewanaldahab.com/",
+      description_ar:
+        "شركة لتجارة السبائك والمعادن النفيسة مقرها الإمارات، تعرض سبائك وعملات ذهبية وفضية بنقاوة منشورة على موقعها الرسمي.",
+      description_en:
+        "UAE-based bullion and precious-metals company listing gold and silver bars and coins with published purities on its official site.",
+      sort_order: 70,
+    },
+    {
+      slug: "mb-gold",
+      name_ar: "إم بي جولد",
+      name_en: "MB Gold",
+      country: "EG",
+      website_url: "https://mbgold1960.com/",
+      description_ar:
+        "علامة مصرية تأسست عام 1960 وتنتج سبائك ذهب 24 قيراطًا وجنيهات ذهبية 21 قيراطًا، وتقول إن منتجاتها متاحة في محافظات مصر.",
+      description_en:
+        "Egyptian brand established in 1960 producing 24K gold ingots and 21K gold coins, with products distributed across Egyptian governorates.",
+      sort_order: 80,
+    },
+  ];
+
+  const now = new Date().toISOString();
+  for (const manufacturer of manufacturers) {
+    await db.execute(
+      `INSERT INTO gold_manufacturers
+        (slug, name_ar, name_en, logo_url, country, website_url, description_ar, description_en, is_active, sort_order, created_at, updated_at)
+       VALUES (?, ?, ?, '', ?, ?, ?, ?, 1, ?, ?, ?)
+       ON CONFLICT(slug) DO NOTHING`,
+      [
+        manufacturer.slug,
+        manufacturer.name_ar,
+        manufacturer.name_en,
+        manufacturer.country,
+        manufacturer.website_url,
+        manufacturer.description_ar,
+        manufacturer.description_en,
+        manufacturer.sort_order,
+        now,
+        now,
+      ]
+    );
+  }
+
+  await db.execute(
+    "INSERT INTO settings (key, value) VALUES ('manufacturers_seed_v1', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+    [now]
+  );
 }
 
 let initPromise: Promise<void> | null = null;

@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
+  Bell,
   CalendarDays,
+  Calculator,
   Eye,
   Heart,
   LayoutDashboard,
@@ -14,12 +16,15 @@ import {
   Pencil,
   Reply,
   ShieldCheck,
+  UserRound,
+  Wallet,
   FileText,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ProfileAvatar } from "@/components/account/ProfileAvatar";
+import { SavedItemsPanel } from "@/components/account/SavedItemsPanel";
 import { useLanguage } from "@/contexts/language-context";
 import { useAccountDashboard, useCurrentUser, useLogout } from "@/hooks/use-user";
 import { cn } from "@/lib/utils";
@@ -125,7 +130,7 @@ export default function AccountDashboardPage() {
         <CardContent className="p-6 sm:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
             <div className="flex items-center gap-4">
-              <ProfileAvatar name={user.name} className="size-16 text-2xl" />
+              <ProfileAvatar name={user.name} src={user.avatar_url} className="size-16 text-2xl" />
               <div className="min-w-0">
                 <h1 className="truncate text-2xl font-bold text-foreground">{user.name}</h1>
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground" dir="ltr">
@@ -210,6 +215,42 @@ export default function AccountDashboardPage() {
           })}
         </div>
       )}
+
+      {/* Shortcuts */}
+      <section className="mt-8" aria-labelledby="account-shortcuts">
+        <h2 id="account-shortcuts" className="text-lg font-semibold text-foreground">
+          {lang === "ar" ? "اختصارات سريعة" : "Quick shortcuts"}
+        </h2>
+        <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            { href: "/portfolio", icon: Wallet, ar: "محفظتي", en: "My wallet" },
+            { href: "/calculators", icon: Calculator, ar: "الحاسبات", en: "Calculators" },
+            { href: "/account/notifications", icon: Bell, ar: "الإشعارات", en: "Notifications" },
+            { href: "/account/profile", icon: UserRound, ar: "الملف والإعدادات", en: "Profile & settings" },
+          ].map((shortcut) => {
+            const Icon = shortcut.icon;
+            return (
+              <Link
+                key={shortcut.href}
+                href={shortcut.href}
+                className="group flex items-center gap-3 rounded-xl border border-border/50 bg-card/50 p-4 transition-colors hover:border-gold/40 hover:bg-card"
+              >
+                <span className="flex size-9 items-center justify-center rounded-lg bg-gold/10 text-gold">
+                  <Icon className="size-4" />
+                </span>
+                <span className="text-sm font-medium text-foreground group-hover:text-gold">
+                  {lang === "ar" ? shortcut.ar : shortcut.en}
+                </span>
+              </Link>
+            );
+          })}
+        </div>
+      </section>
+
+      {/* Favourites & pins */}
+      <div className="mt-8">
+        <SavedItemsPanel />
+      </div>
 
       {/* My articles */}
       <section className="mt-8">

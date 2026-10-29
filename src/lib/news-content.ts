@@ -32,6 +32,21 @@ export function sanitizeUrl(raw: string, allowDataImage = false): string | null 
   }
 }
 
+/**
+ * Links inside article bodies may point to another page on this site. Only a
+ * single-leading-slash path is accepted; protocol-relative URLs (`//host`) and
+ * schemes other than http(s)/mailto are rejected. Unsafe markdown links are
+ * rendered as plain text instead of being passed through to an href.
+ */
+export function sanitizeContentHref(raw: string): string | null {
+  const value = raw.trim();
+  if (!value) return null;
+  if (value.startsWith("/") && !value.startsWith("//")) {
+    return /^\/[A-Za-z0-9\-._~!$&'()*+,;=:@/%?#]*$/.test(value) ? value : null;
+  }
+  return sanitizeUrl(value);
+}
+
 const LINK_RE = /\[([^\]]+)\]\(([^)\s]+)\)/;
 const BOLD_RE = /\*\*([^*]+)\*\*/g;
 const ITALIC_RE = /\*([^*]+)\*/g;
@@ -44,10 +59,8 @@ function parseInline(text: string): RichInlineSegment[] {
     const before = rest.slice(0, linkMatch.index);
     const after = rest.slice((linkMatch.index ?? 0) + linkMatch[0].length);
     segments.push(...parseInline(before));
-    segments.push({
-      text: linkMatch[1],
-      url: sanitizeUrl(linkMatch[2]) ?? linkMatch[2],
-    });
+    const href = sanitizeContentHref(linkMatch[2]);
+    segments.push(href ? { text: linkMatch[1], url: href } : { text: linkMatch[1] });
     segments.push(...parseInline(after));
     return segments;
   }

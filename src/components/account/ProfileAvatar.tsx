@@ -8,13 +8,35 @@ function initials(name: string): string {
 }
 
 /**
- * Initials avatar derived from the member's real display name.
+ * Avatar for the member's real display name.
  *
- * There is no image-upload storage in the project, so the profile shows a
- * deterministic monogram instead of inventing a placeholder image. Marks itself
- * `aria-hidden` because the name it is generated from is always shown next to it.
+ * When the member uploaded a small image it is shown; otherwise a deterministic
+ * monogram is generated. The name is always rendered next to the avatar, so the
+ * image itself is `aria-hidden` and never becomes the only label.
  */
-export function ProfileAvatar({ name, className }: { name: string; className?: string }) {
+export function ProfileAvatar({
+  name,
+  src,
+  className,
+}: {
+  name: string;
+  src?: string | null;
+  className?: string;
+}) {
+  if (src) {
+    return (
+      <span
+        aria-hidden
+        className={cn(
+          "relative flex shrink-0 overflow-hidden rounded-2xl bg-gold/10 ring-1 ring-gold/20",
+          className
+        )}
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element -- the avatar is a small local data URL, not a remote asset */}
+        <img src={src} alt="" className="size-full object-cover" />
+      </span>
+    );
+  }
   return (
     <div
       aria-hidden

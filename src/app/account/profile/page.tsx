@@ -10,8 +10,10 @@ import {
   Loader2,
   Lock,
   Mail,
+  Database,
   Save,
   ShieldCheck,
+  SlidersHorizontal,
   UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -19,6 +21,9 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ProfileAvatar } from "@/components/account/ProfileAvatar";
+import { AvatarUploader } from "@/components/account/avatar-uploader";
+import { PreferencesPanel } from "@/components/account/preferences-panel";
+import { DataControls } from "@/components/account/data-controls";
 import { MfaManager } from "@/components/mfa/MfaManager";
 import { useLanguage } from "@/contexts/language-context";
 import { cn } from "@/lib/utils";
@@ -195,7 +200,7 @@ function ProfileEditor({ user }: { user: AccountUser }) {
       <Card className="surface-premium mt-4 overflow-hidden">
         <CardContent className="flex flex-col gap-4 p-6 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <ProfileAvatar name={user.name} className="size-14 text-xl" />
+            <ProfileAvatar name={user.name} src={user.avatar_url} className="size-14 text-xl" />
             <div className="min-w-0">
               <h1 className="truncate text-xl font-bold text-foreground">{user.name}</h1>
               <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground" dir="ltr">
@@ -232,6 +237,12 @@ function ProfileEditor({ user }: { user: AccountUser }) {
 
       <Card className="mt-3 border-border/50 bg-card/50 backdrop-blur-sm">
         <CardContent className="p-6">
+          <div className="mb-5 border-b border-border/50 pb-5">
+            <p className="mb-2 text-xs font-medium text-muted-foreground">
+              {lang === "ar" ? "الصورة الشخصية" : "Profile photo"}
+            </p>
+            <AvatarUploader name={user.name} src={user.avatar_url} />
+          </div>
           <form onSubmit={saveDetails} className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
               <label htmlFor="profile-name" className="text-sm font-medium text-foreground">
@@ -372,6 +383,38 @@ function ProfileEditor({ user }: { user: AccountUser }) {
 
       <div className="mt-3">
         <MfaManager variant="account" />
+      </div>
+
+      {/* Personalisation */}
+      <div className="mt-8">
+        <SectionHeading
+          icon={SlidersHorizontal}
+          title={lang === "ar" ? "التفضيلات" : "Preferences"}
+          subtitle={
+            lang === "ar"
+              ? "اللغة والمظهر والإشعارات والخصوصية — تُحفظ في حسابك."
+              : "Language, appearance, notifications and privacy — saved to your account."
+          }
+        />
+      </div>
+      <div className="mt-3">
+        <PreferencesPanel />
+      </div>
+
+      {/* Data & account controls */}
+      <div className="mt-8">
+        <SectionHeading
+          icon={Database}
+          title={lang === "ar" ? "بياناتك وحسابك" : "Your data & account"}
+          subtitle={
+            lang === "ar"
+              ? "نزّل نسخة من بياناتك أو احذف حسابك نهائيًا."
+              : "Download a copy of your data or permanently delete your account."
+          }
+        />
+      </div>
+      <div className="mt-3">
+        <DataControls />
       </div>
     </div>
   );

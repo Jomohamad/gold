@@ -45,7 +45,7 @@ committed; every `.env*` file is git-ignored apart from that template.
 | `ADMIN_SECOND_PASSWORD` | no | Password for the second account, if enabled |
 | `NEXT_PUBLIC_TURNSTILE_SITE_KEY` | production | Cloudflare Turnstile site key (safe to expose) |
 | `TURNSTILE_SECRET_KEY` | production | Turnstile secret key, server-only |
-| `CRON_SECRET` | production | Shared secret for the scheduled price refresh |
+| `CRON_SECRET` | production | Shared secret for scheduled jobs (price refresh, daily market report) |
 
 ### Startup validation
 
@@ -136,3 +136,20 @@ Vercel does not forward custom headers to cron invocations reliably, so prefer
 sending the secret as a query parameter supported by your cron provider, or
 allowlist the request in the platform's firewall if the cron cannot set headers.
 In development this route is open so the refresh can be triggered from a browser.
+
+### Daily market report
+
+`vercel.json` schedules `GET /api/cron/daily-report` at `5 0 * * *` (00:05 UTC,
+after the Africa/Cairo trading day closes). Vercel automatically sends
+`Authorization: Bearer <CRON_SECRET>` when `CRON_SECRET` is configured, so the
+same variable protects both jobs.
+
+- The job derives the report only from rows already stored in `price_history`.
+  It never estimates a missing metric; missing values are listed in the
+  article and the report status becomes `partial`.
+- Reports are idempotent per Africa/Cairo calendar day
+  (`daily_market_reports.report_date` unique, article key
+  `daily-report:YYYY-MM-DD`). Re-running the job updates the same rows.
+- Pass `?date=YYYY-MM-DD` to regenerate a specific day, or `?force=1` to
+  rewrite the article body. With no date the job uses the previous Cairo day.
+- If no metric has any sample, no article is created.

@@ -50,6 +50,8 @@ export interface PublicUser {
   email: string;
   created_at: string;
   status: UserStatus;
+  /** Small, client-resized avatar data URL. Empty string means "use initials". */
+  avatar_url: string;
 }
 
 export type UserStatus = "active" | "suspended" | "disabled" | "deleted";
@@ -211,7 +213,7 @@ async function loadUserRow(id: number): Promise<Record<string, unknown> | null> 
   await ensureInitialized();
   const db = getDb();
   const result = await db.execute(
-    `SELECT id, name, email, is_active, status, suspension_reason, suspension_expires_at,
+    `SELECT id, name, email, avatar_url, is_active, status, suspension_reason, suspension_expires_at,
             last_login_at, created_at, session_version
      FROM users WHERE id = ?`,
     [id]
@@ -243,7 +245,7 @@ export async function findUserByEmail(email: string): Promise<PublicUser | null>
   await ensureInitialized();
   const db = getDb();
   const result = await db.execute(
-    `SELECT id, name, email, is_active, status, suspension_reason, suspension_expires_at,
+    `SELECT id, name, email, avatar_url, is_active, status, suspension_reason, suspension_expires_at,
             last_login_at, created_at
      FROM users WHERE email = ?`,
     [normalizeEmail(email)]
@@ -325,7 +327,7 @@ export async function authenticateUser(
   await ensureInitialized();
   const db = getDb();
   const result = await db.execute(
-    `SELECT id, name, email, password_hash, is_active, status, suspension_reason,
+    `SELECT id, name, email, avatar_url, password_hash, is_active, status, suspension_reason,
             suspension_expires_at, last_login_at, created_at
      FROM users WHERE email = ?`,
     [normalizeEmail(email)]
@@ -358,6 +360,7 @@ function toPublicUser(row: Record<string, unknown>): PublicUser {
     email: String(row.email ?? ""),
     created_at: String(row.created_at ?? ""),
     status: (String(row.status ?? "active") as UserStatus) || "active",
+    avatar_url: String(row.avatar_url ?? ""),
   };
 }
 

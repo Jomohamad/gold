@@ -104,13 +104,12 @@ export default function PortfolioPageContent() {
   const deleteHolding = useDeleteHolding();
 
   const holdings = portfolio.data?.holdings ?? [];
-  const valuations = portfolio.data?.valuations ?? [];
   const summary = portfolio.data?.summary;
   const price = portfolio.data?.price;
 
   const valuationById = useMemo(
-    () => new Map(valuations.map((valuation) => [valuation.holdingId, valuation])),
-    [valuations]
+    () => new Map((portfolio.data?.valuations ?? []).map((valuation) => [valuation.holdingId, valuation])),
+    [portfolio.data?.valuations]
   );
 
   if (userLoading) {

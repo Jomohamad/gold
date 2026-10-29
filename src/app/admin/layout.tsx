@@ -660,11 +660,11 @@ function Sidebar({
       isCollapsed ? "justify-center px-0 py-2" : "gap-3 px-3 py-2",
       active
         ? "bg-[#FBBF24]/10 text-[#FBBF24]"
-        : "text-muted-foreground hover:bg-muted hover:text-foreground"
+        : "text-foreground/70 hover:bg-muted hover:text-foreground"
     );
 
   const sidebarContent = (isCollapsed: boolean) => (
-    <div className="flex h-full flex-col bg-card/50 backdrop-blur-md border-s border-border">
+    <div className="flex h-full flex-col bg-card border-s border-border">
       <div
         className={cn(
           "flex h-14 shrink-0 items-center border-b border-border",
@@ -801,11 +801,16 @@ function Sidebar({
                     aria-expanded={groupOpen}
                     className={cn(
                       "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60",
-                      groupActive ? "text-[#FBBF24]" : "text-muted-foreground/60 hover:text-foreground"
+                      groupActive ? "text-[#FBBF24]" : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     <span className="truncate">{t(group.labelKey)}</span>
-                    <ChevronDown className={cn("size-3.5 shrink-0 transition-transform", !groupOpen && "-rotate-90")} />
+                    <ChevronDown
+                      className={cn(
+                        "size-3.5 shrink-0 transition-transform",
+                        !groupOpen && (sidebarLang === "ar" ? "rotate-90" : "-rotate-90")
+                      )}
+                    />
                   </button>
                   {groupOpen && (
                     <div className="mt-1 space-y-1">

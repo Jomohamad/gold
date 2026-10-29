@@ -975,11 +975,11 @@ export default function AdminManufacturersPage() {
           {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setDeleteManufacturerTarget(null)}>
-              {isAr ? "?????" : "Cancel"}
+              {isAr ? "إلغاء" : "Cancel"}
             </Button>
             <Button variant="destructive" size="sm" disabled={deleting} onClick={confirmDeleteManufacturer}>
               {deleting && <Loader2 className="size-4 animate-spin" />}
-              {isAr ? "???" : "Delete"}
+              {isAr ? "حذف" : "Delete"}
             </Button>
           </div>
         </DialogContent>
@@ -1002,11 +1002,11 @@ export default function AdminManufacturersPage() {
           {deleteError && <p className="text-sm text-destructive">{deleteError}</p>}
           <div className="flex justify-end gap-2">
             <Button variant="outline" size="sm" onClick={() => setDeleteProductTarget(null)}>
-              {isAr ? "?????" : "Cancel"}
+              {isAr ? "إلغاء" : "Cancel"}
             </Button>
             <Button variant="destructive" size="sm" disabled={deleting} onClick={confirmDeleteProduct}>
               {deleting && <Loader2 className="size-4 animate-spin" />}
-              {isAr ? "???" : "Delete"}
+              {isAr ? "حذف" : "Delete"}
             </Button>
           </div>
         </DialogContent>

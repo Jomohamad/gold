@@ -88,6 +88,7 @@ export const PERMISSION_LABELS: Record<AdminPermission, { ar: string; en: string
 const EXACT_PAGE_PERMISSION: Record<string, AdminPermission> = {
   "/admin": "dashboard",
   "/admin/announcements": "announcements",
+  "/admin/notifications": "announcements",
   "/admin/news": "news",
   "/admin/sections": "sections",
   "/admin/blocks": "blocks",

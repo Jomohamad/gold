@@ -83,7 +83,8 @@ export async function createUserNotification(input: {
 
 export async function listUserNotifications(
   userId: number,
-  limit = 50
+  limit = 50,
+  viewerLang?: "ar" | "en"
 ): Promise<{ items: Array<UserNotification & { title: string; body: string }>; unread: number }> {
   await ensureInitialized();
   const db = getDb();
@@ -94,7 +95,9 @@ export async function listUserNotifications(
   const rows = res.rows as Record<string, unknown>[];
   const items = rows.map((r) => {
     const n = mapRow(r);
-    const lang = n.lang === "en" ? "en" : "ar";
+    // Prefer the language the viewer is using right now; fall back to the
+    // language that was stored with the event.
+    const lang = viewerLang ?? (n.lang === "en" ? "en" : "ar");
     return { ...n, title: lang === "ar" ? n.title_ar : n.title_en, body: lang === "ar" ? n.body_ar : n.body_en };
   });
   const unreadRes = await db.execute(
