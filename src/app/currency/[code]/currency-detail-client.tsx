@@ -19,6 +19,7 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
 import { SaveItemButton } from "@/components/account/SaveItemButton"
+import { SharePriceImage } from "@/components/share/share-price-image"
 import { useLanguage } from "@/contexts/language-context"
 import { CURRENCIES } from "@/types"
 
@@ -176,8 +177,18 @@ const fetchLive = useCallback(async () => {
     [live, code, lang]
   )
 
-  const changeInfo = useMemo(() => {
-    if (history.length < 2) return null
+  const shareSeries = useMemo(
+    () =>
+      history
+        .map((point) => ({
+          t: Date.parse(`${point.date}T12:00:00.000Z`),
+          v: Number(point.value),
+        }))
+        .filter((point) => Number.isFinite(point.t) && Number.isFinite(point.v) && point.v > 0),
+    [history]
+  )
+
+  const changeInfo = useMemo(() => {    if (history.length < 2) return null
     const first = history[0].value
     const last = history[history.length - 1].value
     const abs = last - first
@@ -241,6 +252,44 @@ const fetchLive = useCallback(async () => {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <SharePriceImage
+              prices={[]}
+              lastUpdate={liveDate || null}
+              current={
+                entry
+                  ? {
+                      id: `currency-${entry.code}`,
+                      kind: "currency",
+                      label_ar: `${entry.name_ar} (${entry.code})`,
+                      label_en: `${entry.name_en} (${entry.code})`,
+                      href: `/currency/${entry.code}`,
+                      value: {
+                        sell: rate ?? undefined,
+                        unit_ar:
+                          rate !== null
+                            ? `1 دولار أمريكي = ${rate.toLocaleString(locale, {
+                                maximumFractionDigits: 4,
+                              })} ${entry.code}`
+                            : "سعر الصرف مقابل الدولار الأمريكي",
+                        unit_en:
+                          rate !== null
+                            ? `1 US Dollar = ${rate.toLocaleString(locale, {
+                                maximumFractionDigits: 4,
+                              })} ${entry.code}`
+                            : "Exchange rate against the US Dollar",
+                        suffix_ar: entry.code,
+                        suffix_en: entry.code,
+                        updatedAt: liveDate || null,
+                      },
+                      series: shareSeries,
+                      note_ar:
+                        "السجل المتاح يغطي آخر 30 يوماً من اللقطات اليومية المسجّلة؛ لا تُملأ الأيام المفقودة.",
+                      note_en:
+                        "The available history covers the last 30 days of recorded daily snapshots; missing days are not filled in.",
+                    }
+                  : undefined
+              }
+            />
             <SaveItemButton
               item={{
                 item_type: "currency",

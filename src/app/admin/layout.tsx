@@ -656,11 +656,11 @@ function Sidebar({
 
   const navLinkClasses = (active: boolean, isCollapsed: boolean) =>
     cn(
-      "flex items-center rounded-lg text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60",
-      isCollapsed ? "justify-center px-0 py-2" : "gap-3 px-3 py-2",
+      "flex items-center rounded-lg border border-transparent text-[15px] font-semibold leading-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]/70",
+      isCollapsed ? "min-h-11 justify-center px-0 py-2.5" : "min-h-10 gap-3 px-3 py-2.5",
       active
-        ? "bg-[#FBBF24]/10 text-[#FBBF24]"
-        : "text-foreground/70 hover:bg-muted hover:text-foreground"
+        ? "border-[#FBBF24]/35 bg-[#FBBF24]/15 text-[#FBBF24]"
+        : "text-foreground/80 hover:bg-muted/80 hover:text-foreground"
     );
 
   const sidebarContent = (isCollapsed: boolean) => (
@@ -675,7 +675,7 @@ function Sidebar({
           <div className="flex size-7 items-center justify-center rounded-lg bg-[#FBBF24]">
             <span className="text-xs font-bold text-black">G</span>
           </div>
-          {!isCollapsed && <span className="text-sm font-bold text-foreground">{t("admin.brand")}</span>}
+          {!isCollapsed && <span className="text-base font-bold text-foreground">{t("admin.brand")}</span>}
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -720,7 +720,7 @@ function Sidebar({
               onKeyDown={handleSearchKeyDown}
               placeholder={t("admin.search.placeholder")}
               aria-label={t("admin.search.placeholder")}
-              className="h-8 ps-8 pe-8 text-xs"
+              className="h-9 ps-8 pe-8 text-sm"
             />
             {query && (
               <button
@@ -744,7 +744,7 @@ function Sidebar({
           matches.length === 0 ? (
             <p className="px-3 py-4 text-center text-xs text-muted-foreground">{t("admin.search.empty")}</p>
           ) : (
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {matches.map((m, index) => {
                 const Icon = m.item.icon;
                 const active = isPathActive(pathname, m.item.href);
@@ -756,7 +756,7 @@ function Sidebar({
                     onMouseEnter={() => setActiveIndex(index)}
                     className={cn(navLinkClasses(active, false), index === currentIndex && !active && "bg-muted text-foreground")}
                   >
-                    <Icon className="size-4 shrink-0" />
+                    <Icon className="size-[18px] shrink-0" />
                     <span className="truncate">{t(m.item.labelKey)}</span>
                   </Link>
                 );
@@ -764,9 +764,9 @@ function Sidebar({
             </div>
           )
         ) : isCollapsed ? (
-          <div className="space-y-1">
+          <div className="space-y-1.5">
             {navGroups.map((group, gi) => (
-              <div key={group.labelKey} className={cn("space-y-1", gi > 0 && "border-t border-border pt-1")}>
+              <div key={group.labelKey} className={cn("space-y-1.5", gi > 0 && "border-t border-border pt-2")}>
                 {group.items.map((item) => {
                   const Icon = item.icon;
                   const active = isPathActive(pathname, item.href);
@@ -780,7 +780,7 @@ function Sidebar({
                       aria-label={label}
                       className={navLinkClasses(active, true)}
                     >
-                      <Icon className="size-4 shrink-0" />
+                      <Icon className="size-[18px] shrink-0" />
                       <span className="sr-only">{label}</span>
                     </Link>
                   );
@@ -800,7 +800,7 @@ function Sidebar({
                     onClick={() => toggleGroup(group.labelKey)}
                     aria-expanded={groupOpen}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60",
+                      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60",
                       groupActive ? "text-[#FBBF24]" : "text-muted-foreground hover:text-foreground"
                     )}
                   >
@@ -825,7 +825,7 @@ function Sidebar({
                             aria-current={active ? "page" : undefined}
                             className={navLinkClasses(active, false)}
                           >
-                            <Icon className="size-4 shrink-0" />
+                            <Icon className="size-[18px] shrink-0" />
                             <span className="truncate">{t(item.labelKey)}</span>
                           </Link>
                         );
@@ -845,11 +845,11 @@ function Sidebar({
           title={isCollapsed ? t("admin.logout") : undefined}
           aria-label={isCollapsed ? t("admin.logout") : undefined}
           className={cn(
-            "flex w-full items-center rounded-lg text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/60",
-            isCollapsed ? "justify-center px-0 py-2" : "gap-3 px-3 py-2"
+            "flex min-h-10 w-full items-center rounded-lg text-[15px] font-semibold text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/60",
+            isCollapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"
           )}
         >
-          <LogOut className="size-4 shrink-0" />
+          <LogOut className="size-[18px] shrink-0" />
           {!isCollapsed && <span>{t("admin.logout")}</span>}
         </button>
       </div>
@@ -862,7 +862,7 @@ function Sidebar({
       <aside
         className={cn(
           "hidden shrink-0 border-s border-border transition-[width] duration-200 sm:block",
-          collapsed ? "w-16" : "w-60"
+          collapsed ? "w-16" : "w-64"
         )}
       >
         {sidebarContent(collapsed)}
@@ -884,7 +884,7 @@ function Sidebar({
               animate={{ x: 0 }}
               exit={{ x: sidebarLang === "ar" ? "-100%" : "100%" }}
               transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="fixed inset-y-0 end-0 z-50 w-60 sm:hidden"
+              className="fixed inset-y-0 end-0 z-50 w-64 max-w-[85vw] sm:hidden"
             >
               {sidebarContent(false)}
             </motion.aside>

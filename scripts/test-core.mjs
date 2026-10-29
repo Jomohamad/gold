@@ -3,10 +3,16 @@ import assert from "node:assert/strict";
 
 import {
   buildDailyReportData,
+  buildCurrencyChartSeries,
+  buildCurrencyMetrics,
+  buildReportChartSeries,
   dateKeyInTimeZone,
+  downsamplePoints,
+  egpPerUnit,
   isValidDateKey,
   parseTimestamp,
   previousDateKey,
+  summarizeCurrencyStatus,
   summarizeMetric,
   zonedDayRange,
 } from "../src/lib/daily-report-core.ts";
@@ -17,6 +23,7 @@ import {
   periodByKey,
   valueAtOrBefore,
 } from "../src/lib/compare.ts";
+import { parseRichContent } from "../src/lib/news-content.ts";
 
 const DAY = 86_400_000;
 
@@ -194,4 +201,136 @@ test("valueAtOrBefore and compareItemId are stable", () => {
   assert.equal(valueAtOrBefore(points, 5), null);
   assert.equal(compareItemId("product", 42), "product:42");
   assert.equal(periodByKey("unknown").key, "24h");
+});
+
+test("currency metrics use exact report-day snapshots and label older ones", () => {
+  const currencies = [
+    { code: "EGP", name_ar: "جنيه", name_en: "Egyptian Pound" },
+    { code: "USD", name_ar: "دولار", name_en: "US Dollar" },
+    { code: "SAR", name_ar: "ريال", name_en: "Saudi Riyal" },
+    { code: "AED", name_ar: "درهم", name_en: "UAE Dirham" },
+  ];
+  const snapshots = [
+    { date: "2026-10-28", rates: { egp: 50, usd: 1, sar: 3.75 } },
+    { date: "2026-10-29", rates: { egp: 51, usd: 1, sar: 3.8 } },
+  ];
+
+  const metrics = buildCurrencyMetrics({ dateKey: "2026-10-29", currencies, snapshots });
+  const byCode = Object.fromEntries(metrics.map((metric) => [metric.code, metric]));
+
+  assert.equal(byCode.USD.status, "exact");
+  assert.equal(byCode.USD.rate, 51);
+  assert.equal(byCode.USD.previous_rate, 50);
+  assert.equal(byCode.USD.change, 1);
+  assert.equal(byCode.USD.change_pct, 2);
+  assert.equal(byCode.USD.observed_on, "2026-10-29");
+
+  assert.equal(byCode.SAR.status, "exact");
+  assert.equal(byCode.SAR.rate, 13.421053);
+  assert.equal(byCode.SAR.previous_rate, 13.333333);
+
+  assert.equal(byCode.AED.status, "missing");
+  assert.equal(byCode.AED.rate, null);
+  assert.equal(byCode.EGP.status, "exact");
+  assert.equal(byCode.EGP.rate, 1);
+  assert.equal(byCode.EGP.change, 0);
+
+  assert.equal(summarizeCurrencyStatus(metrics), "partial");
+
+  const previousOnly = buildCurrencyMetrics({
+    dateKey: "2026-10-30",
+    currencies,
+    snapshots,
+  });
+  const usd = previousOnly.find((metric) => metric.code === "USD");
+  assert.equal(usd.status, "previous");
+  assert.equal(usd.observed_on, "2026-10-29");
+  assert.equal(usd.rate, 51);
+
+  const allMissing = buildCurrencyMetrics({
+    dateKey: "2026-10-30",
+    currencies,
+    snapshots: [],
+  });
+  assert.equal(summarizeCurrencyStatus(allMissing), "unavailable");
+});
+
+test("EGP-per-unit derives from USD-based provider rates", () => {
+  assert.equal(egpPerUnit({ egp: 50, usd: 1 }, "USD"), 50);
+  assert.equal(egpPerUnit({ egp: 50, eur: 0.8 }, "EUR"), 62.5);
+  assert.equal(egpPerUnit({ egp: 50 }, "EGP"), 1);
+  assert.equal(egpPerUnit({ egp: 50 }, "SAR"), null);
+  assert.equal(egpPerUnit({ usd: 1 }, "USD"), null);
+});
+
+test("report chart series keep only real observations and are bounded", () => {
+  const expected = {
+    key: "24K",
+    name_ar: "عيار 24",
+    name_en: "24K",
+    unit: "gram",
+    group: "karat",
+  };
+  const records = Array.from({ length: 10 }, (_, index) => ({
+    key: "24K",
+    buy: 100,
+    sell: 100 + index,
+    unit: "gram",
+    at: `2026-10-29 0${index}:00:00`,
+  }));
+  const summary = summarizeMetric(expected, records);
+  const series = buildReportChartSeries([summary], records, 4);
+  assert.equal(series.length, 1);
+  assert.ok(series[0].points.length <= 4);
+  assert.equal(series[0].points[0].v, 100);
+  assert.equal(series[0].points[series[0].points.length - 1].v, 109);
+
+  const deduped = downsamplePoints(
+    [
+      { t: 1, v: 10 },
+      { t: 1, v: 11 },
+      { t: 2, v: 0 },
+      { t: 3, v: 12 },
+    ],
+    10
+  );
+  assert.deepEqual(deduped, [
+    { t: 1, v: 11 },
+    { t: 3, v: 12 },
+  ]);
+});
+
+test("currency chart series are in EGP per unit at noon UTC", () => {
+  const series = buildCurrencyChartSeries(
+    [{ code: "USD", name_ar: "دولار", name_en: "US Dollar" }],
+    [
+      { date: "2026-10-28", rates: { egp: 50, usd: 1 } },
+      { date: "2026-10-29", rates: { egp: 51, usd: 1 } },
+    ]
+  );
+  assert.equal(series.length, 1);
+  assert.equal(series[0].unit, "currency");
+  assert.deepEqual(
+    series[0].points.map((point) => point.v),
+    [50, 51]
+  );
+  assert.equal(series[0].points[0].t, Date.parse("2026-10-28T12:00:00.000Z"));
+});
+
+test("rich content keeps bold labels and their text", () => {
+  const blocks = parseRichContent("- **عيار 21**: ٦٬٤٣٥٫٧٠ ج.م — ارتفاع ٤٥٫٧٠");
+  assert.equal(blocks.length, 1);
+  assert.equal(blocks[0].type, "paragraph");
+  const segments = blocks[0].segments;
+  const bold = segments.find((segment) => segment.bold);
+  assert.ok(bold);
+  assert.equal(bold.text, "عيار 21");
+  const plain = segments.map((segment) => segment.text).join("");
+  assert.ok(plain.includes("٦٬٤٣٥٫٧٠"));
+  assert.ok(plain.includes("ارتفاع"));
+
+  const mixed = parseRichContent("- **24K Gold**: 7,355.09 EGP — up 52.09");
+  const mixedBold = mixed[0].segments.find((segment) => segment.bold);
+  assert.equal(mixedBold?.text, "24K Gold");
+  assert.equal(mixed[0].segments.map((segment) => segment.text).join(""), "- 24K Gold: 7,355.09 EGP — up 52.09");
 });

@@ -15,14 +15,24 @@ type SearchItem = {
   meta?: string;
 };
 
+type SearchGroupType =
+  | "pinned"
+  | "gold"
+  | "coins"
+  | "currencies"
+  | "products"
+  | "news"
+  | "comparisons";
+
 type SearchGroup = {
-  type: "gold" | "coins" | "currencies" | "products" | "news" | "comparisons";
+  type: SearchGroupType;
   label_ar: string;
   label_en: string;
   items: SearchItem[];
 };
 
-const GROUP_LABELS: Record<SearchGroup["type"], { ar: string; en: string }> = {
+const GROUP_LABELS: Record<SearchGroupType, { ar: string; en: string }> = {
+  pinned: { ar: "المثبّتة", en: "Pinned" },
   gold: { ar: "الذهب", en: "Gold" },
   coins: { ar: "الجنيهات والسبائك", en: "Coins & bullion" },
   currencies: { ar: "العملات", en: "Currencies" },
@@ -32,6 +42,9 @@ const GROUP_LABELS: Record<SearchGroup["type"], { ar: string; en: string }> = {
 };
 
 const MAX_PER_GROUP = 5;
+const MAX_PIN_IDS = 60;
+/** Only a genuinely relevant pinned match is promoted above normal results. */
+const PIN_PROMOTE_SCORE = 70;
 
 function matches(haystack: Array<unknown>, query: string): boolean {
   return haystack.some((value) =>
@@ -39,6 +52,36 @@ function matches(haystack: Array<unknown>, query: string): boolean {
       .toLowerCase()
       .includes(query)
   );
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Relevance used only for ordering results that already matched. Exact label or
+ * code matches always outrank prefix, word-start and substring matches, so a
+ * pin can never lift an unrelated item above a strong exact hit.
+ */
+function relevance(item: SearchItem, query: string): number {
+  const fields = [
+    item.label_ar,
+    item.label_en,
+    item.subtitle_ar,
+    item.subtitle_en,
+    item.meta,
+  ];
+  let best = 0;
+  for (const field of fields) {
+    const value = String(field ?? "").toLowerCase().trim();
+    if (!value) continue;
+    if (value === query) best = Math.max(best, 100);
+    else if (value.startsWith(query)) best = Math.max(best, 80);
+    else if (new RegExp(`(^|[\\s\\-/(])${escapeRegExp(query)}`).test(value)) {
+      best = Math.max(best, 70);
+    } else if (value.includes(query)) best = Math.max(best, 50);
+  }
+  return best;
 }
 
 /**
@@ -53,6 +96,16 @@ export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const raw = (url.searchParams.get("q") ?? "").trim().slice(0, 80);
   const query = raw.toLowerCase();
+  // Pins are supplied by the caller for its own session only (guest storage or
+  // its authenticated saved-items list). They are used for ordering and are
+  // never echoed back, stored or read from another user's account.
+  const pinIds = new Set(
+    (url.searchParams.get("pins") ?? "")
+      .split(",")
+      .map((value) => value.trim())
+      .filter(Boolean)
+      .slice(0, MAX_PIN_IDS)
+  );
   if (query.length < 2) {
     return NextResponse.json({ query: raw, groups: [], total: 0 });
   }
@@ -191,23 +244,52 @@ export async function GET(request: NextRequest) {
       matches([entry.label_ar, entry.label_en, entry.subtitle_ar, entry.subtitle_en], query)
     );
 
-    const groups: SearchGroup[] = (
-      [
-        ["gold", goldItems],
-        ["coins", coinItems],
-        ["currencies", currencies],
-        ["products", products],
-        ["news", news],
-        ["comparisons", comparisons],
-      ] as Array<[SearchGroup["type"], SearchItem[]]>
-    )
-      .filter(([, items]) => items.length > 0)
-      .map(([type, items]) => ({
+    const scored = (items: SearchItem[]) =>
+      items
+        .map((item, index) => ({ item, index, score: relevance(item, query) }))
+        .sort((a, b) => b.score - a.score || a.index - b.index)
+        .map((entry) => entry.item);
+
+    const baseGroups: Array<[SearchGroupType, SearchItem[]]> = [
+      ["gold", goldItems],
+      ["coins", coinItems],
+      ["currencies", currencies],
+      ["products", products],
+      ["news", news],
+      ["comparisons", comparisons],
+    ];
+
+    const pinnedItems: SearchItem[] = [];
+    const pinnedKeys = new Set<string>();
+    for (const [, items] of baseGroups) {
+      for (const item of items) {
+        if (pinIds.has(item.id) && relevance(item, query) >= PIN_PROMOTE_SCORE) {
+          pinnedItems.push(item);
+          pinnedKeys.add(item.id);
+        }
+      }
+    }
+
+    const groups: SearchGroup[] = [];
+    if (pinnedItems.length > 0) {
+      groups.push({
+        type: "pinned",
+        label_ar: GROUP_LABELS.pinned.ar,
+        label_en: GROUP_LABELS.pinned.en,
+        items: scored(pinnedItems).slice(0, MAX_PER_GROUP),
+      });
+    }
+
+    for (const [type, items] of baseGroups) {
+      const remaining = items.filter((item) => !pinnedKeys.has(item.id));
+      if (remaining.length === 0) continue;
+      groups.push({
         type,
         label_ar: GROUP_LABELS[type].ar,
         label_en: GROUP_LABELS[type].en,
-        items: items.slice(0, MAX_PER_GROUP),
-      }));
+        items: scored(remaining).slice(0, MAX_PER_GROUP),
+      });
+    }
 
     const total = groups.reduce((sum, group) => sum + group.items.length, 0);
     return NextResponse.json({ query: raw, groups, total });

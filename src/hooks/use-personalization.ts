@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useLanguage } from "@/contexts/language-context";
@@ -38,6 +38,62 @@ function writeGuestItems(items: SavedItemInput[]) {
   }
 }
 
+/**
+ * One shared guest store.
+ *
+ * Several components can show save controls for the same page (every homepage
+ * card, the header search and the ordering logic). Keeping guest items in
+ * component state meant each instance saw a stale list and could overwrite the
+ * others. A single external store keeps every instance in sync immediately and
+ * still renders the same empty snapshot on the server, so hydration is safe.
+ */
+interface GuestSnapshot {
+  items: SavedItemInput[];
+  ready: boolean;
+}
+
+const EMPTY_GUEST_SNAPSHOT: GuestSnapshot = { items: [], ready: false };
+let guestSnapshot: GuestSnapshot = EMPTY_GUEST_SNAPSHOT;
+const guestListeners = new Set<() => void>();
+
+function emitGuestChange() {
+  for (const listener of guestListeners) listener();
+}
+
+function ensureGuestLoaded() {
+  if (guestSnapshot.ready || typeof window === "undefined") return;
+  guestSnapshot = { items: readGuestItems(), ready: true };
+  emitGuestChange();
+}
+
+function subscribeGuest(listener: () => void) {
+  guestListeners.add(listener);
+  ensureGuestLoaded();
+  return () => {
+    guestListeners.delete(listener);
+  };
+}
+
+function getGuestSnapshot(): GuestSnapshot {
+  return guestSnapshot;
+}
+
+function getGuestServerSnapshot(): GuestSnapshot {
+  return EMPTY_GUEST_SNAPSHOT;
+}
+
+function setGuestItems(items: SavedItemInput[]) {
+  guestSnapshot = { items, ready: true };
+  writeGuestItems(items);
+  emitGuestChange();
+}
+
+function updateGuestItems(
+  update: (previous: SavedItemInput[]) => SavedItemInput[]
+) {
+  setGuestItems(update(guestSnapshot.items));
+}
+
 async function jsonOrThrow(response: Response) {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
@@ -65,7 +121,10 @@ function sortSaved(items: SavedItem[]): SavedItem[] {
   return [...items].sort((a, b) => {
     if (a.pinned !== b.pinned) return a.pinned ? -1 : 1;
     if (a.sort_order !== b.sort_order) return a.sort_order - b.sort_order;
-    return a.created_at < b.created_at ? 1 : -1;
+    if (a.created_at !== b.created_at) return a.created_at < b.created_at ? 1 : -1;
+    // Never return 0 for distinct rows: guest items share an empty created_at,
+    // and a stable tie-breaker keeps their newest-first insertion order.
+    return b.id - a.id;
   });
 }
 
@@ -80,17 +139,12 @@ export function useSavedItems() {
   const { lang } = useLanguage();
   const { data: user } = useCurrentUser();
   const queryClient = useQueryClient();
-  const [guestItems, setGuestItems] = useState<SavedItemInput[]>([]);
-  const [guestReady, setGuestReady] = useState(false);
+  const { items: guestItems, ready: guestReady } = useSyncExternalStore(
+    subscribeGuest,
+    getGuestSnapshot,
+    getGuestServerSnapshot
+  );
   const mergeStarted = useRef(false);
-
-  useEffect(() => {
-    const id = setTimeout(() => {
-      setGuestItems(readGuestItems());
-      setGuestReady(true);
-    }, 0);
-    return () => clearTimeout(id);
-  }, []);
 
   const signedIn = Boolean(user);
   const queryKey = useMemo(() => ["saved-items", user?.id ?? "guest"], [user?.id]);
@@ -119,7 +173,6 @@ export function useSavedItems() {
           body: JSON.stringify({ items: local }),
         });
         const data = await jsonOrThrow(response);
-        writeGuestItems([]);
         setGuestItems([]);
         queryClient.setQueryData(queryKey, (data as { items: SavedItem[] }).items ?? []);
         if (local.length > 0) {
@@ -162,13 +215,11 @@ export function useSavedItems() {
         const data = await jsonOrThrow(response);
         queryClient.setQueryData(queryKey, (data as { items: SavedItem[] }).items ?? []);
       } else {
-        setGuestItems((prev) => {
+        updateGuestItems((prev) => {
           const next = prev.filter(
             (item) => !(item.item_type === input.item_type && item.item_key === input.item_key)
           );
-          const updated = [{ ...input, pinned: Boolean(input.pinned) }, ...next];
-          writeGuestItems(updated);
-          return updated;
+          return [{ ...input, pinned: Boolean(input.pinned) }, ...next];
         });
       }
       toast.success(lang === "ar" ? "أُضيف إلى المفضلة" : "Added to favourites");
@@ -187,13 +238,11 @@ export function useSavedItems() {
         const data = await jsonOrThrow(response);
         queryClient.setQueryData(queryKey, (data as { items: SavedItem[] }).items ?? []);
       } else {
-        setGuestItems((prev) => {
-          const updated = prev.filter(
+        updateGuestItems((prev) =>
+          prev.filter(
             (item) => !(item.item_type === itemType && item.item_key === itemKey)
-          );
-          writeGuestItems(updated);
-          return updated;
-        });
+          )
+        );
       }
       toast.success(lang === "ar" ? "أُزيل من المفضلة" : "Removed from favourites");
     },
@@ -222,13 +271,11 @@ export function useSavedItems() {
         const data = await jsonOrThrow(response);
         queryClient.setQueryData(queryKey, (data as { items: SavedItem[] }).items ?? []);
       } else {
-        setGuestItems((prev) => {
-          const updated = prev.map((item) =>
+        updateGuestItems((prev) =>
+          prev.map((item) =>
             item.item_type === itemType && item.item_key === itemKey ? { ...item, pinned } : item
-          );
-          writeGuestItems(updated);
-          return updated;
-        });
+          )
+        );
       }
     },
     [signedIn, queryKey, queryClient]

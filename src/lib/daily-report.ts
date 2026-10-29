@@ -1,12 +1,18 @@
-import { ensureInitialized, getDb } from "@/lib/db";
-import { KARATS, COINS } from "@/types";
+import { ensureInitialized, getDb, getSetting } from "@/lib/db";
+import { KARATS, COINS, CURRENCIES } from "@/types";
 import {
+  buildCurrencyChartSeries,
+  buildCurrencyMetrics,
   buildDailyReportData,
+  buildReportChartSeries,
   dateKeyInTimeZone,
   parseTimestamp,
   previousDateKey,
   REPORT_TIMEZONE,
+  summarizeCurrencyStatus,
   zonedDayRange,
+  type CurrencyMetric,
+  type CurrencySnapshot,
   type DailyReportData,
   type ExpectedMetric,
   type HistoryInput,
@@ -75,6 +81,12 @@ function changeWord(change: number, isArabic: boolean): string {
   return isArabic ? "انخفاض" : "down";
 }
 
+function statusLabel(status: "complete" | "partial" | "unavailable", isArabic: boolean): string {
+  if (status === "complete") return isArabic ? "كامل" : "complete";
+  if (status === "partial") return isArabic ? "جزئي — توجد بيانات ناقصة" : "partial — missing data disclosed";
+  return isArabic ? "غير متاح" : "unavailable";
+}
+
 function formatCairoDateTime(iso: string | null, isArabic: boolean): string {
   if (!iso) return isArabic ? "غير معروف" : "unknown";
   const time = parseTimestamp(iso);
@@ -96,17 +108,134 @@ function formatCairoDate(iso: string, isArabic: boolean): string {
 }
 
 function metricLine(metric: MetricSummary, isArabic: boolean): string {
-  const change = `${metric.change >= 0 ? "+" : ""}${formatNumber(
-    metric.change,
-    isArabic
-  )} (${metric.change >= 0 ? "+" : ""}${formatNumber(metric.change_pct, isArabic)}%)`;
   return `- **${isArabic ? metric.name_ar : metric.name_en}**: ${formatNumber(
     metric.last,
     isArabic
-  )} ${isArabic ? "ج.م" : "EGP"} ${unitLabel(metric.unit, isArabic)} — ${changeWord(
+  )} ${isArabic ? "ج.م" : "EGP"} ${unitLabel(metric.unit, isArabic)} — ${changePhrase(
     metric.change,
+    metric.change_pct,
     isArabic
-  )} ${change}`;
+  )}`;
+}
+
+function changePhrase(change: number, changePct: number, isArabic: boolean): string {
+  const word = changeWord(change, isArabic);
+  if (Math.abs(change) < 0.005) {
+    return `${word} (${formatNumber(0, isArabic)}%)`;
+  }
+  const amount = formatNumber(Math.abs(change), isArabic);
+  const pct = `${changePct > 0 ? "+" : ""}${formatNumber(changePct, isArabic)}%`;
+  return `${word} ${amount} (${pct})`;
+}
+
+function formatRate(value: number, isArabic: boolean): string {
+  return value.toLocaleString(isArabic ? "ar-EG" : "en-US", {
+    maximumFractionDigits: 4,
+    minimumFractionDigits: 0,
+  });
+}
+
+function formatDateKey(dateKey: string, isArabic: boolean): string {
+  const time = parseTimestamp(dateKey);
+  if (time === null) return dateKey;
+  return new Intl.DateTimeFormat(isArabic ? "ar-EG" : "en-GB", {
+    timeZone: DAILY_REPORT_TIMEZONE,
+    dateStyle: "medium",
+  }).format(new Date(time));
+}
+
+function currencyLine(metric: CurrencyMetric, isArabic: boolean): string {
+  const label = isArabic ? metric.name_ar : metric.name_en;
+  if (metric.status === "missing" || metric.rate === null) {
+    return `- **${metric.code} — ${label}**: ${
+      isArabic ? "لا يوجد رصد متاح في السجل اليومي" : "no observation available in the daily history"
+    }`;
+  }
+
+  const observed = metric.observed_on
+    ? formatDateKey(metric.observed_on, isArabic)
+    : isArabic
+      ? "غير معروف"
+      : "unknown";
+  const basis =
+    metric.status === "exact"
+      ? isArabic
+        ? `رصد في ${observed}`
+        : `recorded on ${observed}`
+      : isArabic
+        ? `آخر رصد متاح ${observed}`
+        : `latest available observation ${observed}`;
+
+  if (metric.change === null || metric.change_pct === null) {
+    return `- **${metric.code} — ${label}**: ${formatRate(metric.rate, isArabic)} ${
+      isArabic ? "ج.م" : "EGP"
+    } ${isArabic ? "للوحدة" : "per unit"} — ${basis}`;
+  }
+
+  return `- **${metric.code} — ${label}**: ${formatRate(metric.rate, isArabic)} ${
+    isArabic ? "ج.م" : "EGP"
+  } ${isArabic ? "للوحدة" : "per unit"} — ${basis} — ${changePhrase(
+    metric.change,
+    metric.change_pct,
+    isArabic
+  )}`;
+}
+
+/**
+ * The currency cache only stores daily provider snapshots (at most 30) in
+ * settings, never intraday prices and never rows for a missing day. Reading it
+ * here keeps the report honest: a missing day is labelled as missing, and the
+ * report is marked partial rather than carrying an older rate forward silently.
+ */
+async function readCurrencySnapshots(): Promise<CurrencySnapshot[]> {
+  const toRates = (value: unknown): Record<string, number> | null => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+    const rates: Record<string, number> = {};
+    for (const [code, rate] of Object.entries(value as Record<string, unknown>)) {
+      if (typeof rate === "number" && Number.isFinite(rate) && rate > 0) {
+        rates[code.toLowerCase()] = rate;
+      }
+    }
+    return Object.keys(rates).length > 0 ? rates : null;
+  };
+
+  try {
+    const raw = await getSetting("currency_history_cached_json");
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown;
+      if (Array.isArray(parsed)) {
+        const snapshots: CurrencySnapshot[] = [];
+        for (const entry of parsed) {
+          if (!entry || typeof entry !== "object") continue;
+          const point = entry as { date?: unknown; rates?: unknown };
+          if (typeof point.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(point.date)) {
+            continue;
+          }
+          const rates = toRates(point.rates);
+          if (rates) snapshots.push({ date: point.date, rates });
+        }
+        if (snapshots.length > 0) {
+          return snapshots.sort((a, b) => a.date.localeCompare(b.date));
+        }
+      }
+    }
+
+    // No history cache yet: fall back to the single snapshot the currency proxy
+    // stores on its last successful request. It is still a real provider
+    // observation, just without a previous value to compare against.
+    const liveRaw = await getSetting("currency_rates_cached_json");
+    if (!liveRaw) return [];
+    const live = JSON.parse(liveRaw) as { date?: unknown; rates?: unknown };
+    const rates = toRates(live?.rates);
+    if (typeof live?.date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(live.date) || !rates) {
+      return [];
+    }
+    return [{ date: live.date, rates }];
+  } catch {
+    // A malformed or absent cache means "currency section unavailable", not a
+    // reason to fail the whole gold report.
+    return [];
+  }
 }
 
 export interface GeneratedDailyReport {
@@ -139,6 +268,12 @@ function buildArticle(
 
   const missingAr = report.missing_metrics.map((metric) => metric.name_ar);
   const missingEn = report.missing_metrics.map((metric) => metric.name_en);
+
+  const currencyMetrics = report.currency_metrics ?? [];
+  const currencyLinesAr = currencyMetrics.map((metric) => currencyLine(metric, true));
+  const currencyLinesEn = currencyMetrics.map((metric) => currencyLine(metric, false));
+  const currencyStatus = report.currency_status ?? summarizeCurrencyStatus(currencyMetrics);
+  const currencyAvailable = currencyMetrics.some((metric) => metric.status !== "missing");
 
   const rangeAr = `${formatCairoDateTime(report.first_at, true)} إلى ${formatCairoDateTime(
     report.last_at,
@@ -178,8 +313,32 @@ function buildArticle(
     );
   }
 
+  contentAr.push("## أسعار العملات مقابل الجنيه المصري", "");
+  if (currencyAvailable) {
+    contentAr.push(
+      ...currencyLinesAr,
+      "",
+      "**ملاحظة المصدر:** أسعار العملات محسوبة من لقطات يومية يخزّنها الموقع من مزوّد أسعار الصرف. لا توجد قراءات داخل اليوم، واليوم الذي لا توجد فيه لقطة يُشار إليه بتاريخ آخر رصد متاح بدلًا من تقدير قيمة.",
+      ""
+    );
+  } else {
+    contentAr.push(
+      "لا توجد لقطات يومية مخزّنة لأسعار العملات عند إنشاء هذا التقرير، لذلك لم تُدرج أي أرقام عملات ولم يتم تقدير أي سعر.",
+      ""
+    );
+  }
+
   contentAr.push(
-    `**فترة التسجيل:** ${rangeAr} (${DAILY_REPORT_TIMEZONE}).`,
+    "## الوقائع المسجلة",
+    `- **حالة التقرير:** ${statusLabel(report.status, true)}.`,
+    `- **عدد قراءات الذهب:** ${formatNumber(report.sample_count, true)}.`,
+    `- **فترة التسجيل:** ${rangeAr} (${DAILY_REPORT_TIMEZONE}).`,
+    `- **حالة أسعار العملات:** ${statusLabel(currencyStatus, true)}.`,
+    "",
+    "## قراءة تحليلية",
+    "- الأرقام أعلاه فروق حسابية بين قراءات مسجّلة فعليًا، وليست توقعًا أو ضمانًا لحركة السعر.",
+    "- عدد القراءات وفترة التسجيل يحددان مدى تغطية اليوم؛ قد لا تمثل القراءات كل ساعات السوق.",
+    "- تغيّر سعر العملة يعني تغيّر عدد الجنيهات المطلوبة لوحدة واحدة، ولا يفسر وحده سبب تحرك الذهب.",
     "",
     "## اقرأ أيضًا",
     "- [المخططات](/charts)",
@@ -188,7 +347,7 @@ function buildArticle(
     "- [المصنعين](/manufacturers)",
     "- [كل أخبار الذهب](/news)",
     "",
-    "المصدر: سجل الأسعار الداخلي لمنصة ذهب. هذا الملخص معلوماتي ولا يُعد نصيحة استثمارية."
+    "المصدر: سجل الأسعار الداخلي لمنصة ذهب ولقطات أسعار الصرف اليومية المخزّنة. هذا الملخص معلوماتي ولا يُعد نصيحة استثمارية."
   );
 
   const contentEn: string[] = [
@@ -207,8 +366,32 @@ function buildArticle(
     );
   }
 
+  contentEn.push("## Currency rates against the Egyptian pound", "");
+  if (currencyAvailable) {
+    contentEn.push(
+      ...currencyLinesEn,
+      "",
+      "**Source note:** currency rates are derived from daily snapshots stored from an exchange-rate provider. There are no intraday readings; a day without a snapshot is labelled with its latest available observation instead of being estimated.",
+      ""
+    );
+  } else {
+    contentEn.push(
+      "No stored daily currency snapshots were available when this report was generated, so no currency figures are included and no rate was estimated.",
+      ""
+    );
+  }
+
   contentEn.push(
-    `**Recording window:** ${rangeEn} (${DAILY_REPORT_TIMEZONE}).`,
+    "## Recorded facts",
+    `- **Report status:** ${statusLabel(report.status, false)}.`,
+    `- **Gold samples:** ${formatNumber(report.sample_count, false)}.`,
+    `- **Recording window:** ${rangeEn} (${DAILY_REPORT_TIMEZONE}).`,
+    `- **Currency rates status:** ${statusLabel(currencyStatus, false)}.`,
+    "",
+    "## Interpretation",
+    "- The figures above are arithmetic differences between actually recorded readings, not a forecast or a guarantee of future movement.",
+    "- The number of samples and the recording window describe how much of the day is covered; the readings may not represent every trading hour.",
+    "- A currency change means the number of pounds needed for one unit changed; it does not by itself explain why gold moved.",
     "",
     "## Read next",
     "- [Charts](/charts)",
@@ -217,7 +400,7 @@ function buildArticle(
     "- [Manufacturers](/manufacturers)",
     "- [All gold news](/news)",
     "",
-    "Source: the platform's internal price history. This summary is informational and is not investment advice."
+    "Source: the platform's internal price history and stored daily exchange-rate snapshots. This summary is informational and is not investment advice."
   );
 
   return {
@@ -286,12 +469,45 @@ export async function generateDailyMarketReport(options?: {
     });
   }
 
-  const report = buildDailyReportData({
+  const baseReport = buildDailyReportData({
     dateKey,
     expected,
     records,
     generatedAt: now,
   });
+
+  const currencySnapshots = await readCurrencySnapshots();
+  const currencyMetrics = buildCurrencyMetrics({
+    dateKey,
+    currencies: CURRENCIES.map((currency) => ({
+      code: currency.code,
+      name_ar: currency.name_ar,
+      name_en: currency.name_en,
+    })),
+    snapshots: currencySnapshots,
+  });
+  const currencyStatus = summarizeCurrencyStatus(currencyMetrics);
+
+  // Currency snapshots are daily, not intraday; the chart still uses only real
+  // points from the cache and the gold series only real price-history rows.
+  const report: DailyReportData = {
+    ...baseReport,
+    status:
+      baseReport.status === "partial" || currencyStatus !== "complete" ? "partial" : "complete",
+    currency_metrics: currencyMetrics,
+    currency_status: currencyStatus,
+    chart_series: [
+      ...buildReportChartSeries(baseReport.metrics, records),
+      ...buildCurrencyChartSeries(
+        CURRENCIES.map((currency) => ({
+          code: currency.code,
+          name_ar: currency.name_ar,
+          name_en: currency.name_en,
+        })),
+        currencySnapshots
+      ),
+    ],
+  };
 
   const existingReport = await db.execute(
     "SELECT id, news_id FROM daily_market_reports WHERE report_date = ? LIMIT 1",

@@ -49,6 +49,55 @@ export interface MissingMetric {
   name_en: string;
 }
 
+export type CurrencyObservationStatus = "exact" | "previous" | "missing";
+export type CurrencyStatus = "complete" | "partial" | "unavailable";
+
+/**
+ * A supported currency expressed in Egyptian pounds.
+ *
+ * `exact` means the provider snapshot is dated the report day, `previous` means
+ * the latest available earlier snapshot was used (and is labelled with its own
+ * date), and `missing` means no usable observation exists in the cache. Rates
+ * are never extrapolated.
+ */
+export interface CurrencyMetric {
+  code: string;
+  name_ar: string;
+  name_en: string;
+  status: CurrencyObservationStatus;
+  /** EGP per one unit of this currency. */
+  rate: number | null;
+  observed_on: string | null;
+  previous_rate: number | null;
+  previous_on: string | null;
+  change: number | null;
+  change_pct: number | null;
+}
+
+/** One provider daily snapshot. Provider rates are USD-based. */
+export interface CurrencySnapshot {
+  date: string;
+  rates: Record<string, number>;
+}
+
+export interface ReportChartPoint {
+  t: number;
+  v: number;
+}
+
+/**
+ * A chart series stored with the report. Points are only recorded
+ * observations; the shared chart forward-fills between them visually but never
+ * adds a synthetic value of its own.
+ */
+export interface ReportChartSeries {
+  key: string;
+  name_ar: string;
+  name_en: string;
+  unit: "gram" | "coin" | "currency";
+  points: ReportChartPoint[];
+}
+
 export interface DailyReportData {
   report_date: string;
   timezone: string;
@@ -61,6 +110,10 @@ export interface DailyReportData {
   sample_count: number;
   first_at: string | null;
   last_at: string | null;
+  /** Optional so reports stored before this field existed remain readable. */
+  currency_metrics?: CurrencyMetric[];
+  currency_status?: CurrencyStatus;
+  chart_series?: ReportChartSeries[];
 }
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
@@ -321,4 +374,208 @@ export function buildDailyReportData(input: {
     last_at:
       allTimes.length > 0 ? new Date(Math.max(...allTimes)).toISOString() : null,
   };
+}
+
+function roundTo(value: number, digits: number): number {
+  const factor = 10 ** digits;
+  return Math.round(value * factor) / factor;
+}
+
+function rateFrom(rates: Record<string, number>, code: string): number | null {
+  const lower = code.toLowerCase();
+  const value = rates[lower] ?? rates[code.toUpperCase()] ?? rates[code];
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * EGP per one unit of `code`, derived from the provider's USD-based rates.
+ * `rates.egp / rates[code]` because `rates[code]` is units per US dollar.
+ */
+export function egpPerUnit(rates: Record<string, number>, code: string): number | null {
+  if (!rates || typeof rates !== "object") return null;
+  if (code.toUpperCase() === "EGP") return 1;
+  const egp = rateFrom(rates, "EGP");
+  const rate = rateFrom(rates, code);
+  if (egp === null || rate === null) return null;
+  return roundTo(egp / rate, 6);
+}
+
+interface NormalizedSnapshot {
+  date: string;
+  rates: Record<string, number>;
+}
+
+function normalizeSnapshots(snapshots: CurrencySnapshot[]): NormalizedSnapshot[] {
+  const byDate = new Map<string, NormalizedSnapshot>();
+  for (const snapshot of snapshots) {
+    if (!snapshot || typeof snapshot.date !== "string") continue;
+    if (!isValidDateKey(snapshot.date)) continue;
+    if (!snapshot.rates || typeof snapshot.rates !== "object" || Array.isArray(snapshot.rates)) {
+      continue;
+    }
+    byDate.set(snapshot.date, { date: snapshot.date, rates: snapshot.rates });
+  }
+  return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+}
+
+function latestUsable(
+  snapshots: NormalizedSnapshot[],
+  code: string,
+  before: string | null
+): { date: string; rate: number } | null {
+  for (let index = snapshots.length - 1; index >= 0; index -= 1) {
+    const snapshot = snapshots[index];
+    if (before !== null && snapshot.date >= before) continue;
+    const rate = egpPerUnit(snapshot.rates, code);
+    if (rate !== null) return { date: snapshot.date, rate };
+  }
+  return null;
+}
+
+/**
+ * Build one currency metric per supported currency from cached provider daily
+ * snapshots. The report day's snapshot is used when present; otherwise the most
+ * recent earlier snapshot is used and explicitly labelled with its own date.
+ */
+export function buildCurrencyMetrics(input: {
+  dateKey: string;
+  currencies: Array<{ code: string; name_ar: string; name_en: string }>;
+  snapshots: CurrencySnapshot[];
+}): CurrencyMetric[] {
+  const snapshots = normalizeSnapshots(input.snapshots).filter(
+    (snapshot) => snapshot.date <= input.dateKey
+  );
+
+  return input.currencies.map((currency) => {
+    const current = latestUsable(snapshots, currency.code, null);
+    if (!current) {
+      return {
+        code: currency.code,
+        name_ar: currency.name_ar,
+        name_en: currency.name_en,
+        status: "missing",
+        rate: null,
+        observed_on: null,
+        previous_rate: null,
+        previous_on: null,
+        change: null,
+        change_pct: null,
+      };
+    }
+
+    const previous = latestUsable(snapshots, currency.code, current.date);
+    const change =
+      previous && previous.rate > 0 ? roundTo(current.rate - previous.rate, 6) : null;
+    const changePct =
+      previous && previous.rate > 0
+        ? roundTo(((current.rate - previous.rate) / previous.rate) * 100, 2)
+        : null;
+
+    return {
+      code: currency.code,
+      name_ar: currency.name_ar,
+      name_en: currency.name_en,
+      status: current.date === input.dateKey ? "exact" : "previous",
+      rate: current.rate,
+      observed_on: current.date,
+      previous_rate: previous?.rate ?? null,
+      previous_on: previous?.date ?? null,
+      change,
+      change_pct: changePct,
+    };
+  });
+}
+
+export function summarizeCurrencyStatus(metrics: CurrencyMetric[]): CurrencyStatus {
+  if (metrics.length === 0) return "unavailable";
+  const missing = metrics.filter((metric) => metric.status === "missing").length;
+  if (missing === metrics.length) return "unavailable";
+  return missing > 0 ? "partial" : "complete";
+}
+
+/** Sorted, de-duplicated and evenly thinned to a bounded payload size. */
+export function downsamplePoints(
+  points: ReportChartPoint[],
+  maxPoints = 60
+): ReportChartPoint[] {
+  const usable = points
+    .filter((point) => Number.isFinite(point.t) && Number.isFinite(point.v) && point.v > 0)
+    .sort((a, b) => a.t - b.t);
+
+  const deduped: ReportChartPoint[] = [];
+  for (const point of usable) {
+    const previous = deduped[deduped.length - 1];
+    if (previous && previous.t === point.t) deduped[deduped.length - 1] = point;
+    else deduped.push(point);
+  }
+
+  if (deduped.length <= maxPoints || maxPoints < 2) return deduped;
+
+  const step = (deduped.length - 1) / (maxPoints - 1);
+  const sampled: ReportChartPoint[] = [];
+  for (let index = 0; index < maxPoints; index += 1) {
+    const point = deduped[Math.round(index * step)];
+    if (sampled[sampled.length - 1]?.t !== point.t) sampled.push(point);
+  }
+  return sampled;
+}
+
+/** Real recorded sell-price observations for every metric that has samples. */
+export function buildReportChartSeries(
+  metrics: MetricSummary[],
+  records: HistoryInput[],
+  maxPoints = 60
+): ReportChartSeries[] {
+  const byKey = new Map<string, ReportChartPoint[]>();
+  for (const record of records) {
+    const t = parseTimestamp(record.at);
+    if (t === null || !Number.isFinite(record.sell) || record.sell <= 0) continue;
+    const list = byKey.get(record.key);
+    if (list) list.push({ t, v: record.sell });
+    else byKey.set(record.key, [{ t, v: record.sell }]);
+  }
+
+  const series: ReportChartSeries[] = [];
+  for (const metric of metrics) {
+    const points = downsamplePoints(byKey.get(metric.key) ?? [], maxPoints);
+    if (points.length === 0) continue;
+    series.push({
+      key: metric.key,
+      name_ar: metric.name_ar,
+      name_en: metric.name_en,
+      unit: metric.group === "coin" ? "coin" : "gram",
+      points,
+    });
+  }
+  return series;
+}
+
+/** EGP-per-unit history for every currency with at least one snapshot. */
+export function buildCurrencyChartSeries(
+  currencies: Array<{ code: string; name_ar: string; name_en: string }>,
+  snapshots: CurrencySnapshot[],
+  maxPoints = 60
+): ReportChartSeries[] {
+  const normalized = normalizeSnapshots(snapshots);
+  const series: ReportChartSeries[] = [];
+  for (const currency of currencies) {
+    const points: ReportChartPoint[] = [];
+    for (const snapshot of normalized) {
+      const rate = egpPerUnit(snapshot.rates, currency.code);
+      if (rate === null) continue;
+      // Noon UTC keeps a daily snapshot inside the Cairo calendar day it
+      // represents, so a report-day chart contains that day's observation.
+      points.push({ t: Date.parse(`${snapshot.date}T12:00:00.000Z`), v: rate });
+    }
+    const sampled = downsamplePoints(points, maxPoints);
+    if (sampled.length === 0) continue;
+    series.push({
+      key: currency.code,
+      name_ar: currency.name_ar,
+      name_en: currency.name_en,
+      unit: "currency",
+      points: sampled,
+    });
+  }
+  return series;
 }

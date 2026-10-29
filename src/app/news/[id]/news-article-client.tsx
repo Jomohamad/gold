@@ -22,7 +22,8 @@ import {
   sanitizeUrl,
   type NewsBlock,
 } from "@/lib/news-content";
-import { parseTimestamp } from "@/lib/daily-report-core";
+import { parseTimestamp, type DailyReportData } from "@/lib/daily-report-core";
+import { ReportChartSection } from "@/components/news/report-chart-section";
 import { cn } from "@/lib/utils";
 
 interface NewsArticle {
@@ -157,7 +158,13 @@ function RichContent({ blocks, lang }: { blocks: NewsBlock[]; lang: "ar" | "en" 
   );
 }
 
-export default function NewsArticleClient({ article }: { article: NewsArticle }) {
+export default function NewsArticleClient({
+  article,
+  report,
+}: {
+  article: NewsArticle;
+  report?: DailyReportData | null;
+}) {
   const { lang, t } = useLanguage();
   const locale = lang === "ar" ? "ar-EG" : "en-US";
   const BackIcon = lang === "ar" ? ArrowRight : ArrowLeft;
@@ -237,6 +244,8 @@ export default function NewsArticleClient({ article }: { article: NewsArticle })
             </CardContent>
           </Card>
         )}
+
+        {report && <ReportChartSection report={report} />}
 
         {safeSourceUrl && (
           <div className="flex justify-end">

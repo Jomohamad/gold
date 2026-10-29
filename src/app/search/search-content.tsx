@@ -1,12 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AlertCircle, ArrowUpRight, Clock, Loader2, Search, X } from "lucide-react";
+import { AlertCircle, ArrowUpRight, Clock, Loader2, Pin, Search, X } from "lucide-react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/language-context";
+import { useSavedItems } from "@/hooks/use-personalization";
+import { pinQueryParam } from "@/lib/search-pins";
 import { trackEvent } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
@@ -64,6 +66,8 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
   const [recent, setRecent] = useState<string[]>([]);
   const abortRef = useRef<AbortController | null>(null);
   const requestRef = useRef(0);
+  const { pinned } = useSavedItems();
+  const pins = useMemo(() => pinQueryParam(pinned), [pinned]);
 
   useEffect(() => {
     const id = setTimeout(() => setRecent(readRecent()), 0);
@@ -86,10 +90,13 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
     setLoading(true);
     setError("");
     try {
-      const response = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`, {
-        signal: controller.signal,
-        cache: "no-store",
-      });
+      const response = await fetch(
+        `/api/search?q=${encodeURIComponent(trimmed)}${pins ? `&pins=${encodeURIComponent(pins)}` : ""}`,
+        {
+          signal: controller.signal,
+          cache: "no-store",
+        }
+      );
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = (await response.json()) as { groups?: SearchGroup[] };
       if (requestId !== requestRef.current) return;
@@ -115,7 +122,7 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
     } finally {
       if (requestId === requestRef.current) setLoading(false);
     }
-  }, [isAr]);
+  }, [isAr, pins]);
 
   useEffect(() => {
     const timer = setTimeout(() => void runSearch(query), initialQuery ? 0 : 300);
@@ -237,7 +244,8 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
             </p>
             {groups.map((group) => (
               <section key={group.type}>
-                <h2 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  {group.type === "pinned" && <Pin className="size-3 text-gold" />}
                   {isAr ? group.label_ar : group.label_en}
                 </h2>
                 <div className="grid gap-2 sm:grid-cols-2">

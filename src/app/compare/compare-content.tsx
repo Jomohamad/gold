@@ -55,25 +55,8 @@ import {
   type CompareRow,
 } from "@/lib/compare";
 import { parseTimestamp } from "@/lib/daily-report-core";
+import { fetchCurrencyBundle, currencyCurrent, currencySeries } from "@/lib/currency-series";
 import { cn } from "@/lib/utils";
-
-interface CurrencyHistoryPoint {
-  date: string;
-  rates: Record<string, number>;
-}
-
-interface CurrencyBundle {
-  rates: Record<string, number>;
-  points: CurrencyHistoryPoint[];
-  fetchedAt: string | null;
-}
-
-interface CurrencyApiResponse {
-  rates?: Record<string, number>;
-  points?: CurrencyHistoryPoint[];
-  fetchedAt?: string;
-  error?: string;
-}
 
 const COLORS = ["#FBBF24", "#3B82F6", "#10B981", "#F97316", "#A855F7", "#EF4444"];
 const MAX_ITEMS = 6;
@@ -92,43 +75,6 @@ const MODES: Array<{ value: CompareMode; key: string }> = [
   { value: "percent", key: "compare.modePercent" },
   { value: "indexed", key: "compare.modeIndexed" },
 ];
-
-async function fetchCurrencyBundle(): Promise<CurrencyBundle> {
-  const [currentRes, historyRes] = await Promise.allSettled([
-    fetch("/api/currency", { cache: "no-store" }),
-    fetch("/api/currency?history=30", { cache: "no-store" }),
-  ]);
-
-  let rates: Record<string, number> = {};
-  let fetchedAt: string | null = null;
-  if (currentRes.status === "fulfilled" && currentRes.value.ok) {
-    const body = (await currentRes.value.json().catch(() => ({}))) as CurrencyApiResponse;
-    if (body.rates && typeof body.rates === "object") rates = body.rates;
-    if (typeof body.fetchedAt === "string") fetchedAt = body.fetchedAt;
-  }
-
-  let points: CurrencyHistoryPoint[] = [];
-  if (historyRes.status === "fulfilled" && historyRes.value.ok) {
-    const body = (await historyRes.value.json().catch(() => ({}))) as CurrencyApiResponse;
-    if (Array.isArray(body.points)) {
-      points = body.points.filter(
-        (point): point is CurrencyHistoryPoint =>
-          Boolean(
-            point &&
-              typeof point.date === "string" &&
-              point.rates &&
-              typeof point.rates === "object"
-          )
-      );
-    }
-  }
-
-  if (Object.keys(rates).length === 0 && points.length === 0) {
-    throw new Error("Currency rates are unavailable");
-  }
-
-  return { rates, points, fetchedAt };
-}
 
 function formatNumber(value: number | null, locale: string, digits = 2): string {
   if (value === null || !Number.isFinite(value)) return "—";
@@ -237,12 +183,31 @@ export default function CompareContent() {
   const [mode, setMode] = useState<CompareMode>("percent");
   const [selected, setSelected] = useState<string[]>(DEFAULT_ITEMS);
   const [pending, setPending] = useState("");
-  const [now, setNow] = useState(() => Date.now());
+  // Never read the wall clock during render: the server HTML and the hydrating
+  // client would disagree. Zero is deterministic; the newest recorded
+  // observation is a stable fallback until the mount effect sets the real clock.
+  const [now, setNow] = useState(0);
 
   useEffect(() => {
+    setNow(Date.now());
     const interval = setInterval(() => setNow(Date.now()), 60_000);
     return () => clearInterval(interval);
   }, []);
+
+  const observedNow = useMemo(() => {
+    let newest = 0;
+    for (const record of history) {
+      const time = parseTimestamp(record.recorded_at);
+      if (time !== null && time > newest) newest = time;
+    }
+    for (const point of currencyData?.points ?? []) {
+      const time = Date.parse(`${point.date}T12:00:00.000Z`);
+      if (Number.isFinite(time) && time > newest) newest = time;
+    }
+    return newest;
+  }, [history, currencyData]);
+
+  const effectiveNow = now || observedNow || 1;
 
   const period = useMemo(() => periodByKey(periodKey), [periodKey]);
 
@@ -341,32 +306,15 @@ export default function CompareContent() {
           unit_ar: option.unit_ar,
           unit_en: option.unit_en,
           points,
-          current: row ? { t: now, v: Number(row.sell_price) } : null,
+          current: row ? { t: effectiveNow, v: Number(row.sell_price) } : null,
         });
         continue;
       }
 
       if (option.kind === "currency") {
         if (!currencyData) continue;
-        const code = option.ref.toLowerCase();
-        const currentRate = currencyData.rates[code];
-        const egp = currencyData.rates.egp;
-        const points = currencyData.points
-          .map((point) => {
-            const rate = point.rates[code];
-            const pointEgp = point.rates.egp;
-            if (!(rate > 0) || !(pointEgp > 0)) return null;
-            return {
-              t: Date.parse(`${point.date}T12:00:00.000Z`),
-              v: pointEgp / rate,
-            };
-          })
-          .filter(
-            (point): point is { t: number; v: number } =>
-              point !== null && Number.isFinite(point.t) && point.v > 0
-          );
-        const current =
-          currentRate > 0 && egp > 0 ? { t: now, v: egp / currentRate } : null;
+        const points = currencySeries(currencyData, option.ref);
+        const current = currencyCurrent(currencyData, option.ref, effectiveNow);
         if (!current && points.length === 0) continue;
         built.push({
           id,
@@ -418,7 +366,7 @@ export default function CompareContent() {
         );
 
       const currentValue = retail ?? melt;
-      const current = currentValue !== null ? { t: now, v: currentValue } : null;
+      const current = currentValue !== null ? { t: effectiveNow, v: currentValue } : null;
       if (!current && points.length === 0) continue;
 
       built.push({
@@ -441,20 +389,20 @@ export default function CompareContent() {
       });
     }
     return built;
-  }, [selected, optionMap, prices, history, currencyData, productsById, now]);
+  }, [selected, optionMap, prices, history, currencyData, productsById, effectiveNow]);
 
   const rows = useMemo(
-    () => items.map((item) => buildCompareRow(item, period, now)),
-    [items, period, now]
+    () => items.map((item) => buildCompareRow(item, period, effectiveNow)),
+    [items, period, effectiveNow]
   );
 
   const chartData = useMemo(
     () =>
-      buildCompareChart(rows, period, now, mode).map((point) => ({
+      buildCompareChart(rows, period, effectiveNow, mode).map((point) => ({
         t: point.t,
         ...point.values,
       })),
-    [rows, period, now, mode]
+    [rows, period, effectiveNow, mode]
   );
 
   const mixedUnits = useMemo(

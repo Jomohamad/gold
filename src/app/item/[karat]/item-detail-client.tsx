@@ -1,18 +1,8 @@
 "use client"
 
-import { useMemo } from "react"
+import { useEffect, useMemo, useState } from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import {
-  ResponsiveContainer,
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip,
-} from "recharts"
-import { format } from "date-fns"
 import { TrendingUp, TrendingDown, Coins, ArrowLeft, AlertTriangle } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { buttonVariants } from "@/components/ui/button"
@@ -20,41 +10,13 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { PriceAlertCard } from "@/components/alerts/PriceAlertCard"
 import { SaveItemButton } from "@/components/account/SaveItemButton"
 import { PriceDisplay } from "@/components/price/PriceMovement"
+import PriceHistoryChart from "@/components/charts/price-history-chart"
+import { SharePriceImage } from "@/components/share/share-price-image"
 import { useGoldPrices } from "@/hooks/use-gold"
 import { useLanguage } from "@/contexts/language-context"
+import { parseTimestamp } from "@/lib/daily-report-core"
+import type { CompareItem } from "@/lib/compare"
 import { KARATS, COINS, type GoldPrice, type PriceHistory } from "@/types"
-
-const SELL_COLOR = "#FBBF24";
-const BUY_COLOR = "#B45309";
-
-interface TooltipPayloadItem {
-  name?: string | number;
-  value?: number | string;
-}
-
-function ItemTooltip({
-  active,
-  payload,
-  label,
-}: {
-  active?: boolean;
-  payload?: TooltipPayloadItem[];
-  label?: string | number;
-}) {
-  const { lang, t } = useLanguage()
-  if (!active || !payload || payload.length === 0) return null
-  return (
-    <div className="glass rounded-lg border border-border/60 px-3 py-2 text-xs">
-      <p className="mb-1 font-medium text-muted-foreground">{String(label ?? "")}</p>
-      {payload.map((entry) => (
-        <p key={String(entry.name)} className="font-mono text-foreground">
-          {String(entry.name) === "sell" ? t("home.sellPrice") : t("home.buyPrice")}:{" "}
-          {Number(entry.value).toLocaleString(lang === "ar" ? "ar-EG" : "en-US")}
-        </p>
-      ))}
-    </div>
-  )
-}
 
 export default function ItemDetailClient({
   slug,
@@ -67,25 +29,54 @@ export default function ItemDetailClient({
   const { lang, t } = useLanguage()
   const locale = lang === "ar" ? "ar-EG" : "en-US"
 
+  // Live prices carry a server timestamp that is refreshed on every request, so
+  // using them before hydration completes makes the HTML and the client render
+  // disagree. Use the server-provided row for the hydration pass, then switch to
+  // the live row after mount.
+  const [mounted, setMounted] = useState(false)
+  useEffect(() => setMounted(true), [])
+
   const item: GoldPrice | null =
-    data?.prices.find((p) => p.karat === slug) ?? initialItem
+    (mounted ? data?.prices.find((p) => p.karat === slug) : null) ?? initialItem
 
   const history: PriceHistory[] = useMemo(() => {
-    const rows = (data?.priceHistory ?? []).filter((h) => h.karat === slug)
+    const rows = ((mounted ? data?.priceHistory : undefined) ?? []).filter((h) => h.karat === slug)
     return rows.sort(
-      (a, b) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime()
+      (a, b) => (parseTimestamp(a.recorded_at) ?? 0) - (parseTimestamp(b.recorded_at) ?? 0)
     )
-  }, [data, slug])
+  }, [data, mounted, slug])
 
-  const chartData = useMemo(
-    () =>
-      history.map((h) => ({
-        time: format(new Date(h.recorded_at), "dd/MM HH:mm"),
-        sell: Number(h.sell_price),
-        buy: Number(h.buy_price),
-      })),
-    [history]
-  )
+  const series = useMemo<CompareItem | null>(() => {
+    const points = history
+      .map((record) => ({
+        t: parseTimestamp(record.recorded_at),
+        v: Number(record.sell_price),
+      }))
+      .filter(
+        (point): point is { t: number; v: number } =>
+          point.t !== null && Number.isFinite(point.t) && point.v > 0
+      )
+      .sort((a, b) => a.t - b.t)
+    if (points.length === 0 && !item) return null
+    const updatedAt = item?.updated_at ? parseTimestamp(item.updated_at) : null
+    const currentAt = updatedAt ?? points[points.length - 1]?.t ?? null
+    return {
+      id: `gold:${slug}`,
+      kind: "gold",
+      ref: slug,
+      label_ar: item?.name_ar || slug,
+      label_en: item?.name_en || slug,
+      unit_ar: item?.unit === "coin" ? "للقطعة" : "للجرام",
+      unit_en: item?.unit === "coin" ? "per coin" : "per gram",
+      points,
+      current:
+        item && currentAt !== null ? { t: currentAt, v: Number(item.sell_price) } : null,
+    }
+  }, [history, item, slug])
+
+  const latestTimestamp =
+    item?.updated_at ??
+    (history.length > 0 ? history[history.length - 1].recorded_at : null)
 
   const nameKey = `karat.${slug}`
   const translatedName = t(nameKey)
@@ -174,15 +165,43 @@ export default function ItemDetailClient({
                 </div>
               </div>
               <div className="flex flex-col items-start gap-2 sm:items-end">
-                <SaveItemButton
-                  item={{
-                    item_type: coinInfo ? "coin" : "karat",
-                    item_key: slug,
-                    label_ar: item?.name_ar || displayName,
-                    label_en: item?.name_en || displayName,
-                    href: `/item/${slug}`,
-                  }}
-                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <SharePriceImage
+                    prices={data?.prices ?? (item ? [item] : [])}
+                    lastUpdate={data?.lastUpdate ?? item?.updated_at ?? null}
+                    stale={data?.stale}
+                    history={data?.priceHistory}
+                    current={
+                      item
+                        ? {
+                            id: `price-${slug}`,
+                            kind: coinInfo ? "coin" : "karat",
+                            label_ar: item.name_ar || displayName,
+                            label_en: item.name_en || displayName,
+                            href: `/item/${slug}`,
+                            value: {
+                              buy: Number(item.buy_price),
+                              sell: Number(item.sell_price),
+                              unit_ar: item.unit === "coin" ? "للقطعة" : "للجرام",
+                              unit_en: item.unit === "coin" ? "per coin" : "per gram",
+                              updatedAt: item.updated_at ?? null,
+                              stale: data?.stale,
+                            },
+                            series: series?.points ?? [],
+                          }
+                        : undefined
+                    }
+                  />
+                  <SaveItemButton
+                    item={{
+                      item_type: coinInfo ? "coin" : "karat",
+                      item_key: slug,
+                      label_ar: item?.name_ar || displayName,
+                      label_en: item?.name_en || displayName,
+                      href: `/item/${slug}`,
+                    }}
+                  />
+                </div>
                 {item && (
                   <p className="text-xs text-muted-foreground/70">
                     {t("home.lastUpdate")}:{" "}
@@ -276,64 +295,26 @@ export default function ItemDetailClient({
                 <h3 className="mb-4 text-sm font-bold text-foreground">
                   {t("item.historyTitle")}
                 </h3>
-                {chartData.length < 2 ? (
+                {!series ? (
                   <p className="py-10 text-center text-sm text-muted-foreground">
                     {t("item.noHistory")}
                   </p>
                 ) : (
-                  <div className="h-64 w-full">
-                    <ResponsiveContainer width="100%" height="100%">
-                      <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }}>
-                        <defs>
-                          <linearGradient id="itemSellGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor={SELL_COLOR} stopOpacity={0.3} />
-                            <stop offset="95%" stopColor={SELL_COLOR} stopOpacity={0} />
-                          </linearGradient>
-                          <linearGradient id="itemBuyGradient" x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="5%" stopColor={BUY_COLOR} stopOpacity={0.2} />
-                            <stop offset="95%" stopColor={BUY_COLOR} stopOpacity={0} />
-                          </linearGradient>
-                        </defs>
-                        <CartesianGrid strokeDasharray="3 3" stroke="var(--border)" opacity={0.3} />
-                        <XAxis
-                          dataKey="time"
-                          tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          domain={["auto", "auto"]}
-                          tickFormatter={(v: number) => v.toLocaleString(locale)}
-                          tick={{ fill: "var(--muted-foreground)", fontSize: 11 }}
-                          axisLine={false}
-                          tickLine={false}
-                          width={60}
-                        />
-                        <Tooltip content={<ItemTooltip />} />
-                        <Area
-                          type="monotone"
-                          dataKey="buy"
-                          stroke={BUY_COLOR}
-                          strokeWidth={2}
-                          fill="url(#itemBuyGradient)"
-                          dot={false}
-                          connectNulls
-                          animationDuration={300}
-                        />
-                        <Area
-                          type="monotone"
-                          dataKey="sell"
-                          stroke={SELL_COLOR}
-                          strokeWidth={2}
-                          fill="url(#itemSellGradient)"
-                          dot={false}
-                          activeDot={{ r: 4, stroke: SELL_COLOR, strokeWidth: 2 }}
-                          connectNulls
-                          animationDuration={300}
-                        />
-                      </AreaChart>
-                    </ResponsiveContainer>
-                  </div>
+                  <PriceHistoryChart
+                    items={[series]}
+                    defaultPeriod="30d"
+                    height={320}
+                    showStats
+                    latestTimestamp={latestTimestamp}
+                    emptyMessage={{
+                      ar: "لا يوجد سجل أسعار لهذا العنصر بعد.",
+                      en: "No recorded price history for this item yet.",
+                    }}
+                    note={{
+                      ar: "نعرض سعر البيع المسجّل فعلياً لهذا العنصر فقط. لا يتم استبداله بعيار آخر ولا تعويض الأيام المفقودة.",
+                      en: "Only this item's actually recorded sell price is shown. No other karat is substituted and missing days are not filled in.",
+                    }}
+                  />
                 )}
               </CardContent>
             </Card>

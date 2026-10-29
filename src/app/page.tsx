@@ -1,5 +1,6 @@
 ﻿"use client"
 
+import { useMemo } from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { TrendingUp, TrendingDown, Coins, RefreshCw, AlertTriangle } from "lucide-react"
@@ -7,8 +8,10 @@ import toast from "react-hot-toast"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { useGoldPrices, useRefreshLivePrices } from "@/hooks/use-gold"
+import { useSavedItems } from "@/hooks/use-personalization"
 import { HomeInfoSections } from "@/components/home/HomeInfoSections"
 import { HomeQuickTools } from "@/components/home/HomeQuickTools"
+import { HomePriceSaveControls } from "@/components/home/home-price-save-controls"
 import { Advertisements } from "@/components/ads/Advertisements"
 import { PriceDisplay } from "@/components/price/PriceMovement"
 import { KARATS } from "@/types"
@@ -19,7 +22,24 @@ export default function Home() {
   const { data, isLoading, error, isFetching } = useGoldPrices()
   const refreshLivePrices = useRefreshLivePrices()
   const { lang, t } = useLanguage()
-  const prices = data?.prices ?? []
+  const prices = useMemo(() => data?.prices ?? [], [data?.prices])
+  const { pinned: pinnedItems } = useSavedItems()
+  const pinnedKeys = useMemo(
+    () =>
+      new Set(
+        pinnedItems
+          .filter((item) => item.item_type === "karat" || item.item_type === "coin")
+          .map((item) => item.item_key)
+      ),
+    [pinnedItems]
+  )
+  const orderedPrices = useMemo(
+    () =>
+      [...prices].sort(
+        (a, b) => Number(pinnedKeys.has(b.karat)) - Number(pinnedKeys.has(a.karat))
+      ),
+    [prices, pinnedKeys]
+  )
   const locale = lang === "ar" ? "ar-EG" : "en-US"
   const s = data?.settings
   const showAds = (s?.home_show_ads ?? "1") !== "0"
@@ -70,7 +90,7 @@ export default function Home() {
               </div>
             </div>
             <div className="flex items-center gap-2">
-              <SharePriceImage prices={prices} lastUpdate={data?.lastUpdate} stale={data?.stale} />
+              <SharePriceImage prices={prices} lastUpdate={data?.lastUpdate} stale={data?.stale} history={data?.priceHistory} />
               <Button
                 variant="outline"
                 size="sm"
@@ -127,18 +147,21 @@ export default function Home() {
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {prices.map((price, i) => {
+              {orderedPrices.map((price, i) => {
                 const karatInfo = KARATS.find((k) => k.karat === price.karat)
                 const change = price.sell_price - price.buy_price
                 const changePercent = price.sell_price > 0 ? ((change / price.sell_price) * 100) : 0
+                const savedNameAr = karatInfo?.name_ar ?? price.name_ar
+                const savedNameEn = karatInfo?.name_en ?? price.name_en
                 return (
                   <motion.div
                     key={price.karat}
+                    className="relative"
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: i * 0.05 }}
                   >
-                    <Link href={`/item/${price.karat}`} className="block" aria-label={lang === "ar" ? (karatInfo?.name_ar ?? price.name_ar) : (karatInfo?.name_en ?? price.name_en)}>
+                    <Link href={`/item/${price.karat}`} className="block" aria-label={lang === "ar" ? savedNameAr : savedNameEn}>
                       <Card className="surface-premium elevate elevate-gold overflow-hidden">
                       <CardContent className="p-5">
                         <div className="flex items-center justify-between mb-3">
@@ -217,6 +240,15 @@ export default function Home() {
                       </CardContent>
                       </Card>
                     </Link>
+                    <HomePriceSaveControls
+                      item={{
+                        item_type: price.unit === "coin" ? "coin" : "karat",
+                        item_key: price.karat,
+                        label_ar: savedNameAr,
+                        label_en: savedNameEn,
+                        href: `/item/${price.karat}`,
+                      }}
+                    />
                   </motion.div>
                 )
               })}
@@ -239,7 +271,7 @@ export default function Home() {
                       </tr>
                     </thead>
                     <tbody>
-                      {prices.map((price) => {
+                      {orderedPrices.map((price) => {
                         const karatInfo = KARATS.find((k) => k.karat === price.karat)
                         const spread = price.sell_price - price.buy_price
                         return (

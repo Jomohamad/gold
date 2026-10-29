@@ -3,8 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
-import { Newspaper, Clock, ChevronLeft, ArrowRight } from "lucide-react";
+import { Newspaper, Clock, ChevronLeft, ArrowRight, AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { useNews } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 import { trackEvent } from "@/lib/analytics";
@@ -29,7 +30,7 @@ const itemVariants = {
 
 export default function NewsContent() {
   const [visibleCount, setVisibleCount] = useState(ITEMS_PER_PAGE);
-  const { data: articles, isLoading, isError } = useNews();
+  const { data: articles, isLoading, isError, isFetching, refetch } = useNews();
   const { lang, t } = useLanguage();
   const locale = lang === "ar" ? "ar-EG" : "en-US";
 
@@ -71,10 +72,35 @@ export default function NewsContent() {
         )}
 
         {isError && !isLoading && (
-          <div className="flex flex-col items-center justify-center py-16 text-muted-foreground">
-            <Newspaper className="mb-2 size-8 opacity-50" />
-            <p className="text-sm">{t("news.empty")}</p>
-          </div>
+          <Card className="border-red-500/25 bg-red-500/5">
+            <CardContent className="flex flex-col items-center justify-center gap-3 py-14 text-center">
+              <AlertTriangle className="size-8 text-red-400" />
+              <div>
+                <p className="font-medium text-red-400">
+                  {lang === "ar" ? "تعذّر تحميل الأخبار" : "News could not be loaded"}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {lang === "ar"
+                    ? "قد تكون المشكلة مؤقتة في الاتصال. يمكنك إعادة المحاولة دون مغادرة الصفحة."
+                    : "This may be a temporary connection problem. Retry without leaving the page."}
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void refetch()}
+                disabled={isFetching}
+                className="gap-2"
+              >
+                {isFetching ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <RefreshCw className="size-4" />
+                )}
+                {lang === "ar" ? "إعادة المحاولة" : "Try again"}
+              </Button>
+            </CardContent>
+          </Card>
         )}
 
         {!isLoading && !isError && articles && articles.length === 0 && (

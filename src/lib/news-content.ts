@@ -48,8 +48,10 @@ export function sanitizeContentHref(raw: string): string | null {
 }
 
 const LINK_RE = /\[([^\]]+)\]\(([^)\s]+)\)/;
-const BOLD_RE = /\*\*([^*]+)\*\*/g;
-const ITALIC_RE = /\*([^*]+)\*/g;
+// No `g` flag: `String.match` with a global regex drops capture groups and the
+// match index, which used to render every bold label as an empty <strong>.
+const BOLD_RE = /\*\*([^*]+)\*\*/;
+const ITALIC_RE = /\*([^*]+)\*/;
 
 function parseInline(text: string): RichInlineSegment[] {
   const segments: RichInlineSegment[] = [];

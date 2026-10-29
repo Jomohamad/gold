@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { getDb, ensureInitialized } from "@/lib/db";
 import { requirePageEnabled } from "@/lib/page-guard";
 import { excerptFromContent, sanitizeUrl } from "@/lib/news-content";
-import { parseTimestamp } from "@/lib/daily-report-core";
+import { parseTimestamp, type DailyReportData } from "@/lib/daily-report-core";
 import NewsArticleClient from "./news-article-client";
 
 export const dynamic = "force-dynamic";
@@ -59,6 +59,33 @@ async function loadArticle(id: number): Promise<ArticleRow | null> {
 function parseId(raw: string): number | null {
   const value = Number(raw);
   return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+/**
+ * Load the stored report payload that belongs to this article, if any.
+ * Reports written before currency/chart fields existed still parse; the reader
+ * simply has fewer optional sections.
+ */
+async function loadReport(newsId: number): Promise<DailyReportData | null> {
+  await ensureInitialized();
+  const db = getDb();
+  const result = await db.execute(
+    "SELECT data_json FROM daily_market_reports WHERE news_id = ? LIMIT 1",
+    [newsId]
+  );
+  const row = result.rows[0] as Record<string, unknown> | undefined;
+  if (!row) return null;
+  try {
+    const parsed = JSON.parse(String(row.data_json)) as unknown;
+    if (!parsed || typeof parsed !== "object") return null;
+    const report = parsed as DailyReportData;
+    if (typeof report.report_date !== "string" || typeof report.range?.start !== "string") {
+      return null;
+    }
+    return report;
+  } catch {
+    return null;
+  }
 }
 
 function isoDate(value: string | null): string | undefined {
@@ -129,6 +156,8 @@ export default async function NewsArticlePage({ params }: Props) {
 
   const article = await loadArticle(numericId);
   if (!article) notFound();
+
+  const report = await loadReport(article.id);
 
   const title = articleTitle(article);
   const description = articleDescription(article);
@@ -205,6 +234,7 @@ export default async function NewsArticlePage({ params }: Props) {
           source_url: article.source_url,
           published_at: article.published_at,
         }}
+        report={report}
       />
     </>
   );
