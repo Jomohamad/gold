@@ -261,7 +261,18 @@ export function useSavedItems() {
   );
 
   const setPinned = useCallback(
-    async (itemType: SavedItemType, itemKey: string, pinned: boolean) => {
+    async (input: SavedItemInput, pinned: boolean) => {
+      const { item_type: itemType, item_key: itemKey } = input;
+      const exists = isSaved(itemType, itemKey);
+
+      // Pin implies favourite. Pinning an item that was never saved creates the
+      // favourite and pins it in one operation; unpinning never removes it.
+      if (!exists) {
+        if (!pinned) return;
+        await add({ ...input, pinned: true });
+        return;
+      }
+
       if (signedIn) {
         const response = await fetch("/api/account/saved-items", {
           method: "PATCH",
@@ -278,7 +289,7 @@ export function useSavedItems() {
         );
       }
     },
-    [signedIn, queryKey, queryClient]
+    [signedIn, queryKey, queryClient, isSaved, add]
   );
 
   const pinned = useMemo(() => items.filter((item) => item.pinned), [items]);

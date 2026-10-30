@@ -47,15 +47,16 @@ export function SaveItemButton({
             ? "حفظ"
             : "Save"}
       </Button>
-      {showPin && saved && savedItem && (
+      {showPin && (
         <Button
           variant="ghost"
           size="icon-sm"
-          aria-label={savedItem.pinned ? (isAr ? "إلغاء التثبيت" : "Unpin") : isAr ? "تثبيت" : "Pin"}
-          title={savedItem.pinned ? (isAr ? "إلغاء التثبيت" : "Unpin") : isAr ? "تثبيت" : "Pin"}
-          onClick={() => void setPinned(item.item_type, item.item_key, !savedItem.pinned)}
+          aria-pressed={Boolean(savedItem?.pinned)}
+          aria-label={savedItem?.pinned ? (isAr ? "إلغاء التثبيت" : "Unpin") : isAr ? "تثبيت" : "Pin"}
+          title={savedItem?.pinned ? (isAr ? "إلغاء التثبيت" : "Unpin") : isAr ? "تثبيت" : "Pin"}
+          onClick={() => void setPinned(item, !savedItem?.pinned)}
         >
-          <Pin className={cn("size-4", savedItem.pinned && "fill-current text-gold")} />
+          <Pin className={cn("size-4", savedItem?.pinned && "fill-current text-gold")} />
         </Button>
       )}
     </div>

@@ -429,6 +429,7 @@ const translations: TranslationDict = {
   "footer.followUs": { ar: "تابعنا", en: "Follow Us" },
   "footer.copyright": { ar: "جميع الحقوق محفوظة.", en: "All rights reserved." },
   "footer.disclaimer": { ar: "الأسعار لأغراض إعلامية فقط ولا تُعتبر نصيحة مالية.", en: "Prices are for informational purposes only and do not constitute financial advice." },
+  "footer.cookieSettings": { ar: "إعدادات الكوكيز", en: "Cookie settings" },
 
   // ── Price Ticker ──
   "ticker.buy": { ar: "شراء", en: "Buy" },
@@ -458,6 +459,7 @@ const translations: TranslationDict = {
   "a11y.refreshPrices": { ar: "تحديث الأسعار", en: "Refresh prices" },
   "a11y.clearSearch": { ar: "مسح البحث", en: "Clear search" },
   "a11y.removeRecent": { ar: "إزالة من عمليات البحث الأخيرة", en: "Remove from recent searches" },
+  "a11y.openMenu": { ar: "فتح قائمة التنقل", en: "Open navigation menu" },
 
   // ── Navigation ──
   "nav.currency": { ar: "العملات", en: "Currency" },

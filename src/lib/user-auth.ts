@@ -28,8 +28,16 @@ if (!JWT_SECRET) {
 
 /** Only ever sign/verify with HMAC-SHA256, and only with this audience. */
 const JWT_ALGORITHM = "HS256" as const;
-const TOKEN_EXPIRY = "7d";
-const TOKEN_MAX_AGE_SECONDS = 7 * 24 * 60 * 60;
+/**
+ * Member sessions last 30 days and slide forward on use, so a returning visitor
+ * stays signed in across browser restarts without an unlimited token. The
+ * cookie is HttpOnly + SameSite=Lax (+ Secure in production) and the account
+ * row's `session_version` can revoke every token immediately (password change,
+ * suspension or explicit sign-out).
+ */
+export const USER_SESSION_DAYS = 30;
+const TOKEN_EXPIRY = `${USER_SESSION_DAYS}d`;
+const TOKEN_MAX_AGE_SECONDS = USER_SESSION_DAYS * 24 * 60 * 60;
 
 /**
  * Separate cookie name and `aud` claim from the admin session, so an admin token
@@ -184,6 +192,32 @@ export async function getCurrentUser(): Promise<PublicUser | null> {
   const token = (await cookies()).get(USER_COOKIE)?.value;
   if (!token) return null;
   return resolveSessionToken(token);
+}
+
+/**
+ * Resolves the current member and slides the session expiry forward.
+ *
+ * Called by `/api/auth/me`, which every page load already uses to render the
+ * header. The token is only re-signed after the account row and its session
+ * generation have both been verified, so a revoked or suspended account cannot
+ * extend its own session. Setting cookies is allowed in a route handler but not
+ * in a plain server component, hence the dedicated function.
+ */
+export async function renewUserSession(): Promise<PublicUser | null> {
+  const jar = await cookies();
+  const token = jar.get(USER_COOKIE)?.value;
+  if (!token) return null;
+
+  const claims = verifyUserToken(token);
+  if (!claims) return null;
+
+  const row = await loadUserRow(claims.id);
+  if (!row) return null;
+  if (rowSessionVersion(row) !== claims.version) return null;
+
+  const renewed = generateUserToken(claims.id, claims.version);
+  jar.set(USER_COOKIE, renewed, userCookieOptions());
+  return toPublicUser(row);
 }
 
 /**

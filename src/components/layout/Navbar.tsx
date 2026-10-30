@@ -139,7 +139,7 @@ export function Navbar() {
           </span>
         </Link>
 
-        <div className="hidden items-center gap-1 md:flex">
+        <div className="hidden items-center gap-0.5 lg:flex xl:gap-1">
           {visibleNavLinks.map((link) => {
             const Icon = link.icon
             const isActive = pathname === link.href
@@ -148,13 +148,13 @@ export function Navbar() {
                 key={link.href}
                 href={link.href}
                 className={cn(
-                  "relative flex items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors",
+                  "relative flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium transition-colors xl:px-3",
                   isActive
                     ? "text-gold"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <Icon className="size-4" />
+                <Icon className="hidden size-4 xl:block" />
                 {t(link.key)}
                 {isActive && (
                   <motion.div
@@ -197,13 +197,14 @@ export function Navbar() {
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </Button>
 
-          <div className="md:hidden">
+          <div className="lg:hidden">
             <Sheet>
               <SheetTrigger
                 render={
                   <Button
                     variant="ghost"
                     size="icon-sm"
+                    aria-label={t("a11y.openMenu")}
                     className="text-muted-foreground"
                   />
                 }
@@ -288,30 +289,17 @@ export function Navbar() {
                         </button>
                       </>
                     ) : (
-                      <>
-                        <SheetClose
-                          render={
-                            <Link
-                              href="/login"
-                              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
-                            />
-                          }
-                        >
-                          <User className="size-4 text-gold" />
-                          {lang === "ar" ? "تسجيل الدخول" : "Sign in"}
-                        </SheetClose>
-                        <SheetClose
-                          render={
-                            <Link
-                              href="/register"
-                              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                            />
-                          }
-                        >
-                          <Settings2 className="size-4" />
-                          {lang === "ar" ? "إنشاء حساب" : "Create account"}
-                        </SheetClose>
-                      </>
+                      <SheetClose
+                        render={
+                          <Link
+                            href="/register"
+                            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                          />
+                        }
+                      >
+                        <User className="size-4 text-gold" />
+                        {lang === "ar" ? "إنشاء حساب" : "Create account"}
+                      </SheetClose>
                     )}
                   </div>
                 </div>

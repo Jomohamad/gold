@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { CURRENCIES } from "@/types";
 import { requirePageEnabled } from "@/lib/page-guard";
+import { latestItemReportDate } from "@/lib/item-reports";
 import CurrencyDetailClient from "./currency-detail-client";
 
 export const dynamic = "force-dynamic";
@@ -25,5 +26,8 @@ export default async function CurrencyDetailPage({ params }: Props) {
   const entry =
     CURRENCIES.find((c) => c.code.toLowerCase() === decodeURIComponent(code).toLowerCase()) ??
     null;
-  return <CurrencyDetailClient entry={entry} />;
+  const latestReportDate = entry
+    ? await latestItemReportDate("currency", entry.code)
+    : null;
+  return <CurrencyDetailClient entry={entry} latestReportDate={latestReportDate} />;
 }

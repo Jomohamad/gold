@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CartesianGrid,
   Legend,
@@ -14,6 +14,7 @@ import {
 import { AlertTriangle, Loader2, TrendingDown, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/language-context";
+import { useNow } from "@/hooks/use-hydration";
 import {
   COMPARE_PERIODS,
   buildCompareChart,
@@ -208,12 +209,7 @@ export default function PriceHistoryChart({
     }
     return newest;
   }, [items]);
-  const [now, setNow] = useState<number | null>(null);
-  useEffect(() => {
-    setNow(Date.now());
-    const interval = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(interval);
-  }, []);
+  const now = useNow(60_000, 0);
 
   const effectiveNow =
     fixedEnd !== null && fixedEnd > (fixedStart ?? 0)

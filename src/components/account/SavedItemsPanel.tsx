@@ -91,7 +91,7 @@ export function SavedItemsPanel() {
     .slice(0, 4);
 
   const onPin = (item: SavedItem) => {
-    void setPinned(item.item_type, item.item_key, !item.pinned);
+    void setPinned(item, !item.pinned);
   };
   const onRemove = (item: SavedItem) => {
     void remove(item.item_type, item.item_key);
@@ -137,7 +137,7 @@ export function SavedItemsPanel() {
                 <Pin className="size-3.5 text-gold" />
                 {isAr ? "مثبتة" : "Pinned"}
               </h3>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {pinned.map((item) => (
                   <SavedCard key={`${item.item_type}:${item.item_key}`} item={item} lang={lang} onPin={onPin} onRemove={onRemove} />
                 ))}
@@ -151,7 +151,7 @@ export function SavedItemsPanel() {
                 <Heart className="size-3.5 text-gold" />
                 {isAr ? "المفضلة" : "Favourites"}
               </h3>
-              <div className="grid gap-2 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {favourites.map((item) => (
                   <SavedCard key={`${item.item_type}:${item.item_key}`} item={item} lang={lang} onPin={onPin} onRemove={onRemove} />
                 ))}
@@ -164,7 +164,7 @@ export function SavedItemsPanel() {
               <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 {isAr ? "أُضيفت مؤخرًا" : "Recently saved"}
               </h3>
-              <div className={cn("grid gap-2 sm:grid-cols-2")}>
+              <div className={cn("grid grid-cols-1 gap-2 sm:grid-cols-2")}>
                 {recent.map((item) => (
                   <SavedCard key={`recent:${item.item_type}:${item.item_key}`} item={item} lang={lang} onPin={onPin} onRemove={onRemove} />
                 ))}

@@ -6,6 +6,7 @@ import { X } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { useGoldPrices } from "@/hooks/use-gold"
 import { pageEnabled } from "@/lib/pages"
+import { OPEN_CONSENT_SETTINGS_EVENT } from "@/lib/consent"
 
 const socialLinks = [
   { platform: "Instagram", href: "https://www.instagram.com/im_notxyter?igsh=azJmZXN0cnZ1YWdz", icon: Globe },
@@ -28,6 +29,7 @@ export function Footer() {
     { href: "/store", slug: "store" },
     { href: "/community", slug: "community" },
     { href: "/suggestions", slug: "suggestions" },
+    { href: "/faq", slug: "faq" },
   ]
 
   const quickLinks = quickLinkDefs
@@ -98,6 +100,23 @@ export function Footer() {
                   </Link>
                 </li>
               ))}
+              <li>
+                <button
+                  type="button"
+                  onClick={() => window.dispatchEvent(new Event(OPEN_CONSENT_SETTINGS_EVENT))}
+                  className="text-start text-sm text-muted-foreground transition-colors hover:text-gold"
+                >
+                  {t("footer.cookieSettings")}
+                </button>
+              </li>
+              <li>
+                <Link
+                  href="/faq"
+                  className="text-sm text-muted-foreground transition-colors hover:text-gold"
+                >
+                  {t("nav.faq")}
+                </Link>
+              </li>
             </ul>
           </div>
 

@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { ensureInitialized, getDb } from "@/lib/db";
 import { parseTimestamp } from "@/lib/daily-report-core";
+import { allItemMeta, itemReportPath } from "@/lib/item-reports";
 
 const BASE_URL = "https://egoldlive.com";
 const CURRENCY_CODES = ["EGP", "USD", "SAR", "AED", "EUR"];
@@ -53,9 +54,36 @@ function asDate(...values: Array<string | null>): Date {
   return new Date();
 }
 
+/**
+ * Stored daily-report dates, newest first. Per-item pages are derived from
+ * these payloads; the sitemap only lists days that actually exist, so a crawler
+ * never discovers a report page that would 404.
+ */
+async function recentReportDates(limit = 30): Promise<string[]> {
+  try {
+    await ensureInitialized();
+    const db = getDb();
+    const result = await db.execute(
+      `SELECT report_date FROM daily_market_reports
+       ORDER BY report_date DESC
+       LIMIT ?`,
+      [limit]
+    );
+    return result.rows
+      .map((raw) => String((raw as Record<string, unknown>).report_date ?? ""))
+      .filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value));
+  } catch (error) {
+    console.error("[sitemap] could not load daily report dates:", error);
+    return [];
+  }
+}
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date();
   const news = await publishedNews();
+  const reportDates = await recentReportDates();
+  const goldItems = allItemMeta("gold");
+  const currencyItems = allItemMeta("currency");
 
   return [
     {
@@ -77,6 +105,16 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         changeFrequency: "weekly",
         priority: 0.6,
       })
+    ),
+    ...reportDates.flatMap((date) =>
+      [...goldItems, ...currencyItems].map(
+        (item): MetadataRoute.Sitemap[number] => ({
+          url: `${BASE_URL}${itemReportPath(item.kind, item.key, date)}`,
+          lastModified: asDate(date),
+          changeFrequency: "monthly",
+          priority: 0.5,
+        })
+      )
     ),
     {
       url: `${BASE_URL}/charts`,

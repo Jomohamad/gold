@@ -248,17 +248,17 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
                   {group.type === "pinned" && <Pin className="size-3 text-gold" />}
                   {isAr ? group.label_ar : group.label_en}
                 </h2>
-                <div className="grid gap-2 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                   {group.items.map((item) => (
                     <Link
                       key={item.id}
                       href={item.href}
                       className={cn(
-                        "flex items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/50 p-3 transition-colors",
+                        "flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/50 p-3 transition-colors",
                         "hover:border-gold/40 hover:bg-card"
                       )}
                     >
-                      <span className="min-w-0">
+                      <span className="min-w-0 flex-1">
                         <span className="block truncate text-sm font-medium text-foreground">{label(item)}</span>
                         {subtitle(item) && (
                           <span className="block truncate text-[11px] text-muted-foreground">{subtitle(item)}</span>

@@ -3,10 +3,12 @@
 import { useState } from "react";
 import Link from "next/link";
 import {
+  ArrowUpRight,
   CalendarDays,
   Eye,
   EyeOff,
   KeyRound,
+  Lightbulb,
   Loader2,
   Lock,
   Mail,
@@ -15,6 +17,7 @@ import {
   ShieldCheck,
   SlidersHorizontal,
   UserRound,
+  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -221,6 +224,44 @@ function ProfileEditor({ user }: { user: AccountUser }) {
           </div>
         </CardContent>
       </Card>
+
+      {/* Community shortcuts: both destinations are real, public pages. */}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+        <Link
+          href="/community"
+          className="glass group flex items-center gap-3 rounded-xl border p-4 transition-colors hover:border-gold/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold/10 text-gold">
+            <Users className="size-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-foreground">
+              {lang === "ar" ? "مجتمع ذهب" : "Dhahab community"}
+            </span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {lang === "ar" ? "شارك وتابع نقاشات الأعضاء" : "Join and follow member discussions"}
+            </span>
+          </span>
+          <ArrowUpRight className="ms-auto size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-gold" />
+        </Link>
+        <Link
+          href="/suggestions"
+          className="glass group flex items-center gap-3 rounded-xl border p-4 transition-colors hover:border-gold/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold/10 text-gold">
+            <Lightbulb className="size-5" />
+          </span>
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-foreground">
+              {lang === "ar" ? "الاقتراحات" : "Suggestions"}
+            </span>
+            <span className="block truncate text-xs text-muted-foreground">
+              {lang === "ar" ? "اقترح ميزة أو أبلغ عن مشكلة" : "Suggest a feature or report an issue"}
+            </span>
+          </span>
+          <ArrowUpRight className="ms-auto size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-gold" />
+        </Link>
+      </div>
 
       {/* Profile details */}
       <div className="mt-6">

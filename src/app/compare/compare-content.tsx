@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -42,6 +42,7 @@ import {
   type ManufacturerWithProducts,
 } from "@/hooks/use-manufacturers";
 import { useLanguage } from "@/contexts/language-context";
+import { useNow } from "@/hooks/use-hydration";
 import { CURRENCIES, type GoldPrice, type PriceHistory } from "@/types";
 import {
   buildCompareChart,
@@ -184,15 +185,9 @@ export default function CompareContent() {
   const [selected, setSelected] = useState<string[]>(DEFAULT_ITEMS);
   const [pending, setPending] = useState("");
   // Never read the wall clock during render: the server HTML and the hydrating
-  // client would disagree. Zero is deterministic; the newest recorded
-  // observation is a stable fallback until the mount effect sets the real clock.
-  const [now, setNow] = useState(0);
-
-  useEffect(() => {
-    setNow(Date.now());
-    const interval = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(interval);
-  }, []);
+  // client would disagree. `useNow` keeps a deterministic starting value and
+  // switches to the real clock after hydration, refreshing every minute.
+  const now = useNow(60_000);
 
   const observedNow = useMemo(() => {
     let newest = 0;

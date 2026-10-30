@@ -125,7 +125,7 @@ export default function CalculatorsPageContent({
           });
         }}
       >
-        <TabsList className="glass mb-6 w-full justify-start">
+        <TabsList className="glass mb-6 max-w-full w-full justify-start overflow-x-auto overscroll-x-contain">
           {enabledDefs.map((def) => (
             <TabsTrigger key={def.slug} value={def.slug}>
               {t(def.tabKey)}

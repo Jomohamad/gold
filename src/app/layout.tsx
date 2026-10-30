@@ -1,13 +1,16 @@
 import type { Metadata } from "next"
-import { Suspense } from "react"
 import { Cairo } from "next/font/google"
 import { Providers } from "@/components/providers"
 import { SiteShell } from "@/components/layout/SiteShell"
-import { AnalyticsTracker } from "@/components/analytics-tracker"
 import "./globals.css"
 
+// Cairo stays as the Arabic fallback for devices without a suitable system
+// Arabic face. The primary UI stack is the platform system font (see
+// globals.css), so the site follows Apple/Windows/Android typography instead of
+// shipping a single web font for every script. SF Pro is never redistributed:
+// `-apple-system` resolves to the font already installed on Apple devices.
 const cairo = Cairo({
-  variable: "--font-sans",
+  variable: "--font-cairo",
   subsets: ["arabic", "latin"],
   display: "swap",
   weight: ["300", "400", "500", "600", "700", "800", "900"],
@@ -70,11 +73,9 @@ export default function RootLayout({
             __html: `(function(){try{var l=localStorage.getItem('lang');if(l==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}else if(l==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl';}}catch(e){}})()`,
           }}
         />
-        <script
-          async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-3541025583422325"
-          crossOrigin="anonymous"
-        />
+        {/* AdSense is injected from ConsentScripts only after the visitor grants
+            marketing consent. Loading it here would run a non-essential tracker
+            before any choice is made. */}
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
@@ -107,9 +108,6 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
         <Providers>
-          <Suspense fallback={null}>
-            <AnalyticsTracker />
-          </Suspense>
           <SiteShell>{children}</SiteShell>
         </Providers>
       </body>

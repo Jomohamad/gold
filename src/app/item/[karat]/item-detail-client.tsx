@@ -1,9 +1,9 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useMemo } from "react"
 import Link from "next/link"
 import { motion } from "framer-motion"
-import { TrendingUp, TrendingDown, Coins, ArrowLeft, AlertTriangle } from "lucide-react"
+import { TrendingUp, TrendingDown, Coins, ArrowLeft, AlertTriangle, CalendarDays } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -13,6 +13,7 @@ import { PriceDisplay } from "@/components/price/PriceMovement"
 import PriceHistoryChart from "@/components/charts/price-history-chart"
 import { SharePriceImage } from "@/components/share/share-price-image"
 import { useGoldPrices } from "@/hooks/use-gold"
+import { useHydrated } from "@/hooks/use-hydration"
 import { useLanguage } from "@/contexts/language-context"
 import { parseTimestamp } from "@/lib/daily-report-core"
 import type { CompareItem } from "@/lib/compare"
@@ -21,9 +22,11 @@ import { KARATS, COINS, type GoldPrice, type PriceHistory } from "@/types"
 export default function ItemDetailClient({
   slug,
   initialItem,
+  latestReportDate = null,
 }: {
   slug: string
   initialItem: GoldPrice | null
+  latestReportDate?: string | null
 }) {
   const { data, isLoading, error } = useGoldPrices()
   const { lang, t } = useLanguage()
@@ -33,8 +36,7 @@ export default function ItemDetailClient({
   // using them before hydration completes makes the HTML and the client render
   // disagree. Use the server-provided row for the hydration pass, then switch to
   // the live row after mount.
-  const [mounted, setMounted] = useState(false)
-  useEffect(() => setMounted(true), [])
+  const mounted = useHydrated()
 
   const item: GoldPrice | null =
     (mounted ? data?.prices.find((p) => p.karat === slug) : null) ?? initialItem
@@ -201,6 +203,15 @@ export default function ItemDetailClient({
                       href: `/item/${slug}`,
                     }}
                   />
+                  {latestReportDate && (
+                    <Link
+                      href={`/news/gold/${encodeURIComponent(slug)}/${latestReportDate}`}
+                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                    >
+                      <CalendarDays className="size-4" />
+                      {lang === "ar" ? "أحدث تقرير يومي" : "Latest daily report"}
+                    </Link>
+                  )}
                 </div>
                 {item && (
                   <p className="text-xs text-muted-foreground/70">

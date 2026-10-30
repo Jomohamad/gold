@@ -47,11 +47,9 @@ export function HomePriceSaveControls({ item }: { item: SavedItemInput }) {
 
   const onPin = () =>
     run("pin", async () => {
-      if (!saved) {
-        await add({ ...item, pinned: true });
-      } else {
-        await setPinned(item.item_type, item.item_key, !entry?.pinned);
-      }
+      // `setPinned` itself adds the favourite when the item is not saved yet,
+      // so a single tap always results in a pinned + saved item.
+      await setPinned(item, !entry?.pinned);
     });
 
   const saveLabel = saved

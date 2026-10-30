@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { useState, useRef, useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PriceHistoryChart from "@/components/charts/price-history-chart";
 import { useGoldPrices } from "@/hooks/use-gold";
+import { useNow } from "@/hooks/use-hydration";
 import { useLanguage } from "@/contexts/language-context";
 import { trackEvent } from "@/lib/analytics";
 import { periodByKey, type CompareItem } from "@/lib/compare";
@@ -41,7 +42,7 @@ export default function ChartsPageClient() {
   const [selectedKarats, setSelectedKarats] = useState<string[]>(DEFAULT_KARATS);
   const [selectedCurrencies, setSelectedCurrencies] = useState<string[]>(DEFAULT_CURRENCIES);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [now, setNow] = useState(0);
+  const now = useNow(60_000);
   const chartRef = useRef<HTMLDivElement>(null);
   const locale = lang === "ar" ? "ar-EG" : "en-US";
 
@@ -52,12 +53,6 @@ export default function ChartsPageClient() {
     staleTime: 30 * 60 * 1000,
     retry: false,
   });
-
-  useEffect(() => {
-    setNow(Date.now());
-    const interval = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(interval);
-  }, []);
 
   const allHistory = useMemo(() => pricesData?.priceHistory ?? [], [pricesData?.priceHistory]);
 

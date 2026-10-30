@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { toPng } from "html-to-image";
 import toast from "react-hot-toast";
 import {
@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/contexts/language-context";
+import { useHydrated } from "@/hooks/use-hydration";
 import { trackEvent } from "@/lib/analytics";
 import { parseTimestamp } from "@/lib/daily-report-core";
 import { cn } from "@/lib/utils";
@@ -238,8 +239,7 @@ export function SharePriceImage({
   // The capture surface shows the live "last update" timestamp, which can be
   // newer on the client than in the server HTML. Rendering it only after mount
   // keeps hydration deterministic without hiding any data from the actual image.
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useHydrated();
 
   const targets = useMemo<ShareTarget[]>(() => {
     const list: ShareTarget[] = [];

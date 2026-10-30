@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/user-auth";
+import { renewUserSession } from "@/lib/user-auth";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +12,9 @@ export const dynamic = "force-dynamic";
  */
 export async function GET() {
   try {
-    const user = await getCurrentUser();
+    // Sliding renewal: a valid session keeps its full lifetime while the member
+    // is active. Revoked/suspended accounts are rejected before any new token.
+    const user = await renewUserSession();
     return NextResponse.json({ user });
   } catch (error) {
     console.error("user session error:", error);

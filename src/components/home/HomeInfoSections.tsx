@@ -16,6 +16,9 @@ export function HomeInfoSections() {
   const { t, lang } = useLanguage()
   const { data: faqItems } = usePublicFaq()
 
+  // The homepage stays a summary: at most five published questions. The full,
+  // grouped list remains on /faq (linked below and in the footer), and the FAQ
+  // rows themselves are untouched.
   const faqs = useMemo(
     () =>
       (faqItems ?? [])
@@ -24,7 +27,8 @@ export function HomeInfoSections() {
           question: lang === "ar" ? item.question_ar || item.question_en : item.question_en || item.question_ar,
           answer: lang === "ar" ? item.answer_ar || item.answer_en : item.answer_en || item.answer_ar,
         }))
-        .filter((item) => item.question && item.answer),
+        .filter((item) => item.question && item.answer)
+        .slice(0, 5),
     [faqItems, lang]
   )
 

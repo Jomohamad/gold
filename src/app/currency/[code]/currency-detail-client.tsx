@@ -14,7 +14,7 @@ import {
 } from "recharts"
 import { format } from "date-fns"
 import { ar as arLocale } from "date-fns/locale"
-import { ArrowLeft, RefreshCw, AlertTriangle, Globe } from "lucide-react"
+import { ArrowLeft, RefreshCw, AlertTriangle, Globe, CalendarDays } from "lucide-react"
 import { Card, CardContent } from "@/components/ui/card"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -74,8 +74,10 @@ function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
 
 export default function CurrencyDetailClient({
   entry,
+  latestReportDate = null,
 }: {
   entry: (typeof CURRENCIES)[number] | null
+  latestReportDate?: string | null
 }) {
   const { lang, t } = useLanguage()
   const locale = lang === "ar" ? "ar-EG" : "en-US"
@@ -299,6 +301,15 @@ const fetchLive = useCallback(async () => {
                 href: `/currency/${entry.code}`,
               }}
             />
+            {latestReportDate && (
+              <Link
+                href={`/news/currency/${encodeURIComponent(entry.code)}/${latestReportDate}`}
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <CalendarDays className="size-4" />
+                {lang === "ar" ? "أحدث تقرير يومي" : "Latest daily report"}
+              </Link>
+            )}
             <Button variant="outline" size="sm" onClick={reload} disabled={isLoading}>
               <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />
               {t("common.refresh")}

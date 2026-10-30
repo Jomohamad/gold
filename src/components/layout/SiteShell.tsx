@@ -11,6 +11,7 @@ import { ScrollToTop } from "@/components/layout/ScrollToTop"
 import { RefreshButton } from "@/components/layout/RefreshButton"
 import { PriceAlertWatcher } from "@/components/layout/PriceAlertWatcher"
 import { ContentProtection } from "@/components/layout/ContentProtection"
+import { CookieConsent } from "@/components/consent/cookie-consent"
 import { isMaintenanceActive, durationUnitMs } from "@/lib/settings-utils"
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
@@ -101,6 +102,7 @@ function PublicSite({ children }: { children: React.ReactNode }) {
       <Navbar />
       <main id="main-content" className="flex-1">{children}</main>
       <Footer />
+      <CookieConsent />
       <ScrollToTop />
       <RefreshButton />
       <PriceAlertWatcher />

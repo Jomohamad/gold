@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "framer-motion";
 import { AlertCircle, ArrowUpRight, Heart, Loader2, Pin, Search, X } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 import { Button } from "@/components/ui/button";
@@ -75,6 +76,7 @@ export function SiteSearch() {
   const isAr = lang === "ar";
   const router = useRouter();
   const rootRef = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
@@ -87,6 +89,11 @@ export function SiteSearch() {
   const [error, setError] = useState("");
   const [activeIndex, setActiveIndex] = useState(-1);
   const [category, setCategory] = useState("all");
+  const [placeholderIndex, setPlaceholderIndex] = useState(0);
+
+  const placeholders = isAr
+    ? ["ابحث عن عيار 21 أو 24", "ابحث عن عملة مثل الدولار", "ابحث عن مصنّع أو منتج", "ابحث في الأخبار والتقارير"]
+    : ["Search 21K or 24K gold", "Search a currency such as USD", "Search a manufacturer or product", "Search news and daily reports"];
 
   const pins = useMemo(() => pinQueryParam(pinned), [pinned]);
 
@@ -136,7 +143,9 @@ export function SiteSearch() {
   useEffect(() => {
     if (!open) return;
     const onPointerDown = (event: MouseEvent | TouchEvent) => {
-      if (!rootRef.current?.contains(event.target as Node)) close();
+      const target = event.target as Node;
+      if (rootRef.current?.contains(target) || panelRef.current?.contains(target)) return;
+      close();
     };
     document.addEventListener("mousedown", onPointerDown);
     document.addEventListener("touchstart", onPointerDown);
@@ -154,6 +163,44 @@ export function SiteSearch() {
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [open, close]);
+
+  // Lock the page behind the overlay so the results list is the only scroller.
+  useEffect(() => {
+    if (!open) return;
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previous;
+    };
+  }, [open]);
+
+  // Cmd/Ctrl+K (and "/" outside a field) opens search from anywhere.
+  useEffect(() => {
+    const onGlobalKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const typing =
+        target?.tagName === "INPUT" ||
+        target?.tagName === "TEXTAREA" ||
+        target?.tagName === "SELECT" ||
+        target?.isContentEditable;
+      if ((event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) || (event.key === "/" && !typing)) {
+        event.preventDefault();
+        setOpen(true);
+      }
+    };
+    window.addEventListener("keydown", onGlobalKey);
+    return () => window.removeEventListener("keydown", onGlobalKey);
+  }, []);
+
+  // Rotating hint text only while the field is empty.
+  useEffect(() => {
+    if (!open || query.trim()) return;
+    const id = setInterval(
+      () => setPlaceholderIndex((index) => (index + 1) % placeholders.length),
+      3200
+    );
+    return () => clearInterval(id);
+  }, [open, query, placeholders.length]);
 
   // Debounced, abortable request. The request id guard covers the small window
   // between an abort and the rejected promise resolving. State is reset from
@@ -253,52 +300,85 @@ export function SiteSearch() {
         <Search className="size-4" />
       </Button>
 
-      {open && (
-        <div
-          role="dialog"
-          aria-label={isAr ? "بحث في الموقع" : "Site search"}
-          className="fixed start-1/2 top-16 z-[60] w-[calc(100%-1rem)] max-w-2xl -translate-x-1/2 overflow-hidden rounded-xl border border-border/70 bg-card/98 shadow-2xl shadow-black/30 backdrop-blur-md"
-        >
-          <div className="flex items-center gap-2 border-b border-border/60 px-3">
-            <Search className="size-4 shrink-0 text-muted-foreground" />
-            <input
-              ref={inputRef}
-              value={query}
-              onChange={(event) => {
-                const next = event.target.value;
-                setQuery(next);
-                setActiveIndex(-1);
-                setCategory("all");
-                if (next.trim().length < 2) {
-                  abortRef.current?.abort();
-                  setGroups([]);
-                  setError("");
-                  setLoading(false);
-                }
-              }}
-              onKeyDown={onKeyDown}
-              placeholder={isAr ? "ذهب، عملة، مصنّع، خبر..." : "Gold, currency, manufacturer, news..."}
-              className="h-12 min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground/70"
-              role="combobox"
-              aria-expanded={groups.length > 0}
-              aria-controls="site-search-results"
-              aria-autocomplete="list"
-              aria-activedescendant={
-                activeIndex >= 0 ? `site-search-item-${activeIndex}` : undefined
-              }
+      <AnimatePresence>
+        {open && (
+          <>
+            <motion.div
+              key="site-search-backdrop"
+              aria-hidden
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.18 }}
+              onClick={close}
+              className="fixed inset-0 z-[70] bg-black/55 backdrop-blur-sm"
             />
-            {loading && <Loader2 className="size-4 shrink-0 animate-spin text-gold" />}
-            {query && (
-              <button
-                type="button"
-                onClick={() => setQuery("")}
-                aria-label={isAr ? "مسح البحث" : "Clear search"}
-                className="rounded p-1.5 text-muted-foreground hover:text-foreground"
-              >
-                <X className="size-4" />
-              </button>
-            )}
-          </div>
+
+            <motion.div
+              key="site-search-panel"
+              ref={panelRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label={isAr ? "بحث في الموقع" : "Site search"}
+              initial={{ y: -28, opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              exit={{ y: -28, opacity: 0 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="fixed inset-x-0 top-0 z-[71]"
+            >
+              <div className="glass-command border-b shadow-2xl shadow-black/40">
+                <div className="mx-auto w-full max-w-7xl px-3 pb-3 pt-3 sm:px-6 lg:px-8">
+                  <div className="flex items-center gap-2 rounded-2xl border border-border/60 bg-background/60 px-3 focus-within:border-gold/50 focus-within:ring-2 focus-within:ring-gold/20">
+                    <Search className="size-4 shrink-0 text-muted-foreground" />
+                    <input
+                      ref={inputRef}
+                      value={query}
+                      onChange={(event) => {
+                        const next = event.target.value;
+                        setQuery(next);
+                        setActiveIndex(-1);
+                        setCategory("all");
+                        if (next.trim().length < 2) {
+                          abortRef.current?.abort();
+                          setGroups([]);
+                          setError("");
+                          setLoading(false);
+                        }
+                      }}
+                      onKeyDown={onKeyDown}
+                      placeholder={placeholders[placeholderIndex]}
+                      className="h-12 min-w-0 flex-1 bg-transparent text-base text-foreground outline-none placeholder:text-muted-foreground/70"
+                      role="combobox"
+                      aria-expanded={groups.length > 0}
+                      aria-controls="site-search-results"
+                      aria-autocomplete="list"
+                      aria-activedescendant={
+                        activeIndex >= 0 ? `site-search-item-${activeIndex}` : undefined
+                      }
+                    />
+                    {loading && <Loader2 className="size-4 shrink-0 animate-spin text-gold" />}
+                    {query && (
+                      <button
+                        type="button"
+                        onClick={() => setQuery("")}
+                        aria-label={isAr ? "مسح البحث" : "Clear search"}
+                        className="rounded p-1.5 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="size-4" />
+                      </button>
+                    )}
+                    <kbd className="hidden shrink-0 rounded border border-border/70 px-1.5 py-0.5 text-[10px] text-muted-foreground sm:inline">
+                      Esc
+                    </kbd>
+                    <button
+                      type="button"
+                      onClick={close}
+                      aria-label={isAr ? "إغلاق البحث" : "Close search"}
+                      className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground"
+                    >
+                      <X className="size-4" />
+                    </button>
+                  </div>
 
           {groups.length > 1 && (
             <div className="flex gap-1.5 overflow-x-auto border-b border-border/60 px-2 py-2">
@@ -452,12 +532,16 @@ export function SiteSearch() {
             )}
           </div>
 
-          <div className="flex items-center justify-between border-t border-border/60 px-3 py-1.5 text-[10px] text-muted-foreground/70">
-            <span>{isAr ? "Enter للفتح · Esc للإغلاق" : "Enter to open · Esc to close"}</span>
-            <span dir="ltr">egoldlive.com</span>
-          </div>
-        </div>
-      )}
+                  <div className="flex items-center justify-between border-t border-border/60 px-3 py-1.5 text-[10px] text-muted-foreground/70">
+                    <span>{isAr ? "Enter للفتح · Esc للإغلاق" : "Enter to open · Esc to close"}</span>
+                    <span dir="ltr">egoldlive.com</span>
+                  </div>
+                </div>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

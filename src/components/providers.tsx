@@ -5,6 +5,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { Toaster } from "react-hot-toast"
 import { LanguageProvider } from "@/contexts/language-context"
+import { ConsentProvider } from "@/components/consent/consent-provider"
+import { ConsentScripts } from "@/components/consent/consent-scripts"
 
 export function Providers({ children }: { children: ReactNode }) {
   const queryClient = useMemo(
@@ -22,30 +24,33 @@ export function Providers({ children }: { children: ReactNode }) {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <LanguageProvider>
-        <TooltipProvider delay={200}>
-          {children}
-          <Toaster
-            position="top-center"
-            toastOptions={{
-              duration: 3000,
-              style: {
-                direction: "rtl",
-                background: "var(--card)",
-                color: "var(--card-foreground)",
-                border: "1px solid var(--border)",
-                borderRadius: "var(--radius)",
-              },
-              success: {
-                iconTheme: {
-                  primary: "#FBBF24",
-                  secondary: "var(--card)",
+      <ConsentProvider>
+        <ConsentScripts />
+        <LanguageProvider>
+          <TooltipProvider delay={200}>
+            {children}
+            <Toaster
+              position="top-center"
+              toastOptions={{
+                duration: 3000,
+                style: {
+                  direction: "rtl",
+                  background: "var(--card)",
+                  color: "var(--card-foreground)",
+                  border: "1px solid var(--border)",
+                  borderRadius: "var(--radius)",
                 },
-              },
-            }}
-          />
-        </TooltipProvider>
-      </LanguageProvider>
+                success: {
+                  iconTheme: {
+                    primary: "#FBBF24",
+                    secondary: "var(--card)",
+                  },
+                },
+              }}
+            />
+          </TooltipProvider>
+        </LanguageProvider>
+      </ConsentProvider>
     </QueryClientProvider>
   )
 }

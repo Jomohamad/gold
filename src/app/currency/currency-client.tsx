@@ -184,7 +184,7 @@ export default function CurrencyPageClient() {
           </div>
         ) : (
           <Tabs defaultValue="convert">
-            <TabsList className="glass mb-6 w-full justify-start">
+            <TabsList className="glass mb-6 max-w-full w-full justify-start overflow-x-auto overscroll-x-contain">
               <TabsTrigger value="convert">{t("currency.converterTab")}</TabsTrigger>
               <TabsTrigger value="compare">{t("currency.compareTab")}</TabsTrigger>
             </TabsList>
