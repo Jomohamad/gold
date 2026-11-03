@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/language-context";
+import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { useRegister, errorMessage } from "@/hooks/use-user";
 
 /**
@@ -24,7 +25,18 @@ export default function RegisterPage() {
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [error, setError] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  // Remounting the widget is the supported way to obtain a fresh token after
+  // the previous one has been consumed by a failed attempt.
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const turnstileConfigured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
   const register = useRegister();
+
+  const resetCaptcha = () => {
+    if (!turnstileConfigured) return;
+    setTurnstileToken("");
+    setCaptchaKey((value) => value + 1);
+  };
 
   // Same safe `?next=` handling as the sign-in page: relative paths only, so it
   // can never be used as an open redirect.
@@ -43,13 +55,17 @@ export default function RegisterPage() {
       return;
     }
     register.mutate(
-      { name, email, password },
+      { name, email, password, ...(turnstileToken ? { turnstileToken } : {}) },
       {
         onSuccess: () => router.replace(nextPath()),
-        onError: (err) =>
+        onError: (err) => {
           setError(
             errorMessage(err, lang === "ar" ? "تعذر إنشاء الحساب" : "Could not create the account")
-          ),
+          );
+          // Turnstile tokens are single-use. A token that was sent to a failed
+          // attempt cannot be replayed, so make sure the retry gets a new one.
+          if (turnstileToken) resetCaptcha();
+        },
       }
     );
   };
@@ -138,6 +154,15 @@ export default function RegisterPage() {
                 onChange={(e) => setConfirm(e.target.value)}
               />
             </div>
+
+            {turnstileConfigured && (
+              <TurnstileWidget
+                key={captchaKey}
+                onVerify={setTurnstileToken}
+                onExpire={() => setTurnstileToken("")}
+                language={lang}
+              />
+            )}
 
             {error && (
               <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">

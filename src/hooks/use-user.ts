@@ -99,7 +99,12 @@ export function useCurrentUser() {
 export function useRegister() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (input: { name: string; email: string; password: string }) => {
+    mutationFn: async (input: {
+      name: string;
+      email: string;
+      password: string;
+      turnstileToken?: string;
+    }) => {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

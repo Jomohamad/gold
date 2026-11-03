@@ -333,6 +333,7 @@ async function main() {
     ADMIN_PASSWORD: "Strong-Admin-Password-123",
     TURSO_DATABASE_URL: "libsql://example-org.turso.io",
     TURNSTILE_SECRET_KEY: "turnstile-secret-value",
+    NEXT_PUBLIC_TURNSTILE_SITE_KEY: "turnstile-site-key",
     ADMIN_MFA_SECRET_KEY: "a".repeat(64),
   } as unknown as NodeJS.ProcessEnv;
 
@@ -340,11 +341,13 @@ async function main() {
     {
       ...validEnv,
       TURNSTILE_SECRET_KEY: "",
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: "",
       ADMIN_MFA_SECRET_KEY: "",
     } as unknown as NodeJS.ProcessEnv,
     true
   ).map((p) => p.name);
   check("13a missing Turnstile secret reported in production", prodProblems.includes("TURNSTILE_SECRET_KEY"));
+  check("13a2 missing public site key reported in production", prodProblems.includes("NEXT_PUBLIC_TURNSTILE_SITE_KEY"));
   check("13b missing MFA key reported in production", prodProblems.includes("ADMIN_MFA_SECRET_KEY"));
   const okProblems = collectSecretProblems(validEnv, true);
   check("13c no problems when all secrets present", okProblems.length === 0, okProblems.map((p) => p.name).join(","));

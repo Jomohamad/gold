@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/language-context";
+import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { useUserLogin, useUserMfaLogin, errorMessage } from "@/hooks/use-user";
 
 /**
@@ -26,6 +27,11 @@ export default function LoginPage() {
   const [error, setError] = useState("");
   const [challenge, setChallenge] = useState<{ challengeId: string; email?: string } | null>(null);
   const [code, setCode] = useState("");
+  const [turnstileToken, setTurnstileToken] = useState("");
+  // Remounting the widget is the supported way to obtain a fresh token after
+  // the previous one has been consumed by a failed attempt.
+  const [captchaKey, setCaptchaKey] = useState(0);
+  const turnstileConfigured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
   const login = useUserLogin();
   const mfaLogin = useUserMfaLogin();
 
@@ -38,12 +44,18 @@ export default function LoginPage() {
     return target && target.startsWith("/") && !target.startsWith("//") ? target : "/account";
   };
 
+  const resetCaptcha = () => {
+    if (!turnstileConfigured) return;
+    setTurnstileToken("");
+    setCaptchaKey((value) => value + 1);
+  };
+
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     if (login.isPending) return;
     setError("");
     login.mutate(
-      { email, password },
+      { email, password, ...(turnstileToken ? { turnstileToken } : {}) },
       {
         onSuccess: (data) => {
           if (data?.mfaRequired) {
@@ -53,10 +65,14 @@ export default function LoginPage() {
             router.replace(nextPath());
           }
         },
-        onError: (err) =>
+        onError: (err) => {
           setError(
             errorMessage(err, lang === "ar" ? "تعذر تسجيل الدخول" : "Could not sign in")
-          ),
+          );
+          // Turnstile tokens are single-use. A token that was sent to a failed
+          // attempt cannot be replayed, so make sure the retry gets a new one.
+          if (turnstileToken) resetCaptcha();
+        },
       }
     );
   };
@@ -131,6 +147,8 @@ export default function LoginPage() {
                   setChallenge(null);
                   setCode("");
                   setError("");
+                  // The first-step token was consumed before the MFA challenge.
+                  resetCaptcha();
                 }}
                 className="text-center text-xs text-muted-foreground hover:text-foreground"
               >
@@ -169,6 +187,15 @@ export default function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                 />
               </div>
+
+              {turnstileConfigured && (
+                <TurnstileWidget
+                  key={captchaKey}
+                  onVerify={setTurnstileToken}
+                  onExpire={() => setTurnstileToken("")}
+                  language={lang}
+                />
+              )}
 
               {error && (
                 <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">

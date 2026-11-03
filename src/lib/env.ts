@@ -129,6 +129,21 @@ export function collectSecretProblems(
       });
     }
 
+    // The site key is what lets the browser render the verification widget. A
+    // deployment with the secret but no site key would enforce Turnstile on the
+    // server while being unable to show a widget, locking every member out of
+    // login/registration once the adaptive threshold is reached.
+    if (
+      !env.NEXT_PUBLIC_TURNSTILE_SITE_KEY ||
+      env.NEXT_PUBLIC_TURNSTILE_SITE_KEY.trim().length === 0
+    ) {
+      problems.push({
+        name: "NEXT_PUBLIC_TURNSTILE_SITE_KEY",
+        problem:
+          "is required in production (the member/admin forms cannot render the verification widget without it)",
+      });
+    }
+
     // TOTP secrets are encrypted at rest with this key and the OWNER admin is
     // mandatory 2FA, so the key must exist or authentication cannot be trusted.
     // A 64-character hex value is used directly as the 32-byte AES-256 key;

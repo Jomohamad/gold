@@ -301,3 +301,72 @@ The working tree also contains the earlier typography/pin-favourite changes; the
 - [ ] Deploy, then run the HTTP smoke checks against the deployed URL (adapt `RUNTIME_BASE`).
 - [ ] Sign in as owner, verify MFA enrollment, then verify a moderator can only reach granted pages.
 - [ ] Review `security_audit_log` for `access_denied` entries after rollout.
+
+---
+
+## 15. Member login Turnstile regression (follow-up)
+
+**Reported symptom:** regular members could not sign in to egoldlive.com and received
+`{"error":"Verification token is missing."}` with HTTP 403. Admin login was unaffected.
+
+### Root cause
+
+`POST /api/auth/login` verifies a Cloudflare Turnstile token only after the adaptive
+failure gate opens (3 failed attempts per IP or per account in 15 minutes). The member
+login page (`src/app/login/page.tsx`) never rendered `TurnstileWidget` and never put
+`turnstileToken` in the request body. Once the threshold was reached, every subsequent
+login - including a correct password - was rejected by `src/lib/turnstile.ts` before the
+password was checked. Tokens are single-use, so even a token obtained once could not be
+replayed by a retry.
+
+The same defect existed on the member registration page/route. CSRF was not involved:
+the application has no CSRF token mechanism, and the missing token was the Turnstile
+response token.
+
+### Fix (security unchanged)
+
+- `src/app/login/page.tsx`, `src/app/register/page.tsx`: render the existing
+  `TurnstileWidget`, send `turnstileToken`, clear it on expiry, and remount the widget
+  after a consumed token (failed attempt or return from the MFA step).
+- `src/hooks/use-user.ts`: `useRegister` accepts the optional `turnstileToken`.
+- `src/lib/env.ts`: production startup now requires `NEXT_PUBLIC_TURNSTILE_SITE_KEY` as
+  well as `TURNSTILE_SECRET_KEY`. Server-only enforcement without a renderable widget is
+  exactly what locked members out.
+- `.env.example`: documents that both values are required.
+
+Server-side verification was not disabled or weakened. The adaptive gate, per-IP/
+per-account limits, single-use semantics, password check, MFA, member cookie, admin
+auth, Owner MFA, and Moderator permissions are unchanged.
+
+### Verification
+
+| Check | Result |
+|---|---|
+| `npx tsc --noEmit` | PASS |
+| `npm test` | PASS - 24 passed, 0 failed |
+| `npx tsx scripts/e2e-user-login-turnstile.ts` | PASS - 48 passed, 0 failed |
+| `npx tsx scripts/e2e-http-login-smoke.ts` (`next start`, real HTTP) | PASS - 8 passed, 0 failed |
+| `npx tsx scripts/e2e-security-scenarios.ts` | PASS - 84 passed, 0 failed |
+| `npx tsx scripts/e2e-locked-admin-roles.ts` | PASS - 141 passed, 0 failed |
+| `npx tsx scripts/e2e-security-layers.ts` | PASS - 90 passed, 0 failed |
+| `npm run lint` | PASS - 0 errors (9 pre-existing warnings) |
+| `npm run build` | PASS |
+
+`scripts/e2e-user-login-turnstile.ts` stubs only Cloudflare siteverify and drives the real
+route with `NODE_ENV=production`. It covers: clean login, the reported missing-token 403,
+invalid token, valid token plus `remoteip`, reset-on-success, replayed/consumed token,
+siteverify outage, expired/revoked sessions, registration parity, hardened production
+cookie flags (`HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, `Max-Age=2592000`,
+host-only), and source guards proving the widget is rendered/sent while the server still
+verifies.
+
+`scripts/e2e-http-login-smoke.ts` boots the built server with a throwaway DB and verifies
+registration, clean login, cookie use on `/api/auth/me`, three 401 failures, and the
+production 403 `Verification token is missing.` over real HTTP.
+
+### Required environment change
+
+`NEXT_PUBLIC_TURNSTILE_SITE_KEY` is now required in production (startup fails without
+it). It must match the same Cloudflare Turnstile widget as `TURNSTILE_SECRET_KEY`. It
+must also be present when the app is built, because Next.js inlines `NEXT_PUBLIC_*`
+values into the client bundle at build time. No other variable changed.
