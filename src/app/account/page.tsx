@@ -8,7 +8,6 @@ import {
   Calculator,
   Eye,
   Heart,
-  LayoutDashboard,
   Loader2,
   Lock,
   LogOut,
@@ -24,6 +23,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ProfileAvatar } from "@/components/account/ProfileAvatar";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 import { SavedItemsPanel } from "@/components/account/SavedItemsPanel";
 import { useLanguage } from "@/contexts/language-context";
 import { useAccountDashboard, useCurrentUser, useLogout } from "@/hooks/use-user";
@@ -79,7 +79,7 @@ export default function AccountDashboardPage() {
   if (!user) {
     return (
       <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-        <LayoutDashboard className="size-10 text-muted-foreground/40" />
+        <BrandLogo className="h-14 p-2" priority />
         <p className="text-lg font-semibold text-foreground">
           {lang === "ar" ? "سجّل الدخول لعرض حسابك" : "Sign in to see your account"}
         </p>

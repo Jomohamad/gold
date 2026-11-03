@@ -1,13 +1,12 @@
 import Link from "next/link"
-import { Coins, ArrowLeft } from "lucide-react"
+import { ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { BrandLogo } from "@/components/layout/BrandLogo"
 
 export default function NotFound() {
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
-      <div className="mb-6 flex size-20 items-center justify-center rounded-2xl bg-gold/10 text-gold pulse-glow">
-        <Coins className="size-10" />
-      </div>
+      <BrandLogo className="mb-6 h-16 p-2" priority />
 
       <h1 className="mb-2 text-6xl font-bold text-gold">404</h1>
 

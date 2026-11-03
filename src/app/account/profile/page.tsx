@@ -24,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { ProfileAvatar } from "@/components/account/ProfileAvatar";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 import { AvatarUploader } from "@/components/account/avatar-uploader";
 import { PreferencesPanel } from "@/components/account/preferences-panel";
 import { DataControls } from "@/components/account/data-controls";
@@ -83,7 +84,7 @@ function SignInPrompt() {
 
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-      <UserRound className="size-10 text-muted-foreground/40" />
+      <BrandLogo className="h-14 p-2" priority />
       <p className="text-lg font-semibold text-foreground">
         {lang === "ar" ? "سجّل الدخول أولًا" : "Sign in first"}
       </p>

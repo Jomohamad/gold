@@ -64,6 +64,22 @@ export const metadata: Metadata = {
       "تابع أسعار الذهب في مصر بشكل لحظي - عيار 18، 21، 24.",
     images: ["/og-image.png"],
   },
+  icons: {
+    icon: [
+      { url: "/favicon.ico", sizes: "any" },
+      { url: "/icons/icon-192.png", type: "image/png", sizes: "192x192" },
+      { url: "/icons/icon-512.png", type: "image/png", sizes: "512x512" },
+    ],
+    apple: [
+      {
+        url: "/icons/apple-touch-icon.png",
+        sizes: "180x180",
+        type: "image/png",
+      },
+    ],
+    shortcut: ["/favicon.ico"],
+  },
+  manifest: "/site.webmanifest",
 }
 
 export default function RootLayout({
@@ -74,7 +90,6 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" className={`${inter.variable} ${notoArabic.variable} dark`} suppressHydrationWarning>
       <head>
-        <link rel="icon" href="/favicon.ico" sizes="any" />
         <script
           dangerouslySetInnerHTML={{
             __html: `(function(){try{var l=localStorage.getItem('lang');if(l==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}else if(l==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl';}}catch(e){}})()`,
@@ -105,7 +120,9 @@ export default function RootLayout({
                   url: "https://egoldlive.com/",
                   logo: {
                     "@type": "ImageObject",
-                    url: "https://egoldlive.com/favicon.ico",
+                    url: "https://egoldlive.com/icons/icon-512.png",
+                    width: 512,
+                    height: 512,
                   },
                 },
               ],

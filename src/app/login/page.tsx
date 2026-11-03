@@ -7,6 +7,7 @@ import { Loader2, LogIn, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent } from "@/components/ui/card";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 import { useLanguage } from "@/contexts/language-context";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { useUserLogin, useUserMfaLogin, errorMessage } from "@/hooks/use-user";
@@ -96,9 +97,7 @@ export default function LoginPage() {
       <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
         <CardContent className="p-6">
           <div className="mb-6 flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-              <LogIn className="size-5 text-gold" />
-            </div>
+            <BrandLogo className="h-11 p-1.5" priority />
             <div>
               <h1 className="text-xl font-bold text-foreground">
                 {lang === "ar" ? "تسجيل الدخول" : "Sign in"}

@@ -8,8 +8,8 @@ self.addEventListener('push', function(event) {
   const title = data.title || 'eGold Live';
   const options = {
     body: data.body || '',
-    icon: '/favicon.ico',
-    badge: '/favicon.ico',
+    icon: '/icons/icon-192.png',
+    badge: '/icons/icon-192.png',
     data: { url: data.url || '/' },
     tag: data.tag || 'egoldlive'
   };

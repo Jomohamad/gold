@@ -1,9 +1,10 @@
 "use client"
 
 import Link from "next/link"
-import { Coins, Globe } from "lucide-react"
+import { Globe } from "lucide-react"
 import { X } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
+import { BrandLogo } from "@/components/layout/BrandLogo"
 import { useGoldPrices } from "@/hooks/use-gold"
 import { pageEnabled } from "@/lib/pages"
 import { OPEN_CONSENT_SETTINGS_EVENT } from "@/lib/consent"
@@ -55,9 +56,7 @@ export function Footer() {
         <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-4">
             <Link href="/" className="flex items-center gap-2.5">
-              <div className="flex size-9 items-center justify-center rounded-xl bg-gold/10 text-gold">
-                <Coins className="size-5" />
-              </div>
+              <BrandLogo className="h-12 p-1.5" alt="" />
               <span className="text-gradient-gold text-lg font-extrabold">
                 {t("footer.brand")}
               </span>

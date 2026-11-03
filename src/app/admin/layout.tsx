@@ -41,6 +41,7 @@ import {
   Scale,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { BrandLogo } from "@/components/layout/BrandLogo";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAdminLogin, useAdminMfaLogin, useGoldPrices } from "@/hooks/use-gold";
@@ -158,7 +159,8 @@ export default function AdminLayout({
 
   if (authenticated === null) {
     return (
-      <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-screen items-center justify-center bg-background">
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-screen flex-col items-center justify-center gap-5 bg-background">
+        <BrandLogo className="h-14 p-2" priority />
         <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[#FBBF24]" />
       </div>
     );
@@ -388,8 +390,8 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
       >
         <Card className="w-full max-w-sm border-border/50 bg-card/50 backdrop-blur-sm">
           <CardHeader className="text-center">
-            <div className="mx-auto mb-3 flex size-12 items-center justify-center rounded-2xl bg-[#FBBF24]/10">
-              <Shield className="size-6 text-[#FBBF24]" />
+            <div className="mx-auto mb-3 flex justify-center">
+              <BrandLogo className="h-12 p-1.5" priority />
             </div>
             <CardTitle className="text-lg">
               {mfaStep === "code" ? t("admin.mfa.title") : t("admin.login.title")}
@@ -672,10 +674,11 @@ function Sidebar({
           isCollapsed ? "justify-center px-2" : "justify-between px-4"
         )}
       >
-        <div className="flex items-center gap-2">
-          <div className="flex size-7 items-center justify-center rounded-lg bg-[#FBBF24]">
-            <span className="text-xs font-bold text-black">G</span>
-          </div>
+        <div className="flex items-center gap-2 overflow-hidden">
+          <BrandLogo
+            className={cn("h-7 p-0.5", isCollapsed && "h-6")}
+            alt={isCollapsed ? t("admin.brand") : ""}
+          />
           {!isCollapsed && <span className="text-base font-bold text-foreground">{t("admin.brand")}</span>}
         </div>
         <div className="flex items-center gap-1">
