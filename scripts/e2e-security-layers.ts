@@ -327,10 +327,18 @@ async function main() {
 
   console.log("\n[13] Startup env validation");
 
+  const validEnv = {
+    JWT_SECRET: "x".repeat(40),
+    ADMIN_EMAIL: "owner@egoldlive.com",
+    ADMIN_PASSWORD: "Strong-Admin-Password-123",
+    TURSO_DATABASE_URL: "libsql://example-org.turso.io",
+    TURNSTILE_SECRET_KEY: "turnstile-secret-value",
+    ADMIN_MFA_SECRET_KEY: "a".repeat(64),
+  } as unknown as NodeJS.ProcessEnv;
+
   const prodProblems = collectSecretProblems(
     {
-      JWT_SECRET: "x".repeat(40),
-      ADMIN_PASSWORD: "Strong-Admin-Password-123",
+      ...validEnv,
       TURNSTILE_SECRET_KEY: "",
       ADMIN_MFA_SECRET_KEY: "",
     } as unknown as NodeJS.ProcessEnv,
@@ -338,16 +346,38 @@ async function main() {
   ).map((p) => p.name);
   check("13a missing Turnstile secret reported in production", prodProblems.includes("TURNSTILE_SECRET_KEY"));
   check("13b missing MFA key reported in production", prodProblems.includes("ADMIN_MFA_SECRET_KEY"));
-  const okProblems = collectSecretProblems(
-    {
-      JWT_SECRET: "x".repeat(40),
-      ADMIN_PASSWORD: "Strong-Admin-Password-123",
-      TURNSTILE_SECRET_KEY: "turnstile-secret-value",
-      ADMIN_MFA_SECRET_KEY: "mfa-key-value",
-    } as unknown as NodeJS.ProcessEnv,
+  const okProblems = collectSecretProblems(validEnv, true);
+  check("13c no problems when all secrets present", okProblems.length === 0, okProblems.map((p) => p.name).join(","));
+
+  const noOwner = collectSecretProblems(
+    { ...validEnv, ADMIN_EMAIL: "" } as unknown as NodeJS.ProcessEnv,
     true
-  );
-  check("13c no problems when all secrets present", okProblems.length === 0);
+  ).map((p) => p.name);
+  check("13d missing ADMIN_EMAIL reported (owner lockout)", noOwner.includes("ADMIN_EMAIL"));
+
+  const badOwner = collectSecretProblems(
+    { ...validEnv, ADMIN_EMAIL: "not-an-email" } as unknown as NodeJS.ProcessEnv,
+    true
+  ).map((p) => p.name);
+  check("13e malformed ADMIN_EMAIL reported", badOwner.includes("ADMIN_EMAIL"));
+
+  const noDb = collectSecretProblems(
+    { ...validEnv, TURSO_DATABASE_URL: "" } as unknown as NodeJS.ProcessEnv,
+    true
+  ).map((p) => p.name);
+  check("13f missing TURSO_DATABASE_URL reported", noDb.includes("TURSO_DATABASE_URL"));
+
+  const weakMfaKey = collectSecretProblems(
+    { ...validEnv, ADMIN_MFA_SECRET_KEY: "short-key" } as unknown as NodeJS.ProcessEnv,
+    true
+  ).map((p) => p.name);
+  check("13g non-64-hex ADMIN_MFA_SECRET_KEY reported", weakMfaKey.includes("ADMIN_MFA_SECRET_KEY"));
+
+  const exampleOwner = collectSecretProblems(
+    { ...validEnv, ADMIN_EMAIL: "owner@example.com" } as unknown as NodeJS.ProcessEnv,
+    true
+  ).map((p) => p.name);
+  check("13h example ADMIN_EMAIL refused", exampleOwner.includes("ADMIN_EMAIL"));
 
   console.log("\n[14] Utility invariants");
 

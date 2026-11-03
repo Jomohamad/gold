@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSetting, setSetting } from "@/lib/db";
+import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
 export const dynamic = "force-dynamic";
 
@@ -189,11 +190,31 @@ function lastNDates(n: number): string[] {
 }
 
 export async function GET(request: NextRequest) {
+  // Public, but it can contact an upstream provider. Cap requests per client so
+  // a script cannot turn the proxy into an outbound-fetch amplifier; ordinary
+  // visitors hit this once per page and are far below the limit.
+  const ip = getClientIp(request) || "unknown";
+  if (!checkRateLimit(`currency:${ip}`, 60, 60_000)) {
+    return NextResponse.json(
+      { error: "Too many requests. Please try again shortly." },
+      { status: 429, headers: { "Cache-Control": "no-store" } }
+    );
+  }
+
   // `?history=N` returns N days of daily snapshots. Served and cached from the
   // server so a visitor no longer triggers N separate provider requests.
   const historyParam = request.nextUrl.searchParams.get("history");
 
   if (historyParam !== null) {
+    // The history path is the expensive one (up to 30 dated provider calls), so
+    // it gets a tighter independent budget.
+    if (!checkRateLimit(`currency-history:${ip}`, 12, 60_000)) {
+      return NextResponse.json(
+        { error: "Too many history requests. Please try again shortly." },
+        { status: 429, headers: { "Cache-Control": "no-store" } }
+      );
+    }
+
     const days = Math.min(
       Math.max(Number.parseInt(historyParam, 10) || HISTORY_DAYS_MAX, 1),
       HISTORY_DAYS_MAX

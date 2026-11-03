@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/language-context";
 import { useAdminAccess } from "@/app/admin/access-context";
 import api from "@/lib/api";
+import { clearAdminSession } from "@/lib/admin-client-session";
 import toast from "react-hot-toast";
 
 function validateStrength(password: string): boolean {
@@ -58,10 +59,10 @@ export default function AdminChangePasswordPage() {
       }
 
       toast.success(t("admin.security.changed"));
-      localStorage.removeItem("admin_token");
-      // The token is now invalid, so return to the login form through the
-      // client router instead of a full page load.
-      setTimeout(() => router.push("/admin/login"), 800);
+      await clearAdminSession();
+      // The token and cookie are now invalid, so return to the sign-in form via
+      // the admin route (the panel renders the login form when unauthenticated).
+      setTimeout(() => router.push("/admin"), 800);
     } catch (error: unknown) {
       const msg =
         (error as { response?: { data?: { error?: string } } })?.response?.data?.error ||

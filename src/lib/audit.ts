@@ -99,6 +99,53 @@ export async function recordSecurityEvent(params: {
   }
 }
 
+/**
+ * In-process recent-denial cache. A client retrying a forbidden request must not
+ * be able to turn the audit log into a write-amplification vector, so the same
+ * actor/permission/target combination is logged at most once per minute.
+ * Entries hold no secret material (actor, permission name, path).
+ */
+const recentDenials = new Map<string, number>();
+const DENIAL_LOG_WINDOW_MS = 60_000;
+const DENIAL_CACHE_MAX = 500;
+
+/**
+ * Records an authenticated request that was refused for lack of permission.
+ * Never throws: a logging failure must not change the 403 the caller receives.
+ * Passwords, tokens, cookies and request bodies are never passed here.
+ */
+export async function recordAccessDenied(params: {
+  actor: string;
+  role: AdminRoleName | null;
+  permission: string;
+  target: string;
+  ip?: string;
+  userAgent?: string;
+}): Promise<void> {
+  try {
+    const key = `${params.actor}|${params.permission}|${params.target}`;
+    const now = Date.now();
+
+    if (recentDenials.size > DENIAL_CACHE_MAX) recentDenials.clear();
+    const last = recentDenials.get(key);
+    if (last !== undefined && now - last < DENIAL_LOG_WINDOW_MS) return;
+    recentDenials.set(key, now);
+
+    await recordSecurityEvent({
+      eventType: "access_denied",
+      actor: params.actor,
+      role: params.role,
+      ip: params.ip,
+      userAgent: params.userAgent,
+      success: false,
+      reason: `permission:${params.permission}`,
+      target: params.target,
+    });
+  } catch {
+    // recordSecurityEvent already swallows errors; this is belt-and-braces.
+  }
+}
+
 /** Records an admin sign-in attempt (success or failure). */
 export async function recordAdminLoginAttempt(
   attempt: AdminLoginAttempt

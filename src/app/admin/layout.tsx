@@ -49,6 +49,7 @@ import { getTranslation } from "@/lib/translations";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { cn } from "@/lib/utils";
 import { onSessionExpired } from "@/lib/api";
+import { clearAdminSession } from "@/lib/admin-client-session";
 import type { AdminPermission } from "@/lib/admin-permissions";
 import { AdminAccessProvider, useAdminAccess } from "./access-context";
 
@@ -87,7 +88,7 @@ const NAV_GROUPS: { labelKey: string; items: AdminNavItem[] }[] = [
     labelKey: "admin.nav.groupPrices",
     items: [
       { href: "/admin/prices", labelKey: "admin.nav.prices", icon: DollarSign, permission: "prices" },
-      { href: "/admin/market", labelKey: "admin.nav.market", icon: LineChart, permission: "pages" },
+      { href: "/admin/market", labelKey: "admin.nav.market", icon: LineChart, permission: "market" },
       { href: "/admin/calculators", labelKey: "admin.nav.calculators", icon: Calculator, permission: "calculators" },
       { href: "/admin/manufacturers", labelKey: "admin.nav.manufacturers", icon: Factory, permission: "prices" },
     ],
@@ -151,7 +152,7 @@ export default function AdminLayout({
   }, []);
 
   const handleLogout = () => {
-    localStorage.removeItem("admin_token");
+    void clearAdminSession();
     setAuthenticated(false);
   };
 

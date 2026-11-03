@@ -11,10 +11,10 @@ import type { SavedItemInput } from "@/lib/user-saved-items";
 /**
  * Compact favourite + pin controls drawn over a homepage price card.
  *
- * They sit outside the card's link so tapping one never navigates. A first pin
- * tap also saves the item, so pinning from the homepage is a single action; a
- * second tap unpins without removing the favourite. Failures are reported and
- * never shown as success.
+ * They sit outside the card's link so tapping one never navigates. The two
+ * actions are independent: the heart only adds/removes a favourite and the pin
+ * only pins/unpins, so an item can be pinned without being favourited and the
+ * other way round. Failures are reported and never shown as success.
  */
 export function HomePriceSaveControls({ item }: { item: SavedItemInput }) {
   const { lang } = useLanguage();
@@ -47,8 +47,7 @@ export function HomePriceSaveControls({ item }: { item: SavedItemInput }) {
 
   const onPin = () =>
     run("pin", async () => {
-      // `setPinned` itself adds the favourite when the item is not saved yet,
-      // so a single tap always results in a pinned + saved item.
+      // Pinning only changes the pin flag; it never adds a favourite.
       await setPinned(item, !entry?.pinned);
     });
 

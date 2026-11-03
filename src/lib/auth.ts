@@ -201,19 +201,14 @@ export function getAdminEmail(): string {
 export async function getAdminSessionNonce(email: string): Promise<string> {
   const role = await resolveRoleForEmail(email);
   if (role === "owner") {
-    try {
-      return (await getSetting("security_token_nonce")) ?? "";
-    } catch {
-      return "";
-    }
+    // An empty stored nonce is the documented pre-password-change state. A
+    // database failure is deliberately NOT swallowed: the caller must fail
+    // closed instead of treating an unreadable nonce as "no nonce required".
+    return (await getSetting("security_token_nonce")) ?? "";
   }
   if (role === "moderator") {
-    try {
-      const { getModeratorNonceByEmail } = await import("./moderators");
-      return await getModeratorNonceByEmail(email);
-    } catch {
-      return "";
-    }
+    const { getModeratorNonceByEmail } = await import("./moderators");
+    return await getModeratorNonceByEmail(email);
   }
   return "";
 }

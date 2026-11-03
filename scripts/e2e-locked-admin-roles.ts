@@ -6,8 +6,9 @@
 //   - login            -> checkAdminCredentials + getAdminSessionNonce + generateToken/verifyToken
 //   - authenticate     -> resolveRoleFromPayload + nonce + moderatorIsBlocked (== authenticatePayload)
 //   - requirePermission/requireOwner -> same session, then permission/role check
-//   - /admin/access    -> isOwnerOnlyAdminPath + permissionForAdminPath
-//   - /admin/settings  -> permissionForSettingKey (route's own mapping) + writable/sensitive keys
+//   - /admin/access    -> resolveAdminPathAccess (the same helper the route uses)
+//   - /admin/settings  -> permissionForSettingKey + writable/sensitive keys
+//   - httpOnly cookie  -> adminCookieOptions (same options login/logout use)
 //   - /admin/users     -> the same SELECT/PATCH SQL the route runs
 //   - /admin/faq       -> seed/list/update through db.ts
 //
@@ -15,6 +16,7 @@
 import { readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import jwt from "jsonwebtoken";
 
 // Resolve .env files next to the script. `process.cwd()` keeps this portable
 // across tsx (ESM) and plain-node CJS bundles (neither guarantees import.meta/__dirname).
@@ -75,15 +77,9 @@ function check(name: string, ok: boolean, detail = "") {
 
 // Copies /api/admin/settings/route.ts permissionForSettingKey exactly.
 // - analytics toggle -> analytics, calculator toggles -> calculators,
-//   page toggles -> pages, everything else -> settings.
-function permissionForSettingKey(key: string): string {
-  if (key === "admin_analytics_enabled") return "analytics";
-  if (key === "page_calculators_enabled" || (key.startsWith("calculator_") && key.endsWith("_enabled"))) {
-    return "calculators";
-  }
-  if (/^page_[a-z0-9_]+_enabled$/.test(key)) return "pages";
-  return "settings";
-}
+//   market-page toggles -> market, other page toggles -> pages,
+//   everything else -> settings.
+// (Imported from the shared module below; no local copy is kept here.)
 
 interface AuthDecision {
   status: number;
@@ -112,8 +108,16 @@ async function main() {
     changeModeratorPassword,
     moderatorIsBlocked,
   } = await import("../src/lib/moderators");
-  const { ALL_ADMIN_PERMISSIONS, parseModeratorPermissions, permissionForAdminPath, isOwnerOnlyAdminPath, hasPermission } =
-    await import("../src/lib/admin-permissions");
+  const {
+    ALL_ADMIN_PERMISSIONS,
+    parseModeratorPermissions,
+    permissionForAdminPath,
+    permissionForSettingKey,
+    isOwnerOnlyAdminPath,
+    resolveAdminPathAccess,
+    hasPermission,
+  } = await import("../src/lib/admin-permissions");
+  const { ADMIN_COOKIE_NAME, ADMIN_SESSION_MAX_AGE, adminCookieOptions } = await import("../src/lib/admin-cookie");
   const { isWritableSettingKey, isSensitiveSettingKey, isOwnerOnlySettingKey } = await import("../src/lib/settings-keys");
   const { MARKET_PAGE_SLUGS, MARKET_PAGES, isMarketPage } = await import("../src/lib/pages");
 
@@ -126,6 +130,22 @@ async function main() {
   const MOD_NEW = "Mod-0987654321-xyz";
   const USR_EMAIL = "e2e.usr.cli@example.com";
   const USR_PASS = "User-1234567890-abc";
+
+  /** Signs a token whose `role` claim is attacker-controlled (must be ignored). */
+  async function forgeRoleToken(email: string, role: string): Promise<string> {
+    const nonce = await getAdminSessionNonce(email);
+    return jwt.sign({ email, role, nonce }, process.env.JWT_SECRET as string, {
+      algorithm: "HS256",
+      expiresIn: "10m",
+    });
+  }
+  function jwtExpiredToken(email: string): string {
+    return jwt.sign(
+      { email, role: "owner", nonce: "expired" },
+      process.env.JWT_SECRET as string,
+      { algorithm: "HS256", expiresIn: "-10s" }
+    );
+  }
 
   // Mirror of authenticatePayload() in admin-auth.ts (minus headers/cookies).
   async function emulateAuthenticate(token: string | null): Promise<AuthDecision> {
@@ -161,11 +181,12 @@ async function main() {
   async function accessDecision(token: string | null, path: string): Promise<{ status: number; allowed?: boolean }> {
     const s = await emulateAuthenticate(token);
     if (s.status !== 200) return { status: s.status };
-    if (s.role === "owner") return { status: 200, allowed: true };
-    if (isOwnerOnlyAdminPath(path)) return { status: 200, allowed: false };
-    const required = permissionForAdminPath(path);
-    if (required === null) return { status: 200, allowed: true };
-    return { status: 200, allowed: s.perms!.has(required) };
+    const verdict = resolveAdminPathAccess(
+      s.role as "owner" | "moderator",
+      [...s.perms!] as never,
+      path
+    );
+    return { status: 200, allowed: verdict.allowed };
   }
   function settingsDecision(key: string, isOwner: boolean, perms: Set<string>): number {
     if (isSensitiveSettingKey(key) || !isWritableSettingKey(key)) return 400;
@@ -487,10 +508,12 @@ async function main() {
   await changeModeratorPassword(OWNER_EMAIL, MOD_EMAIL, MOD_PASS);
   check("S26m owner restores moderator password", (await checkAdminCredentials(MOD_EMAIL, MOD_PASS)) === "moderator");
 
-  // S27 — Market-data hub: the five market pages are managed together and the
-  // hub is gated by the same `pages` permission as /admin/pages.
+  // S27 — Market-data hub: the five market pages are managed together by the
+  // dedicated `market` permission. It is deliberately NOT the same grant as
+  // `pages`, so a Comparisons moderator cannot reach the page-content editor.
   const hubPerm = permissionForAdminPath("/admin/market");
-  check("S27a /admin/market requires the pages permission", hubPerm === "pages");
+  check("S27a /admin/market requires the market permission", hubPerm === "market");
+  check("S27a2 /admin/pages still requires the pages permission", permissionForAdminPath("/admin/pages") === "pages");
   const expectedMarket = ["charts", "compare", "history", "currency", "analytics"];
   check(
     "S27b every market page is registered",
@@ -501,6 +524,270 @@ async function main() {
     MARKET_PAGES.every((p) => p.togglable && p.setting === `page_${p.slug}_enabled` && p.manageHref === "/admin/market")
   );
   check("S27d isMarketPage classifies correctly", isMarketPage("charts") && !isMarketPage("news"));
+  check(
+    "S27e market visibility settings belong to the market permission",
+    expectedMarket.every((s) => permissionForSettingKey(`page_${s}_enabled`) === "market")
+  );
+  check(
+    "S27f other page visibility stays with pages",
+    permissionForSettingKey("page_faq_enabled") === "pages" &&
+      permissionForSettingKey("page_news_enabled") === "pages"
+  );
+  check(
+    "S27g calculators/analytics/general mappings unchanged",
+    permissionForSettingKey("page_calculators_enabled") === "calculators" &&
+      permissionForSettingKey("admin_analytics_enabled") === "analytics" &&
+      permissionForSettingKey("site_title") === "settings"
+  );
+
+  // S28 — Comparisons moderator: `market` only. The exact scenario from the
+  // bug report: it must reach the market hub and nothing else.
+  const CMP_EMAIL = "e2e.compare.cli@example.com";
+  const CMP_PASS = "Compare-1234567890-abc";
+  const cmpCreated = await createModerator({
+    name: "E2E Comparisons Mod",
+    email: CMP_EMAIL,
+    password: CMP_PASS,
+    permissions: ["market"],
+  });
+  if (!cmpCreated.ok || cmpCreated.id === undefined) {
+    console.log(`  FAIL  S28 setup create comparisons moderator  error=${cmpCreated.ok ? "missing id" : cmpCreated.error}`);
+    failed += 1;
+    return;
+  }
+  const cmpTok = generateToken(CMP_EMAIL, "moderator", await getAdminSessionNonce(CMP_EMAIL));
+  check("S28a comparisons moderator login", (await checkAdminCredentials(CMP_EMAIL, CMP_PASS)) === "moderator");
+  const cmpMarket = await accessDecision(cmpTok, "/admin/market");
+  check("S28b /admin/market allowed", cmpMarket.status === 200 && cmpMarket.allowed === true, "allowed=" + cmpMarket.allowed);
+  for (const denied of [
+    "/admin/pages",
+    "/admin/pages/faq",
+    "/admin/prices",
+    "/admin/settings",
+    "/admin/news",
+    "/admin/announcements",
+    "/admin",
+  ]) {
+    const d = await accessDecision(cmpTok, denied);
+    check(`S28c ${denied} denied`, d.status === 200 && d.allowed === false, "allowed=" + d.allowed);
+  }
+  const cmpChangePw = await accessDecision(cmpTok, "/admin/security/change-password");
+  check("S28d ordinary admin page still allowed", cmpChangePw.status === 200 && cmpChangePw.allowed === true);
+  check("S28e market API 200", (await emulateRequirePermission(cmpTok, "market")) === 200);
+  check("S28f pages API 403", (await emulateRequirePermission(cmpTok, "pages")) === 403);
+  check("S28g prices API 403", (await emulateRequirePermission(cmpTok, "prices")) === 403);
+  check("S28h can write market visibility setting", settingsDecision("page_compare_enabled", false, new Set(["market"])) === 200);
+  check("S28i cannot write a page-content setting", settingsDecision("page_faq_enabled", false, new Set(["market"])) === 403);
+  check("S28j cannot write a general setting", settingsDecision("site_title", false, new Set(["market"])) === 403);
+  check("S28k cannot write owner-only policy", settingsDecision("mfa_required_for_owner", false, new Set(["market"])) === 403);
+  const cmpOwnerOnly = await accessDecision(cmpTok, "/admin/security/accounts");
+  check("S28l owner-only page denied", cmpOwnerOnly.status === 200 && cmpOwnerOnly.allowed === false);
+
+  // S29 — A `pages` moderator must not receive the market hub for free.
+  const PGS_EMAIL = "e2e.pages.cli@example.com";
+  const PGS_PASS = "Pages-1234567890-abc";
+  const pgsCreated = await createModerator({
+    name: "E2E Pages Mod",
+    email: PGS_EMAIL,
+    password: PGS_PASS,
+    permissions: ["pages"],
+  });
+  if (!pgsCreated.ok || pgsCreated.id === undefined) {
+    console.log(`  FAIL  S29 setup create pages moderator  error=${pgsCreated.ok ? "missing id" : pgsCreated.error}`);
+    failed += 1;
+    return;
+  }
+  const pgsTok = generateToken(PGS_EMAIL, "moderator", await getAdminSessionNonce(PGS_EMAIL));
+  const pgsPages = await accessDecision(pgsTok, "/admin/pages");
+  const pgsMarket = await accessDecision(pgsTok, "/admin/market");
+  check("S29a pages moderator can open /admin/pages", pgsPages.status === 200 && pgsPages.allowed === true);
+  check("S29b pages moderator cannot open /admin/market", pgsMarket.status === 200 && pgsMarket.allowed === false);
+  check("S29c pages moderator can write page-content setting", settingsDecision("page_faq_enabled", false, new Set(["pages"])) === 200);
+  check("S29d pages moderator cannot write market setting", settingsDecision("page_compare_enabled", false, new Set(["pages"])) === 403);
+  check("S29e market API 403 for pages moderator", (await emulateRequirePermission(pgsTok, "market")) === 403);
+
+  // S30 — Owner has every page and every setting, including owner-only pages.
+  const ownerPaths = [
+    "/admin",
+    "/admin/market",
+    "/admin/pages",
+    "/admin/pages/faq",
+    "/admin/news",
+    "/admin/settings",
+    "/admin/prices",
+    "/admin/users",
+    "/admin/analytics",
+    "/admin/security/accounts",
+    "/admin/security/password-requests",
+  ];
+  check(
+    "S30a owner allowed on every admin page",
+    ownerPaths.every((p) => resolveAdminPathAccess("owner", new Set(), p).allowed === true)
+  );
+  check(
+    "S30b owner may write every setting (market, pages, general, policy)",
+    settingsDecision("page_compare_enabled", true, new Set<string>(ALL_ADMIN_PERMISSIONS)) === 200 &&
+      settingsDecision("page_faq_enabled", true, new Set<string>(ALL_ADMIN_PERMISSIONS)) === 200 &&
+      settingsDecision("site_title", true, new Set<string>(ALL_ADMIN_PERMISSIONS)) === 200 &&
+      settingsDecision("mfa_required_for_owner", true, new Set<string>(ALL_ADMIN_PERMISSIONS)) === 200
+  );
+  check(
+    "S30c owner still cannot read/write sensitive keys",
+    settingsDecision("security_token_nonce", true, new Set<string>(ALL_ADMIN_PERMISSIONS)) === 400
+  );
+  check(
+    "S30d existing moderator grants were not rewritten",
+    JSON.stringify(parseModeratorPermissions((await findModeratorByEmail(MOD_EMAIL))?.permissions_json)) ===
+      JSON.stringify(["announcements", "faq"])
+  );
+
+  // S31 — Cookie/session contract: the httpOnly cookie is what lets the proxy
+  // verify direct URL requests; it must stay httpOnly, strict and path-wide,
+  // and logout must expire it.
+  const cookieOpts = adminCookieOptions();
+  check(
+    "S31a admin cookie is httpOnly + sameSite=strict + path=/",
+    cookieOpts.httpOnly === true && cookieOpts.sameSite === "strict" && cookieOpts.path === "/"
+  );
+  check(
+    "S31b cookie lifetime matches the JWT",
+    cookieOpts.maxAge === ADMIN_SESSION_MAX_AGE && ADMIN_SESSION_MAX_AGE === 24 * 60 * 60
+  );
+  check(
+    "S31c logout expires the same cookie",
+    adminCookieOptions(0).maxAge === 0 && ADMIN_COOKIE_NAME === "admin_token"
+  );
+
+  // S32 — Direct URL / document request: exercise the real proxy guard with a
+  // cookie, exactly as a typed URL or an RSC navigation would arrive.
+  const { proxy } = await import("../src/proxy");
+  const { NextRequest } = await import("next/server");
+  async function directUrl(token: string | null, path: string) {
+    const headers = new Headers();
+    if (token) headers.set("cookie", `${ADMIN_COOKIE_NAME}=${token}`);
+    const response = await proxy(new NextRequest(new URL(path, "http://localhost"), { headers }));
+    return response;
+  }
+  const dCmpMarket = await directUrl(cmpTok, "/admin/market");
+  const dCmpPages = await directUrl(cmpTok, "/admin/pages");
+  const dCmpOwnerOnly = await directUrl(cmpTok, "/admin/security/accounts");
+  const dPgsMarket = await directUrl(pgsTok, "/admin/market");
+  const dOwnerOwnerOnly = await directUrl(ownerTok, "/admin/security/accounts");
+  check("S32a direct URL /admin/market allowed for comparisons mod", dCmpMarket.status === 200);
+  check("S32b direct URL /admin/pages denied for comparisons mod", dCmpPages.status === 403);
+  check(
+    "S32c denial is a no-store HTML 403",
+    dCmpPages.headers.get("content-type")?.includes("text/html") === true &&
+      (dCmpPages.headers.get("cache-control") ?? "").includes("no-store")
+  );
+  check("S32d direct URL owner-only page denied for moderator", dCmpOwnerOnly.status === 403);
+  check("S32e direct URL market hub denied for pages moderator", dPgsMarket.status === 403);
+  check("S32f direct URL owner-only page allowed for owner", dOwnerOwnerOnly.status === 200);
+  const dNoCookie = await directUrl(null, "/admin/market");
+  check("S32g no cookie renders the sign-in shell (200, no admin content)", dNoCookie.status === 200);
+  const dBadCookie = await directUrl("not-a-real-token", "/admin/market");
+  check("S32h invalid cookie is discarded and falls back to sign-in", dBadCookie.status === 200);
+
+  // S33 — Direct URL is re-checked live: suspending the account revokes page
+  // access even though the token itself is unchanged.
+  await updateModerator(cmpCreated.id, { status: "suspended", suspension_reason: "e2e-s28", suspension_expires_at: null });
+  const dSuspended = await directUrl(cmpTok, "/admin/market");
+  check("S33a suspended comparisons mod loses direct URL access", dSuspended.status === 403);
+  check("S33b suspended comparisons mod loses API access", (await emulateRequirePermission(cmpTok, "market")) === 403);
+  await updateModerator(cmpCreated.id, { status: "active" });
+  check("S33c reactivated account regains access", (await directUrl(cmpTok, "/admin/market")).status === 200);
+
+  // S34 — Comment moderation requires the `community` permission. A moderator
+  // who can manage announcements (or anything else) must not be able to delete
+  // arbitrary forum comments just because they are signed in.
+  const annTok = generateToken(MOD_EMAIL, "moderator", await getAdminSessionNonce(MOD_EMAIL));
+  check(
+    "S34a moderator without community permission cannot moderate comments",
+    (await emulateRequirePermission(annTok, "community")) === 403
+  );
+  const CMT_EMAIL = "e2e.community.cli@example.com";
+  const CMT_PASS = "Community-1234567890-abc";
+  const cmtCreated = await createModerator({
+    name: "E2E Community Mod",
+    email: CMT_EMAIL,
+    password: CMT_PASS,
+    permissions: ["community"],
+  });
+  if (!cmtCreated.ok || cmtCreated.id === undefined) {
+    console.log(`  FAIL  S34 setup create community moderator  error=${cmtCreated.ok ? "missing id" : cmtCreated.error}`);
+    failed += 1;
+    return;
+  }
+  const cmtTok = generateToken(CMT_EMAIL, "moderator", await getAdminSessionNonce(CMT_EMAIL));
+  const ownerTokFresh = generateToken(OWNER_EMAIL, "owner", await getAdminSessionNonce(OWNER_EMAIL));
+  check("S34b community moderator may moderate comments", (await emulateRequirePermission(cmtTok, "community")) === 200);
+  check(
+    "S34c community moderator does not inherit other permissions",
+    (await emulateRequirePermission(cmtTok, "announcements")) === 403 &&
+      (await emulateRequirePermission(cmtTok, "prices")) === 403
+  );
+  check(
+    "S34d owner always holds the community permission",
+    (await emulateRequirePermission(ownerTokFresh, "community")) === 200
+  );
+
+  // S35 — Price refresh requires the `prices` permission. Viewing/managing the
+  // market hub or announcements must not let an account spend the feed budget.
+  const PRC_EMAIL = "e2e.prices.cli@example.com";
+  const PRC_PASS = "Prices-1234567890-abc";
+  const prcCreated = await createModerator({
+    name: "E2E Prices Mod",
+    email: PRC_EMAIL,
+    password: PRC_PASS,
+    permissions: ["prices"],
+  });
+  if (!prcCreated.ok || prcCreated.id === undefined) {
+    console.log(`  FAIL  S35 setup create prices moderator  error=${prcCreated.ok ? "missing id" : prcCreated.error}`);
+    failed += 1;
+    return;
+  }
+  const prcTok = generateToken(PRC_EMAIL, "moderator", await getAdminSessionNonce(PRC_EMAIL));
+  check("S35a prices moderator may refresh prices", (await emulateRequirePermission(prcTok, "prices")) === 200);
+  check(
+    "S35b market/announcements moderators cannot refresh prices",
+    (await emulateRequirePermission(cmpTok, "prices")) === 403 &&
+      (await emulateRequirePermission(annTok, "prices")) === 403
+  );
+  check("S35c owner may always refresh prices", (await emulateRequirePermission(ownerTokFresh, "prices")) === 200);
+  check(
+    "S35d prices moderator cannot moderate comments",
+    (await emulateRequirePermission(prcTok, "community")) === 403
+  );
+
+  // S36 — Expired token is refused exactly like a missing one.
+  const expiredTok = jwtExpiredToken(OWNER_EMAIL);
+  check("S36a expired admin token -> 401", (await emulateRequirePermission(expiredTok, "announcements")) === 401);
+
+  // S37 — A client-supplied role claim cannot escalate a moderator or invent an
+  // owner. The live role is always re-resolved from server configuration.
+  const forgedRole = await forgeRoleToken(MOD_EMAIL, "owner");
+  check(
+    "S37a forged owner role claim still resolves as moderator",
+    (await resolveRoleFromPayload(verifyToken(forgedRole)!)) === "moderator"
+  );
+  check(
+    "S37b forged owner claim does not grant an owner-only action",
+    (await emulateRequireOwner(forgedRole)) === 403
+  );
+  const unknownTok = await forgeRoleToken("nobody@example.com", "owner");
+  check("S37c unknown account token -> 403", (await emulateRequirePermission(unknownTok, "announcements")) === 403);
+
+  // S38 — The robots policy covers every non-public surface, as defence in
+  // depth only (authorization remains server-side).
+  const robots = (await import("../src/app/robots")).default();
+  const disallow = Array.isArray(robots.rules)
+    ? robots.rules.flatMap((r) => r.disallow ?? [])
+    : robots.rules.disallow ?? [];
+  check(
+    "S38a robots disallows admin, account, auth and API routes",
+    ["/admin", "/account", "/login", "/register", "/api"].every((p) => disallow.includes(p)),
+    JSON.stringify(disallow)
+  );
 
   console.log("\n" + (failed === 0 ? "ALL CHECKS PASSED" : `${failed} CHECK(S) FAILED`) + ` (passed=${passed} failed=${failed})`);
   process.exitCode = failed === 0 ? 0 : 1;

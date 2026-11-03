@@ -10,11 +10,23 @@ import {
   type JwtPayload,
 } from "@/lib/auth";
 import { ensureInitialized } from "@/lib/db";
+import { ADMIN_COOKIE_NAME } from "@/lib/admin-cookie";
 import {
   ALL_ADMIN_PERMISSIONS,
   parseModeratorPermissions,
   type AdminPermission,
 } from "@/lib/admin-permissions";
+import { recordAccessDenied } from "@/lib/audit";
+import { getClientIp } from "@/lib/rate-limit";
+
+/** Request context for a denial audit entry; never contains credentials. */
+function denialContext(request: NextRequest) {
+  return {
+    target: request.nextUrl?.pathname ?? "",
+    ip: getClientIp(request),
+    userAgent: request.headers.get("user-agent") ?? "",
+  };
+}
 
 export { checkAdminCredentials, generateToken };
 
@@ -55,16 +67,13 @@ export async function authenticate(
   _request: NextRequest
 ): Promise<AdminSession | NextResponse> {
   const authHeader = (await headers()).get("authorization");
-  const payload = await authenticateFromHeader(authHeader);
-  if (payload instanceof NextResponse) return payload;
-
-  return authenticatePayload(payload);
+  return authenticateFromHeader(authHeader);
 }
 
 /** Parses the bearer token / admin cookie out of the request. */
 async function authenticateFromHeader(
   authHeader: string | null
-): Promise<JwtPayload | NextResponse> {
+): Promise<AdminSession | NextResponse> {
   let token: string | null = null;
 
   if (authHeader?.startsWith("Bearer ")) {
@@ -73,9 +82,27 @@ async function authenticateFromHeader(
 
   if (!token) {
     const cookieStore = await cookies();
-    token = cookieStore.get("admin_token")?.value || null;
+    token = cookieStore.get(ADMIN_COOKIE_NAME)?.value || null;
   }
 
+  if (!token) {
+    return NextResponse.json({ error: "Authentication required" }, { status: 401 });
+  }
+
+  return authenticateToken(token);
+}
+
+/**
+ * Verifies a raw admin token and resolves the live server-side session.
+ *
+ * This is the shared entry point for header/cookie authentication and for the
+ * server-side page guard in `proxy.ts`. It never trusts a role supplied by the
+ * caller: the role, blocked state and permissions are resolved from server
+ * configuration / the moderators table.
+ */
+export async function authenticateToken(
+  token: string | null
+): Promise<AdminSession | NextResponse> {
   if (!token) {
     return NextResponse.json({ error: "Authentication required" }, { status: 401 });
   }
@@ -85,7 +112,7 @@ async function authenticateFromHeader(
     return NextResponse.json({ error: "Invalid or expired token" }, { status: 401 });
   }
 
-  return payload;
+  return authenticatePayload(payload);
 }
 
 /**
@@ -168,6 +195,12 @@ export async function authCheck(
   if (result instanceof NextResponse) return result;
 
   if (!allowedRoles.includes(result.role)) {
+    await recordAccessDenied({
+      actor: result.email,
+      role: result.role,
+      permission: `role:${allowedRoles.join("|")}`,
+      ...denialContext(request),
+    });
     return NextResponse.json(
       { error: "Insufficient permissions for this action" },
       { status: 403 }
@@ -193,6 +226,12 @@ export async function requirePermission(
 
   if (session.role === "owner") return null;
   if (!session.permissions.has(permission)) {
+    await recordAccessDenied({
+      actor: session.email,
+      role: session.role,
+      permission,
+      ...denialContext(request),
+    });
     return NextResponse.json(
       { error: "You do not have permission to perform this action" },
       { status: 403 }

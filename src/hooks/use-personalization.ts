@@ -6,24 +6,20 @@ import toast from "react-hot-toast";
 import { useLanguage } from "@/contexts/language-context";
 import { useCurrentUser } from "@/hooks/use-user";
 import type { SavedItem, SavedItemInput, SavedItemType } from "@/lib/user-saved-items";
+import {
+  GUEST_SAVED_KEY,
+  flagsOf,
+  parseGuestSavedItems,
+  savedItemKey,
+  serializeGuestSavedItems,
+  upsertGuestItem,
+} from "@/lib/saved-items-core";
 import type { UserPreferences, UserPreferencesPatch } from "@/lib/user-preferences";
-
-const GUEST_SAVED_KEY = "egold_saved_items_v1";
 
 function readGuestItems(): SavedItemInput[] {
   if (typeof window === "undefined") return [];
   try {
-    const raw = localStorage.getItem(GUEST_SAVED_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(
-      (item): item is SavedItemInput =>
-        Boolean(item) &&
-        typeof item.item_type === "string" &&
-        typeof item.item_key === "string" &&
-        typeof item.href === "string"
-    );
+    return parseGuestSavedItems(localStorage.getItem(GUEST_SAVED_KEY)) as SavedItemInput[];
   } catch {
     return [];
   }
@@ -32,7 +28,7 @@ function readGuestItems(): SavedItemInput[] {
 function writeGuestItems(items: SavedItemInput[]) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(GUEST_SAVED_KEY, JSON.stringify(items.slice(0, 200)));
+    localStorage.setItem(GUEST_SAVED_KEY, serializeGuestSavedItems(items));
   } catch {
     // Storage can be full or blocked; the in-memory state still works.
   }
@@ -103,6 +99,7 @@ async function jsonOrThrow(response: Response) {
 }
 
 function guestToSavedItem(item: SavedItemInput, index: number): SavedItem {
+  const flags = flagsOf(item);
   return {
     id: -(index + 1),
     item_type: item.item_type,
@@ -110,7 +107,8 @@ function guestToSavedItem(item: SavedItemInput, index: number): SavedItem {
     label_ar: item.label_ar ?? "",
     label_en: item.label_en ?? "",
     href: item.href,
-    pinned: Boolean(item.pinned),
+    pinned: flags.pinned,
+    favorite: flags.favorite,
     sort_order: item.sort_order ?? 0,
     created_at: "",
     updated_at: "",
@@ -134,6 +132,9 @@ function sortSaved(items: SavedItem[]): SavedItem[] {
  * Guests write to localStorage; members read and write the database. On the
  * first render after sign-in the guest list is merged into the account once,
  * additively, and only removed from localStorage after the server confirms it.
+ *
+ * `pinned` and `favorite` are independent flags. Pinning never adds a
+ * favourite, unpinning never removes one, and the same holds in reverse.
  */
 export function useSavedItems() {
   const { lang } = useLanguage();
@@ -159,7 +160,7 @@ export function useSavedItems() {
     },
   });
 
-  // One-way, once-per-session merge of local favourites into the account.
+  // One-way, once-per-session merge of local saved items into the account.
   useEffect(() => {
     if (!signedIn || !guestReady || mergeStarted.current) return;
     if (guestItems.length === 0) return;
@@ -178,7 +179,7 @@ export function useSavedItems() {
         if (local.length > 0) {
           toast.success(
             lang === "ar"
-              ? `تم دمج ${local.length} من المفضلة في حسابك`
+              ? `تم دمج ${local.length} من العناصر المحفوظة في حسابك`
               : `Merged ${local.length} saved item(s) into your account`
           );
         }
@@ -194,14 +195,24 @@ export function useSavedItems() {
     return sortSaved(guestItems.map(guestToSavedItem));
   }, [signedIn, serverItems, guestItems]);
 
-  const savedKeys = useMemo(
-    () => new Set(items.map((item) => `${item.item_type}:${item.item_key}`)),
+  const favoriteKeys = useMemo(
+    () => new Set(items.filter((item) => item.favorite).map(savedItemKey)),
+    [items]
+  );
+  const pinnedKeys = useMemo(
+    () => new Set(items.filter((item) => item.pinned).map(savedItemKey)),
     [items]
   );
 
+  /** True only for favourites; a pin-only row is not "saved". */
   const isSaved = useCallback(
-    (itemType: SavedItemType, itemKey: string) => savedKeys.has(`${itemType}:${itemKey}`),
-    [savedKeys]
+    (itemType: SavedItemType, itemKey: string) => favoriteKeys.has(`${itemType}:${itemKey}`),
+    [favoriteKeys]
+  );
+
+  const isPinned = useCallback(
+    (itemType: SavedItemType, itemKey: string) => pinnedKeys.has(`${itemType}:${itemKey}`),
+    [pinnedKeys]
   );
 
   const add = useCallback(
@@ -210,17 +221,20 @@ export function useSavedItems() {
         const response = await fetch("/api/account/saved-items", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(input),
+          // Additive: the server keeps an existing pin untouched.
+          body: JSON.stringify({
+            item_type: input.item_type,
+            item_key: input.item_key,
+            label_ar: input.label_ar,
+            label_en: input.label_en,
+            href: input.href,
+            favorite: true,
+          }),
         });
         const data = await jsonOrThrow(response);
         queryClient.setQueryData(queryKey, (data as { items: SavedItem[] }).items ?? []);
       } else {
-        updateGuestItems((prev) => {
-          const next = prev.filter(
-            (item) => !(item.item_type === input.item_type && item.item_key === input.item_key)
-          );
-          return [{ ...input, pinned: Boolean(input.pinned) }, ...next];
-        });
+        updateGuestItems((prev) => upsertGuestItem(prev, input, { favorite: true }) as SavedItemInput[]);
       }
       toast.success(lang === "ar" ? "أُضيف إلى المفضلة" : "Added to favourites");
     },
@@ -231,18 +245,21 @@ export function useSavedItems() {
     async (itemType: SavedItemType, itemKey: string) => {
       if (signedIn) {
         const response = await fetch("/api/account/saved-items", {
-          method: "DELETE",
+          method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ item_type: itemType, item_key: itemKey }),
+          // Only the favourite flag changes; a pinned row stays pinned.
+          body: JSON.stringify({ item_type: itemType, item_key: itemKey, favorite: false }),
         });
         const data = await jsonOrThrow(response);
         queryClient.setQueryData(queryKey, (data as { items: SavedItem[] }).items ?? []);
       } else {
-        updateGuestItems((prev) =>
-          prev.filter(
-            (item) => !(item.item_type === itemType && item.item_key === itemKey)
-          )
-        );
+        updateGuestItems((prev) => {
+          const existing = prev.find(
+            (item) => item.item_type === itemType && item.item_key === itemKey
+          );
+          if (!existing) return prev;
+          return upsertGuestItem(prev, existing, { favorite: false }) as SavedItemInput[];
+        });
       }
       toast.success(lang === "ar" ? "أُزيل من المفضلة" : "Removed from favourites");
     },
@@ -262,44 +279,38 @@ export function useSavedItems() {
 
   const setPinned = useCallback(
     async (input: SavedItemInput, pinned: boolean) => {
-      const { item_type: itemType, item_key: itemKey } = input;
-      const exists = isSaved(itemType, itemKey);
-
-      // Pin implies favourite. Pinning an item that was never saved creates the
-      // favourite and pins it in one operation; unpinning never removes it.
-      if (!exists) {
-        if (!pinned) return;
-        await add({ ...input, pinned: true });
-        return;
-      }
-
       if (signedIn) {
         const response = await fetch("/api/account/saved-items", {
           method: "PATCH",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ item_type: itemType, item_key: itemKey, pinned }),
+          // Only the pin flag changes; the favourite flag keeps its value.
+          body: JSON.stringify({
+            item_type: input.item_type,
+            item_key: input.item_key,
+            label_ar: input.label_ar,
+            label_en: input.label_en,
+            href: input.href,
+            pinned,
+          }),
         });
         const data = await jsonOrThrow(response);
         queryClient.setQueryData(queryKey, (data as { items: SavedItem[] }).items ?? []);
       } else {
-        updateGuestItems((prev) =>
-          prev.map((item) =>
-            item.item_type === itemType && item.item_key === itemKey ? { ...item, pinned } : item
-          )
-        );
+        updateGuestItems((prev) => upsertGuestItem(prev, input, { pinned }) as SavedItemInput[]);
       }
     },
-    [signedIn, queryKey, queryClient, isSaved, add]
+    [signedIn, queryKey, queryClient]
   );
 
   const pinned = useMemo(() => items.filter((item) => item.pinned), [items]);
-  const favourites = useMemo(() => items.filter((item) => !item.pinned), [items]);
+  const favourites = useMemo(() => items.filter((item) => item.favorite), [items]);
 
   return {
     items,
     pinned,
     favourites,
     isSaved,
+    isPinned,
     add,
     remove,
     toggle,

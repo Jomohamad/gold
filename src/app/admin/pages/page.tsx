@@ -8,10 +8,12 @@ import toast from "react-hot-toast";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { PUBLIC_PAGES, ADMIN_SECTIONS, type PageDef } from "@/lib/pages";
+import { permissionForAdminPath, permissionForSettingKey } from "@/lib/admin-permissions";
 import { getContentPage } from "@/lib/page-content";
 import { useAdminSettings } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 import { PageVisibilityToggle } from "@/components/admin/PageVisibilityToggle";
+import { useAdminAccess } from "../access-context";
 import api from "@/lib/api";
 
 interface PageContentSummary {
@@ -23,6 +25,7 @@ interface PageContentSummary {
 
 export default function AdminPagesPage() {
   const { t, lang } = useLanguage();
+  const { hasPermission } = useAdminAccess();
   const { data: settings, isLoading, updateSettings } = useAdminSettings();
   const [contentStatus, setContentStatus] = useState<PageContentSummary[]>([]);
 
@@ -98,6 +101,13 @@ export default function AdminPagesPage() {
 
   const isPending = settings === undefined || updateSettings.isPending;
 
+  const canOpen = (href: string) => {
+    const permission = permissionForAdminPath(href);
+    return permission === null || hasPermission(permission);
+  };
+  const canToggle = (def: PageDef) =>
+    !def.setting || hasPermission(permissionForSettingKey(def.setting));
+
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div>
@@ -166,7 +176,7 @@ export default function AdminPagesPage() {
                                 {lang === "ar" ? "تعديل المحتوى" : "Edit content"}
                               </Link>
                             )}
-                            {def.manageHref && !editable && (
+                            {def.manageHref && !editable && canOpen(def.manageHref) && (
                               <Link
                                 href={def.manageHref}
                                 className="flex items-center gap-0.5 text-[11px] font-medium text-[#FBBF24] hover:underline"
@@ -203,7 +213,18 @@ export default function AdminPagesPage() {
                                 : "Hidden"}
                           </span>
                         )}
-                        <PageVisibilityToggle enabled={enabled} togglable={def.togglable} onToggle={() => handleToggle(def)} />
+                        <PageVisibilityToggle
+                          enabled={enabled}
+                          togglable={def.togglable && canToggle(def)}
+                          onToggle={() => handleToggle(def)}
+                          disabledTitle={
+                            def.togglable
+                              ? lang === "ar"
+                                ? "لا تملك صلاحية تغيير ظهور هذه الصفحة"
+                                : "You do not have permission to change this page's visibility"
+                              : undefined
+                          }
+                        />
                         {isPending && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
                       </div>
                     </CardContent>

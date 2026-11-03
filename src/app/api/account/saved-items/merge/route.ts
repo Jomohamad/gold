@@ -17,6 +17,9 @@ const MergeSchema = z.object({
         label_en: z.string().trim().max(160).optional().default(""),
         href: z.string().trim().min(1).max(500),
         pinned: z.boolean().optional().default(false),
+        // Older cached clients omit this field; a missing value means the item
+        // was saved as a favourite, never that it should lose favourite status.
+        favorite: z.boolean().optional(),
         sort_order: z.number().int().min(0).max(100_000).optional().default(0),
       })
     )

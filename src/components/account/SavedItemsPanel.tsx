@@ -28,11 +28,13 @@ function SavedCard({
   lang,
   onPin,
   onRemove,
+  onSave,
 }: {
   item: SavedItem;
   lang: string;
   onPin: (item: SavedItem) => void;
   onRemove: (item: SavedItem) => void;
+  onSave: (item: SavedItem) => void;
 }) {
   const isAr = lang === "ar";
   const Icon = TYPE_ICONS[item.item_type] ?? Star;
@@ -61,15 +63,27 @@ function SavedCard({
         >
           {item.pinned ? <PinOff className="size-3.5" /> : <Pin className="size-3.5" />}
         </Button>
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          onClick={() => onRemove(item)}
-          aria-label={isAr ? "إزالة من المفضلة" : "Remove from favourites"}
-          title={isAr ? "إزالة" : "Remove"}
-        >
-          <X className="size-3.5" />
-        </Button>
+        {item.favorite ? (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => onRemove(item)}
+            aria-label={isAr ? "إزالة من المفضلة" : "Remove from favourites"}
+            title={isAr ? "إزالة من المفضلة" : "Remove from favourites"}
+          >
+            <X className="size-3.5" />
+          </Button>
+        ) : (
+          <Button
+            variant="ghost"
+            size="icon-xs"
+            onClick={() => onSave(item)}
+            aria-label={isAr ? "إضافة للمفضلة" : "Add to favourites"}
+            title={isAr ? "إضافة للمفضلة" : "Add to favourites"}
+          >
+            <Heart className="size-3.5" />
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -83,7 +97,11 @@ function SavedCard({
 export function SavedItemsPanel() {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
-  const { pinned, favourites, items, setPinned, remove, isLoading } = useSavedItems();
+  const { pinned, favourites, items, setPinned, remove, add, isLoading } = useSavedItems();
+
+  // A pinned favourite is shown once, in the pinned group, but keeps its
+  // remove-from-favourites control there.
+  const favouriteOnly = favourites.filter((item) => !item.pinned);
 
   const recent = [...items]
     .filter((item) => item.created_at)
@@ -95,6 +113,9 @@ export function SavedItemsPanel() {
   };
   const onRemove = (item: SavedItem) => {
     void remove(item.item_type, item.item_key);
+  };
+  const onSave = (item: SavedItem) => {
+    void add(item);
   };
 
   return (
@@ -139,21 +160,21 @@ export function SavedItemsPanel() {
               </h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 {pinned.map((item) => (
-                  <SavedCard key={`${item.item_type}:${item.item_key}`} item={item} lang={lang} onPin={onPin} onRemove={onRemove} />
+                  <SavedCard key={`${item.item_type}:${item.item_key}`} item={item} lang={lang} onPin={onPin} onRemove={onRemove} onSave={onSave} />
                 ))}
               </div>
             </div>
           )}
 
-          {favourites.length > 0 && (
+          {favouriteOnly.length > 0 && (
             <div>
               <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                 <Heart className="size-3.5 text-gold" />
                 {isAr ? "المفضلة" : "Favourites"}
               </h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {favourites.map((item) => (
-                  <SavedCard key={`${item.item_type}:${item.item_key}`} item={item} lang={lang} onPin={onPin} onRemove={onRemove} />
+                {favouriteOnly.map((item) => (
+                  <SavedCard key={`${item.item_type}:${item.item_key}`} item={item} lang={lang} onPin={onPin} onRemove={onRemove} onSave={onSave} />
                 ))}
               </div>
             </div>
@@ -166,7 +187,7 @@ export function SavedItemsPanel() {
               </h3>
               <div className={cn("grid grid-cols-1 gap-2 sm:grid-cols-2")}>
                 {recent.map((item) => (
-                  <SavedCard key={`recent:${item.item_type}:${item.item_key}`} item={item} lang={lang} onPin={onPin} onRemove={onRemove} />
+                  <SavedCard key={`recent:${item.item_type}:${item.item_key}`} item={item} lang={lang} onPin={onPin} onRemove={onRemove} onSave={onSave} />
                 ))}
               </div>
             </div>

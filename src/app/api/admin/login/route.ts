@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureDbInit } from "@/lib/admin-auth";
 import { checkAdminCredentials, generateToken, getAdminSessionNonce } from "@/lib/auth";
+import { ADMIN_COOKIE_NAME, adminCookieOptions } from "@/lib/admin-cookie";
 
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import {
@@ -192,8 +193,12 @@ export async function POST(request: NextRequest) {
     );
 
     // Return the address that actually authenticated, so the client can render
-    // the right "signed in as" identity.
-    return NextResponse.json({ token, email: normalizedEmail, role });
+    // the right "signed in as" identity. The same token is mirrored in an
+    // httpOnly cookie so server-rendered admin page requests can be authorised
+    // by the proxy before the panel is rendered.
+    const response = NextResponse.json({ token, email: normalizedEmail, role });
+    response.cookies.set(ADMIN_COOKIE_NAME, token, adminCookieOptions());
+    return response;
   } catch (error) {
     console.error("login route error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

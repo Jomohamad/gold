@@ -11,10 +11,12 @@ type Ctx = { params: Promise<{ commentId: string }> };
 /**
  * Who may change a comment.
  *
- * The author may edit or delete their own comment; an authenticated admin or
- * owner may moderate any comment. This is decided on the server from the signed
- * session cookie and the stored `user_id`, never from anything the client sends,
- * so hiding the buttons in the UI is never the protection.
+ * The author may edit or delete their own comment. An authenticated admin may
+ * moderate any comment only when the account actually holds the `community`
+ * permission (the OWNER always does); mere authentication is not authorisation.
+ * This is decided on the server from the signed session cookie and the stored
+ * `user_id`, never from anything the client sends, so hiding the buttons in the
+ * UI is never the protection.
  */
 async function resolveAuthorizer(
   request: NextRequest,
@@ -33,9 +35,12 @@ async function resolveAuthorizer(
     return { allowed: false, response: NextResponse.json({ error: "Comment not found" }, { status: 404 }) };
   }
 
-  // Admin authority is verified independently of member authority.
+  // Admin authority is verified independently of member authority, and the
+  // session must carry the community permission. A moderator without it can
+  // still own the comment as a member, so fall through to the owner check.
   const adminAuth = await authenticate(request);
-  if (!(adminAuth instanceof NextResponse)) {
+  const isAdmin = !(adminAuth instanceof NextResponse);
+  if (isAdmin && adminAuth.permissions.has("community")) {
     return { allowed: true, asAdmin: true };
   }
 
@@ -44,11 +49,23 @@ async function resolveAuthorizer(
     if (Number(comment.user_id) === user.id) {
       return { allowed: true, asAdmin: false };
     }
-    // Signed in, but neither the author nor an admin: 403, not 401, so the
-    // client can tell "not allowed" apart from "please sign in".
+    // Signed in, but neither the author nor an authorised moderator: 403, not
+    // 401, so the client can tell "not allowed" apart from "please sign in".
     return {
       allowed: false,
       response: NextResponse.json({ error: "You cannot change this comment" }, { status: 403 }),
+    };
+  }
+
+  // An authenticated admin that lacks the community permission is forbidden,
+  // not anonymous.
+  if (isAdmin) {
+    return {
+      allowed: false,
+      response: NextResponse.json(
+        { error: "You do not have permission to moderate comments" },
+        { status: 403 }
+      ),
     };
   }
 

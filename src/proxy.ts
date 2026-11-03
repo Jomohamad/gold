@@ -1,5 +1,8 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getSetting } from "@/lib/db";
+import { authenticateToken } from "@/lib/admin-auth";
+import { ADMIN_COOKIE_NAME } from "@/lib/admin-cookie";
+import { resolveAdminPathAccess } from "@/lib/admin-permissions";
 
 /**
  * Real 404 status for pages the owner switched off.
@@ -66,8 +69,156 @@ const DISABLED_PAGE_HTML = `<!DOCTYPE html>
 </html>
 `;
 
+const ADMIN_403_HTML = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>غير مصرح | Access denied</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         background: #0a0a0a; color: #e5e5e5;
+         font-family: "Noto Sans Arabic", Inter, "Segoe UI", system-ui, sans-serif; padding: 24px; }
+  main { text-align: center; max-width: 480px; }
+  .code { font-size: 56px; font-weight: 700; color: #d4af37; line-height: 1; margin: 0 0 12px; }
+  h1 { font-size: 20px; margin: 0 0 10px; }
+  p { color: #a3a3a3; margin: 0 0 10px; line-height: 1.8; }
+  p.en { direction: ltr; font-size: 13px; }
+  a { display: inline-block; margin-top: 12px; background: #d4af37; color: #0a0a0a; text-decoration: none;
+      font-weight: 600; padding: 10px 22px; border-radius: 8px; }
+</style>
+</head>
+<body>
+  <main>
+    <p class="code">403</p>
+    <h1>غير مصرح لك بهذه الصفحة</h1>
+    <p>حسابك لا يملك الصلاحية المطلوبة لهذا القسم من لوحة التحكم.</p>
+    <p class="en">Your account does not have permission to open this admin section.</p>
+    <a href="/admin">العودة إلى لوحة التحكم / Back to admin</a>
+  </main>
+</body>
+</html>
+`;
+
+const ADMIN_UNAVAILABLE_HTML = `<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>تعذر التحقق | Unable to verify</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+         background: #0a0a0a; color: #e5e5e5;
+         font-family: "Noto Sans Arabic", Inter, "Segoe UI", system-ui, sans-serif; padding: 24px; }
+  main { text-align: center; max-width: 480px; }
+  .code { font-size: 56px; font-weight: 700; color: #d4af37; line-height: 1; margin: 0 0 12px; }
+  h1 { font-size: 20px; margin: 0 0 10px; }
+  p { color: #a3a3a3; margin: 0 0 10px; line-height: 1.8; }
+  a { display: inline-block; margin-top: 12px; background: #d4af37; color: #0a0a0a; text-decoration: none;
+      font-weight: 600; padding: 10px 22px; border-radius: 8px; }
+</style>
+</head>
+<body>
+  <main>
+    <p class="code">503</p>
+    <h1>تعذر التحقق من صلاحيات الحساب</h1>
+    <p>حاول تحديث الصفحة بعد قليل. لم يتم عرض أي محتوى إداري.</p>
+    <a href="/admin">إعادة المحاولة / Retry</a>
+  </main>
+</body>
+</html>
+`;
+
+/**
+ * Server-side authorisation for every /admin page request.
+ *
+ * localStorage is a client-side hint and cannot protect a document request, so
+ * the admin session is mirrored in an httpOnly cookie at sign-in. This guard
+ * verifies that token, re-resolves the live role/permissions from the server
+ * and rejects direct URL / RSC navigation before the admin page is rendered.
+ *
+ * A request without a cookie is allowed through so the panel can render its
+ * sign-in form; it never receives admin content. The API routes keep their own
+ * `requirePermission` / `requireOwner` guards, so this is defence in depth and
+ * not the only check.
+ */
+async function guardAdminPage(
+  request: NextRequest,
+  pathname: string
+): Promise<NextResponse> {
+  const token = request.cookies.get(ADMIN_COOKIE_NAME)?.value || null;
+  if (!token) return NextResponse.next();
+
+  let session;
+  try {
+    session = await authenticateToken(token);
+  } catch (error) {
+    console.error("[proxy] admin authentication failed closed:", error);
+    return new NextResponse(ADMIN_UNAVAILABLE_HTML, {
+      status: 503,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store, max-age=0, must-revalidate",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
+  if (session instanceof NextResponse) {
+    if (session.status === 401) {
+      // Expired/invalid token: drop it and let the sign-in form render.
+      const response = NextResponse.next();
+      response.cookies.delete(ADMIN_COOKIE_NAME);
+      return response;
+    }
+
+    if (session.status === 403) {
+      const response = new NextResponse(ADMIN_403_HTML, {
+        status: 403,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store, max-age=0, must-revalidate",
+          "X-Robots-Tag": "noindex, nofollow",
+        },
+      });
+      response.cookies.delete(ADMIN_COOKIE_NAME);
+      return response;
+    }
+
+    return new NextResponse(ADMIN_UNAVAILABLE_HTML, {
+      status: 503,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store, max-age=0, must-revalidate",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  }
+
+  const verdict = resolveAdminPathAccess(session.role, session.permissions, pathname);
+  if (verdict.allowed) return NextResponse.next();
+
+  return new NextResponse(ADMIN_403_HTML, {
+    status: 403,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store, max-age=0, must-revalidate",
+      "X-Robots-Tag": "noindex, nofollow",
+    },
+  });
+}
+
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
+
+  if (pathname === "/admin" || pathname.startsWith("/admin/")) {
+    return guardAdminPage(request, pathname);
+  }
+
   // Match on the first segment so detail routes such as /news/12, /store/3,
   // /community/7 and /currency/usd follow their parent page's switch.
   const top = `/${pathname.split("/").filter(Boolean)[0] ?? ""}`;
@@ -104,6 +255,8 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
+    "/admin",
+    "/admin/:path*",
     "/charts",
     "/compare",
     "/currency",

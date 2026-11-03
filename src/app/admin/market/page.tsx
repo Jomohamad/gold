@@ -8,16 +8,24 @@ import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { MARKET_PAGES, type PageDef } from "@/lib/pages";
+import { permissionForAdminPath } from "@/lib/admin-permissions";
 import { useAdminSettings } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 import { PageVisibilityToggle } from "@/components/admin/PageVisibilityToggle";
+import { useAdminAccess } from "../access-context";
 import { cn } from "@/lib/utils";
 
 export default function AdminMarketPage() {
   const { t, lang } = useLanguage();
+  const { hasPermission } = useAdminAccess();
   const { data: settings, isLoading, updateSettings } = useAdminSettings();
 
   const isPending = settings === undefined || updateSettings.isPending;
+
+  const canOpen = (href: string) => {
+    const permission = permissionForAdminPath(href);
+    return permission === null || hasPermission(permission);
+  };
 
   const toggleSetting = (setting: string, next: string) => {
     updateSettings.mutate(
@@ -71,16 +79,18 @@ export default function AdminMarketPage() {
           </h1>
           <p className="text-sm text-muted-foreground">{t("admin.market.subtitle")}</p>
         </div>
-        <Link
-          href="/admin/prices"
-          className={cn(
-            buttonVariants({ size: "sm" }),
-            "gap-1.5 bg-[#FBBF24] font-semibold text-black hover:bg-[#F59E0B]"
-          )}
-        >
-          <Database className="size-4" />
-          {t("admin.market.managePrices")}
-        </Link>
+        {canOpen("/admin/prices") && (
+          <Link
+            href="/admin/prices"
+            className={cn(
+              buttonVariants({ size: "sm" }),
+              "gap-1.5 bg-[#FBBF24] font-semibold text-black hover:bg-[#F59E0B]"
+            )}
+          >
+            <Database className="size-4" />
+            {t("admin.market.managePrices")}
+          </Link>
+        )}
       </div>
 
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -119,7 +129,7 @@ export default function AdminMarketPage() {
                         </p>
                       )}
                       <div className="mt-1 flex flex-wrap items-center gap-3">
-                        {def.dataHref && (
+                        {def.dataHref && canOpen(def.dataHref) && (
                           <Link
                             href={def.dataHref}
                             className="flex items-center gap-0.5 text-[11px] font-medium text-[#FBBF24] hover:underline"

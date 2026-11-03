@@ -4,10 +4,13 @@ export function PageVisibilityToggle({
   enabled,
   togglable,
   onToggle,
+  disabledTitle,
 }: {
   enabled: boolean;
   togglable: boolean;
   onToggle: () => void;
+  /** Tooltip when the switch is disabled; defaults to the "always visible" text. */
+  disabledTitle?: string;
 }) {
   return (
     <button
@@ -16,7 +19,7 @@ export function PageVisibilityToggle({
       aria-checked={enabled}
       onClick={onToggle}
       disabled={!togglable}
-      title={togglable ? undefined : "Always visible"}
+      title={togglable ? undefined : (disabledTitle ?? "Always visible")}
       className={
         "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 " +
         (enabled ? "bg-emerald-500" : "bg-muted border border-border/50") +

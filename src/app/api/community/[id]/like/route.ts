@@ -56,6 +56,12 @@ export async function DELETE(request: NextRequest, context: Ctx) {
   }
 
   try {
+    // Match the POST path: a hidden or non-public post must behave as if it
+    // does not exist, so unliking cannot confirm private content.
+    if (!(await postIsPublic(postId))) {
+      return NextResponse.json({ error: "Post not found" }, { status: 404 });
+    }
+
     const db = getDb();
     await db.execute("DELETE FROM post_likes WHERE post_id = ? AND user_id = ?", [postId, user.id]);
     return NextResponse.json({ liked: false, likes: await countLikes(postId) });

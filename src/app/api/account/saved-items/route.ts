@@ -6,7 +6,7 @@ import {
   listSavedItems,
   saveItem,
   removeSavedItem,
-  updateSavedItem,
+  setSavedItemState,
   isSavedItemType,
 } from "@/lib/user-saved-items";
 import { checkDurableRateLimit, getClientIp } from "@/lib/rate-limit";
@@ -22,13 +22,20 @@ const SaveSchema = z.object({
   label_en: z.string().trim().max(160).optional().default(""),
   href: z.string().trim().min(1).max(500),
   pinned: z.boolean().optional().default(false),
+  // Saving is a favourite action; callers that only want to pin use PATCH.
+  favorite: z.boolean().optional().default(true),
   sort_order: z.number().int().min(0).max(100_000).optional().default(0),
 });
 
 const PatchSchema = z.object({
   item_type: ItemTypeSchema,
   item_key: z.string().trim().min(1).max(120),
+  label_ar: z.string().trim().max(160).optional().default(""),
+  label_en: z.string().trim().max(160).optional().default(""),
+  // Details are only used when the patch creates a pin-only row.
+  href: z.string().trim().min(1).max(500).optional().default("/"),
   pinned: z.boolean().optional(),
+  favorite: z.boolean().optional(),
   sort_order: z.number().int().min(0).max(100_000).optional(),
 });
 
@@ -92,11 +99,13 @@ export async function PATCH(request: NextRequest) {
     );
   }
 
-  const item = await updateSavedItem(auth.user.id, parsed.data.item_type, parsed.data.item_key, {
+  const item = await setSavedItemState(auth.user.id, parsed.data, {
     pinned: parsed.data.pinned,
+    favorite: parsed.data.favorite,
     sort_order: parsed.data.sort_order,
   });
-  if (!item) return NextResponse.json({ error: "Not found" }, { status: 404 });
+  // `item` is null when clearing the last flag deleted the row; the fresh list
+  // is still the authoritative response.
   return NextResponse.json({ item, items: await listSavedItems(auth.user.id) });
 }
 

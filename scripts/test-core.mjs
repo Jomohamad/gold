@@ -24,6 +24,24 @@ import {
   valueAtOrBefore,
 } from "../src/lib/compare.ts";
 import { parseRichContent } from "../src/lib/news-content.ts";
+import {
+  NO_FLAGS,
+  applyFlags,
+  flagsFromRow,
+  keepsRow,
+  mergeFlags,
+  parseGuestSavedItems,
+  readFavoriteFlag,
+  savedItemKey,
+  serializeGuestSavedItems,
+  upsertGuestItem,
+} from "../src/lib/saved-items-core.ts";
+import {
+  ALL_ADMIN_PERMISSIONS,
+  permissionForAdminPath,
+  permissionForSettingKey,
+  resolveAdminPathAccess,
+} from "../src/lib/admin-permissions.ts";
 
 const DAY = 86_400_000;
 
@@ -333,4 +351,230 @@ test("rich content keeps bold labels and their text", () => {
   const mixedBold = mixed[0].segments.find((segment) => segment.bold);
   assert.equal(mixedBold?.text, "24K Gold");
   assert.equal(mixed[0].segments.map((segment) => segment.text).join(""), "- 24K Gold: 7,355.09 EGP — up 52.09");
+});
+
+/* -------------------------------------------------------------------------- */
+/* Pin / favourite independence                                               */
+/* -------------------------------------------------------------------------- */
+
+const KARAT_21 = {
+  item_type: "karat",
+  item_key: "21K",
+  label_ar: "عيار 21",
+  label_en: "21K",
+  href: "/item/21K",
+};
+
+function flagsIn(items, itemType, itemKey) {
+  const item = items.find(
+    (candidate) => candidate.item_type === itemType && candidate.item_key === itemKey
+  );
+  return item
+    ? { pinned: item.pinned === true, favorite: readFavoriteFlag(item.favorite) }
+    : { pinned: false, favorite: false };
+}
+
+test("pinning an item does not add it to favourites", () => {
+  const pinnedOnly = upsertGuestItem([], KARAT_21, { pinned: true });
+  assert.deepEqual(flagsIn(pinnedOnly, "karat", "21K"), { pinned: true, favorite: false });
+  assert.equal(keepsRow(flagsIn(pinnedOnly, "karat", "21K")), true);
+  assert.deepEqual(applyFlags(NO_FLAGS, { pinned: true }), { pinned: true, favorite: false });
+});
+
+test("unpinning an item does not remove an existing favourite", () => {
+  const favourite = upsertGuestItem([], KARAT_21, { favorite: true });
+  const both = upsertGuestItem(favourite, KARAT_21, { pinned: true });
+  const unpinned = upsertGuestItem(both, KARAT_21, { pinned: false });
+  assert.deepEqual(flagsIn(unpinned, "karat", "21K"), { pinned: false, favorite: true });
+  assert.equal(keepsRow(flagsIn(unpinned, "karat", "21K")), true);
+  // Applying the same patch with the pure helper keeps the favourite too.
+  assert.deepEqual(applyFlags({ pinned: true, favorite: true }, { pinned: false }), {
+    pinned: false,
+    favorite: true,
+  });
+});
+
+test("adding a favourite does not pin the item", () => {
+  const favouriteOnly = upsertGuestItem([], KARAT_21, { favorite: true });
+  assert.deepEqual(flagsIn(favouriteOnly, "karat", "21K"), { pinned: false, favorite: true });
+  assert.deepEqual(applyFlags(NO_FLAGS, { favorite: true }), { pinned: false, favorite: true });
+  // Pinning afterwards keeps both flags, in either order.
+  const pinnedOnly = upsertGuestItem([], KARAT_21, { pinned: true });
+  assert.deepEqual(flagsIn(upsertGuestItem(pinnedOnly, KARAT_21, { favorite: true }), "karat", "21K"), {
+    pinned: true,
+    favorite: true,
+  });
+});
+
+test("removing a favourite does not unpin the item", () => {
+  const pinnedOnly = upsertGuestItem([], KARAT_21, { pinned: true });
+  const both = upsertGuestItem(pinnedOnly, KARAT_21, { favorite: true });
+  const unfavourited = upsertGuestItem(both, KARAT_21, { favorite: false });
+  assert.deepEqual(flagsIn(unfavourited, "karat", "21K"), { pinned: true, favorite: false });
+  assert.equal(keepsRow(flagsIn(unfavourited, "karat", "21K")), true);
+
+  // A favourite that is not pinned is simply removed when the flag is cleared.
+  const favouriteOnly = upsertGuestItem([], KARAT_21, { favorite: true });
+  assert.deepEqual(upsertGuestItem(favouriteOnly, KARAT_21, { favorite: false }), []);
+  // A pin-only row is simply removed when unpinned.
+  assert.deepEqual(upsertGuestItem(pinnedOnly, KARAT_21, { pinned: false }), []);
+});
+
+test("all four pin/favourite combinations survive a reload", () => {
+  const favouriteOnly = upsertGuestItem([], KARAT_21, { favorite: true });
+  const pinnedOnly = upsertGuestItem([], KARAT_21, { pinned: true });
+  const both = upsertGuestItem(favouriteOnly, KARAT_21, { pinned: true });
+  const cases = [
+    [NO_FLAGS, []],
+    [{ pinned: false, favorite: true }, favouriteOnly],
+    [{ pinned: true, favorite: false }, pinnedOnly],
+    [{ pinned: true, favorite: true }, both],
+  ];
+  for (const [expected, items] of cases) {
+    const reloaded = parseGuestSavedItems(serializeGuestSavedItems(items));
+    assert.deepEqual(flagsIn(reloaded, "karat", "21K"), expected);
+  }
+  // The serialized pin-only row must carry an explicit false so it is not
+  // mistaken for a legacy favourite after reload.
+  assert.equal(parseGuestSavedItems(serializeGuestSavedItems(pinnedOnly))[0].favorite, false);
+  // A row written before the split has no flag and stays a favourite.
+  const legacy = parseGuestSavedItems(
+    JSON.stringify([{ item_type: "karat", item_key: "21K", href: "/item/21K", pinned: true }])
+  );
+  assert.deepEqual(flagsIn(legacy, "karat", "21K"), { pinned: true, favorite: true });
+  // Database rows follow the same rule: an old row without the column default
+  // is a favourite, and stored 0/1 values map exactly.
+  assert.deepEqual(flagsFromRow({ pinned: 1, favorite: 0 }), { pinned: true, favorite: false });
+  assert.deepEqual(flagsFromRow({ pinned: 0, favorite: 1 }), { pinned: false, favorite: true });
+  assert.deepEqual(flagsFromRow({ pinned: 0 }), { pinned: false, favorite: true });
+});
+
+test("guest-to-account sync keeps pin and favourite states independent", () => {
+  // Guest pin-only merged into an empty account stays pin-only.
+  const pinOnly = mergeFlags(NO_FLAGS, { pinned: true, favorite: false });
+  assert.deepEqual(pinOnly, { pinned: true, favorite: false });
+  assert.equal(pinOnly.favorite, false);
+  // Guest favourite, account pin-only: both survive, neither is converted.
+  assert.deepEqual(
+    mergeFlags({ pinned: true, favorite: false }, { pinned: false, favorite: true }),
+    { pinned: true, favorite: true }
+  );
+  // Account favourite, guest pin-only: the favourite is never dropped.
+  assert.deepEqual(
+    mergeFlags({ pinned: false, favorite: true }, { pinned: true, favorite: false }),
+    { pinned: true, favorite: true }
+  );
+  // Merging is idempotent.
+  const some = { pinned: true, favorite: false };
+  assert.deepEqual(mergeFlags(some, some), some);
+});
+
+test("pin/favourite state is language-independent", () => {
+  const english = upsertGuestItem(
+    [],
+    { item_type: "currency", item_key: "USD", href: "/currency/USD", label_en: "US Dollar" },
+    { favorite: true }
+  );
+  // Switching the interface language updates the visible label, not the flags
+  // or the identity of the row.
+  const arabic = upsertGuestItem(
+    english,
+    {
+      item_type: "currency",
+      item_key: "USD",
+      href: "/currency/USD",
+      label_ar: "دولار",
+      label_en: "US Dollar",
+    },
+    { pinned: true }
+  );
+  assert.equal(arabic.length, 1);
+  assert.deepEqual(flagsIn(arabic, "currency", "USD"), { pinned: true, favorite: true });
+  assert.equal(arabic[0].label_ar, "دولار");
+  assert.equal(arabic[0].label_en, "US Dollar");
+  assert.equal(savedItemKey({ item_type: "currency", item_key: "USD" }), "currency:USD");
+  // Same operations produce the same flags for the English labels.
+  const fromArabicFirst = upsertGuestItem(
+    [],
+    { item_type: "currency", item_key: "USD", href: "/currency/USD", label_ar: "دولار" },
+    { favorite: true }
+  );
+  assert.deepEqual(
+    flagsIn(fromArabicFirst, "currency", "USD"),
+    flagsIn(english, "currency", "USD")
+  );
+});
+
+test("admin page permissions distinguish market from pages", () => {
+  // The Comparisons hub is its own permission, not a synonym for the page
+  // content editor: a moderator granted one must not silently get the other.
+  assert.equal(permissionForAdminPath("/admin/market"), "market");
+  assert.equal(permissionForAdminPath("/admin/pages"), "pages");
+  assert.equal(permissionForAdminPath("/admin/pages/faq/"), "pages");
+  assert.equal(permissionForAdminPath("/admin/news"), "news");
+
+  // Unknown/admin-wide routes need no explicit permission (every signed-in
+  // admin may open them, e.g. change-password).
+  assert.equal(permissionForAdminPath("/admin/security/change-password"), null);
+  assert.equal(permissionForAdminPath("/admin"), "dashboard");
+});
+
+test("market page visibility settings need the market permission", () => {
+  for (const key of [
+    "page_charts_enabled",
+    "page_compare_enabled",
+    "page_history_enabled",
+    "page_currency_enabled",
+    "page_analytics_enabled",
+  ]) {
+    assert.equal(permissionForSettingKey(key), "market", key);
+  }
+
+  // Other page toggles keep belonging to the page-content permission.
+  assert.equal(permissionForSettingKey("page_faq_enabled"), "pages");
+  assert.equal(permissionForSettingKey("page_news_enabled"), "pages");
+  assert.equal(permissionForSettingKey("page_calculators_enabled"), "calculators");
+  assert.equal(permissionForSettingKey("calculator_custom_enabled"), "calculators");
+  assert.equal(permissionForSettingKey("admin_analytics_enabled"), "analytics");
+  assert.equal(permissionForSettingKey("site_title"), "settings");
+});
+
+test("resolveAdminPathAccess never grants beyond the server-side role", () => {
+  const marketOnly = new Set(["market"]);
+
+  // Owner bypasses individual grants and even owner-only pages.
+  assert.deepEqual(resolveAdminPathAccess("owner", new Set(), "/admin/market"), {
+    allowed: true,
+    permission: "market",
+    ownerOnly: false,
+  });
+  assert.equal(resolveAdminPathAccess("owner", new Set(), "/admin/security/accounts").allowed, true);
+
+  // Comparisons moderator: market hub yes, page content editor no.
+  assert.equal(resolveAdminPathAccess("moderator", marketOnly, "/admin/market").allowed, true);
+  assert.equal(resolveAdminPathAccess("moderator", marketOnly, "/admin/pages").allowed, false);
+  assert.equal(resolveAdminPathAccess("moderator", marketOnly, "/admin/news").allowed, false);
+
+  // A `pages` moderator must not be handed the market hub for free.
+  assert.equal(resolveAdminPathAccess("moderator", new Set(["pages"]), "/admin/market").allowed, false);
+  assert.equal(resolveAdminPathAccess("moderator", new Set(["pages"]), "/admin/pages").allowed, true);
+
+  // Owner-only pages stay closed to every moderator, whatever they were granted.
+  assert.equal(
+    resolveAdminPathAccess("moderator", new Set(ALL_ADMIN_PERMISSIONS), "/admin/security/accounts").allowed,
+    false
+  );
+  assert.equal(
+    resolveAdminPathAccess("moderator", new Set(ALL_ADMIN_PERMISSIONS), "/admin/security/password-requests").allowed,
+    false
+  );
+
+  // Pages that need no permission accept any authenticated moderator.
+  assert.equal(
+    resolveAdminPathAccess("moderator", new Set(), "/admin/security/change-password").allowed,
+    true
+  );
+
+  // Array and Set grants behave the same.
+  assert.equal(resolveAdminPathAccess("moderator", ["market"], "/admin/market").allowed, true);
 });

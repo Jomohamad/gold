@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { authCheck, ensureDbInit, authenticate } from "@/lib/admin-auth";
+import { ensureDbInit, authenticate } from "@/lib/admin-auth";
 import { getDb, expireTransientSettings } from "@/lib/db";
 import {
   isWritableSettingKey,
@@ -7,7 +7,7 @@ import {
   isOwnerOnlySettingKey,
   MAX_SETTING_VALUE_LENGTH,
 } from "@/lib/settings-keys";
-import type { AdminPermission } from "@/lib/admin-permissions";
+import { permissionForSettingKey } from "@/lib/admin-permissions";
 
 async function readSettings(db: ReturnType<typeof getDb>): Promise<Record<string, string>> {
   const result = await db.execute("SELECT * FROM settings");
@@ -19,27 +19,16 @@ async function readSettings(db: ReturnType<typeof getDb>): Promise<Record<string
 }
 
 /**
- * The single permission a moderator must hold to write each setting key.
+ * GET returns only the settings this account may write.
  *
- * - `admin_analytics_enabled` and the page toggles are treated as their owning
- *   sections, matching how the sidebar and dashboard are gated. Everything else
- *   is a general "settings" concern.
- * - Sensitive keys (auth material, internal cache state) are rejected for every
- *   account, owner included; `isSensitiveSettingKey` handles that before this
- *   mapping is consulted.
+ * Authentication alone is not authorisation: a moderator holding e.g. only the
+ * market permission must not receive (or see in the panel) unrelated site
+ * configuration. The owner receives every writable key.
  */
-function permissionForSettingKey(key: string): AdminPermission {
-  if (key === "admin_analytics_enabled") return "analytics";
-  if (key === "page_calculators_enabled" || (key.startsWith("calculator_") && key.endsWith("_enabled"))) {
-    return "calculators";
-  }
-  if (/^page_[a-z0-9_]+_enabled$/.test(key)) return "pages";
-  return "settings";
-}
-
 export async function GET(request: NextRequest) {
-  const authError = await authCheck(request, ["owner", "moderator"]);
-  if (authError) return authError;
+  const session = await authenticate(request);
+  if (session instanceof NextResponse) return session;
+  const isOwner = session.role === "owner";
 
   try {
     await ensureDbInit();
@@ -54,7 +43,15 @@ export async function GET(request: NextRequest) {
     // not be exposed to a lower-privileged admin account.
     const visible: Record<string, string> = {};
     for (const [key, value] of Object.entries(settings)) {
-      if (isWritableSettingKey(key)) visible[key] = value;
+      if (!isWritableSettingKey(key)) continue;
+      if (isOwner) {
+        visible[key] = value;
+        continue;
+      }
+      if (isOwnerOnlySettingKey(key)) continue;
+      if (session.permissions.has(permissionForSettingKey(key))) {
+        visible[key] = value;
+      }
     }
 
     return NextResponse.json(visible);

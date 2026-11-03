@@ -19,7 +19,9 @@ const CSP = [
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
   "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://challenges.cloudflare.com https://*.libsql.com https://*.turso.io wss://*.libsql.com wss://*.turso.io",
+  // The database is accessed from the server only; the browser must never open
+  // a connection to the libSQL/Turso origin.
+  "connect-src 'self' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://challenges.cloudflare.com",
   "frame-src https://googleads.g.doubleclick.net https://challenges.cloudflare.com https://www.google.com",
   "object-src 'none'",
   "base-uri 'self'",

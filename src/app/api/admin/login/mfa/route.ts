@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureDbInit } from "@/lib/admin-auth";
 import { generateToken, getAdminSessionNonce } from "@/lib/auth";
+import { ADMIN_COOKIE_NAME, adminCookieOptions } from "@/lib/admin-cookie";
 import { verifyChallengeCode } from "@/lib/mfa";
 import { checkDurableRateLimit, getClientIp, recordDurableHit, resetDurableRateLimit } from "@/lib/rate-limit";
 import { recordAdminLoginAttempt } from "@/lib/audit";
@@ -74,7 +75,9 @@ export async function POST(request: NextRequest) {
       `admin-login-fail-account:${result.email}`
     );
 
-    return NextResponse.json({ token, email: result.email, role });
+    const response = NextResponse.json({ token, email: result.email, role });
+    response.cookies.set(ADMIN_COOKIE_NAME, token, adminCookieOptions());
+    return response;
   } catch (error) {
     console.error("admin login/mfa error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

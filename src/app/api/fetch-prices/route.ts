@@ -26,11 +26,20 @@ export async function GET(request: NextRequest) {
 
     if (!isCron) {
       // Verify the JWT rather than trusting the Authorization header's shape:
-      // any `Bearer <anything>` string used to pass this check.
+      // any `Bearer <anything>` string used to pass this check. Authentication
+      // alone is not authorisation: refreshing prices spends the upstream feed
+      // budget, so the account must also hold the `prices` permission (the
+      // OWNER holds every permission).
       const auth = await authenticate(request);
       if (auth instanceof NextResponse) {
         return NextResponse.json(
           { error: "Forbidden. This endpoint is restricted to the scheduled price refresh." },
+          { status: 403, headers: NO_STORE }
+        );
+      }
+      if (!auth.permissions.has("prices")) {
+        return NextResponse.json(
+          { error: "You do not have permission to refresh prices." },
           { status: 403, headers: NO_STORE }
         );
       }

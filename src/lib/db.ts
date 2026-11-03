@@ -724,6 +724,8 @@ export async function initDb(): Promise<void> {
   // Favourites and pinned shortcuts. `item_key` is the stable identifier from
   // the source page (e.g. "21K", "USD", "btc"), never a display label, so a
   // rename in one language cannot duplicate a saved item.
+  //
+  // `pinned` and `favorite` are independent: either one can be set on its own.
   await db.execute(`CREATE TABLE IF NOT EXISTS user_saved_items (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER NOT NULL,
@@ -733,11 +735,15 @@ export async function initDb(): Promise<void> {
     label_en TEXT NOT NULL DEFAULT '',
     href TEXT NOT NULL DEFAULT '/',
     pinned INTEGER NOT NULL DEFAULT 0,
+    favorite INTEGER NOT NULL DEFAULT 1,
     sort_order INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now')),
     UNIQUE(user_id, item_type, item_key)
   )`);
+  // Databases created before the split only stored favourites, so the default
+  // of 1 keeps every existing row a favourite. Additive and non-destructive.
+  await ensureColumn(db, "user_saved_items", "favorite", "favorite INTEGER NOT NULL DEFAULT 1");
   await db.execute(
     "CREATE INDEX IF NOT EXISTS idx_user_saved_items_user ON user_saved_items(user_id, pinned DESC, created_at DESC)"
   );

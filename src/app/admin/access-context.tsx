@@ -77,30 +77,18 @@ export function AdminAccessProvider({
         if (cancelled) return;
         // A 401 is handled globally by the api interceptor (drops token, goes to
         // login, and this provider unmounts). A 403 means the account itself is
-        // barred (suspended / disabled), so the shell must show AccessDenied.
-        // Any other failure marks the current path checked-as-allowed on the UI
-        // only, so the shell does not spin forever - the server still refuses
-        // the underlying APIs.
+        // barred (suspended / disabled), or the page permission check failed.
+        // Every other failure (network, 5xx, malformed response) fails CLOSED:
+        // the shell must never render an admin page it could not verify.
         const status = (error as { response?: { status?: number } })?.response?.status;
-        if (status === 403) {
-          setAccess((current) => ({
-            path: pathname,
-            role: current?.role ?? "moderator",
-            email: current?.email ?? "",
-            permissions: [],
-            allowed: false,
-            permission: null,
-          }));
-        } else {
-          setAccess((current) => ({
-            path: pathname,
-            role: current?.role ?? "moderator",
-            email: current?.email ?? "",
-            permissions: current?.permissions ?? [],
-            allowed: true,
-            permission: null,
-          }));
-        }
+        setAccess((current) => ({
+          path: pathname,
+          role: current?.role ?? "moderator",
+          email: current?.email ?? "",
+          permissions: status === 403 ? [] : (current?.permissions ?? []),
+          allowed: false,
+          permission: null,
+        }));
       });
 
     return () => {

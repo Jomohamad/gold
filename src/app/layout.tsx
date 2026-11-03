@@ -1,19 +1,26 @@
 import type { Metadata } from "next"
-import { Cairo } from "next/font/google"
+import { Inter, Noto_Sans_Arabic } from "next/font/google"
 import { Providers } from "@/components/providers"
 import { SiteShell } from "@/components/layout/SiteShell"
 import "./globals.css"
 
-// Cairo stays as the Arabic fallback for devices without a suitable system
-// Arabic face. The primary UI stack is the platform system font (see
-// globals.css), so the site follows Apple/Windows/Android typography instead of
-// shipping a single web font for every script. SF Pro is never redistributed:
-// `-apple-system` resolves to the font already installed on Apple devices.
-const cairo = Cairo({
-  variable: "--font-cairo",
-  subsets: ["arabic", "latin"],
+// Apple's SF Pro and SF Arabic are proprietary: they may not be bundled,
+// self-hosted or redistributed. The site therefore pairs two web-licensed
+// faces chosen to mirror their role and proportions (both SIL OFL 1.1):
+//   - Inter        for Latin script (neo-grotesque, SF Pro-like metrics)
+//   - Noto Sans Arabic for Arabic script (neutral humanist, variable weight)
+// next/font self-hosts both woff2 files on the same origin and only the
+// `latin` / `arabic` subsets are loaded.
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin"],
   display: "swap",
-  weight: ["300", "400", "500", "600", "700", "800", "900"],
+})
+
+const notoArabic = Noto_Sans_Arabic({
+  variable: "--font-noto-arabic",
+  subsets: ["arabic"],
+  display: "swap",
 })
 
 export const metadata: Metadata = {
@@ -65,7 +72,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="ar" dir="rtl" className={`${cairo.variable} dark`} suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className={`${inter.variable} ${notoArabic.variable} dark`} suppressHydrationWarning>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
         <script

@@ -25,10 +25,17 @@ const ENFORCES_ENV = IS_PRODUCTION && !IS_BUILD_PHASE;
 /** Values shipped in .env.example. Deploying with these is a hard failure. */
 export const INSECURE_DEFAULTS: Readonly<Record<string, string>> = Object.freeze({
   JWT_SECRET: "your-super-secret-jwt-key-change-in-production",
+  ADMIN_EMAIL: "owner@example.com",
   ADMIN_PASSWORD: "admin123",
   ADMIN_SECOND_PASSWORD: "admin123",
   TURSO_AUTH_TOKEN: "",
 });
+
+/** `ADMIN_MFA_SECRET_KEY` must be a full 32-byte AES key in production. */
+const MFA_KEY_PATTERN = /^[0-9a-fA-F]{64}$/;
+
+/** Deliberately loose: enough to catch a placeholder or a typo, not to be DNS. */
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Minimum acceptable length per secret.
@@ -80,8 +87,38 @@ export function collectSecretProblems(
   if (jwt) problems.push({ name: "JWT_SECRET", problem: jwt });
 
   if (isProd) {
+    // The OWNER is identified solely by this address. Without it no account
+    // resolves to the owner role and the site cannot be administered at all, so
+    // a typo or missing value locks the owner out.
+    const ownerEmail = env.ADMIN_EMAIL?.trim() ?? "";
+    if (!ownerEmail) {
+      problems.push({
+        name: "ADMIN_EMAIL",
+        problem: "is required in production (it is the only account that resolves to the owner role)",
+      });
+    } else if (ownerEmail === INSECURE_DEFAULTS.ADMIN_EMAIL) {
+      problems.push({
+        name: "ADMIN_EMAIL",
+        problem: "is still set to the example value from .env.example",
+      });
+    } else if (!EMAIL_PATTERN.test(ownerEmail)) {
+      problems.push({
+        name: "ADMIN_EMAIL",
+        problem: "is not a valid email address",
+      });
+    }
+
     const admin = isWeak(env.ADMIN_PASSWORD, "ADMIN_PASSWORD");
     if (admin) problems.push({ name: "ADMIN_PASSWORD", problem: admin });
+
+    // Every price, news item and setting lives in the database; booting without
+    // a URL would make `getDb()` throw on the first request.
+    if (!env.TURSO_DATABASE_URL || env.TURSO_DATABASE_URL.trim().length === 0) {
+      problems.push({
+        name: "TURSO_DATABASE_URL",
+        problem: "is required in production",
+      });
+    }
 
     // Human verification is a server-side gate. Leaving the secret empty makes
     // every protected flow skip verification, so it is required in production.
@@ -94,11 +131,21 @@ export function collectSecretProblems(
 
     // TOTP secrets are encrypted at rest with this key and the OWNER admin is
     // mandatory 2FA, so the key must exist or authentication cannot be trusted.
-    if (!env.ADMIN_MFA_SECRET_KEY || env.ADMIN_MFA_SECRET_KEY.trim().length === 0) {
+    // A 64-character hex value is used directly as the 32-byte AES-256 key;
+    // any other material would be hashed instead, which silently differs from
+    // the documented key-management contract.
+    const mfaKey = env.ADMIN_MFA_SECRET_KEY?.trim() ?? "";
+    if (!mfaKey) {
       problems.push({
         name: "ADMIN_MFA_SECRET_KEY",
         problem:
           "is required in production (auth secrets are encrypted at rest with it)",
+      });
+    } else if (!MFA_KEY_PATTERN.test(mfaKey)) {
+      problems.push({
+        name: "ADMIN_MFA_SECRET_KEY",
+        problem:
+          "must be exactly 64 hexadecimal characters (32 bytes); generate it with: openssl rand -hex 32",
       });
     }
 

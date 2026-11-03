@@ -14,6 +14,7 @@ export const ADMIN_PERMISSION_KEYS = [
   "sections",
   "blocks",
   "pages",
+  "market",
   "faq",
   "calculators",
   "stores",
@@ -70,6 +71,7 @@ export const PERMISSION_LABELS: Record<AdminPermission, { ar: string; en: string
   sections: { ar: "الأقسام", en: "Sections" },
   blocks: { ar: "البلوكات", en: "Blocks" },
   pages: { ar: "الصفحات", en: "Pages" },
+  market: { ar: "أسواق المقارنة", en: "Markets & comparisons" },
   faq: { ar: "الأسئلة الشائعة", en: "FAQ" },
   calculators: { ar: "الحاسبات", en: "Calculators" },
   stores: { ar: "المتاجر", en: "Stores" },
@@ -93,7 +95,7 @@ const EXACT_PAGE_PERMISSION: Record<string, AdminPermission> = {
   "/admin/sections": "sections",
   "/admin/blocks": "blocks",
   "/admin/pages": "pages",
-  "/admin/market": "pages",
+  "/admin/market": "market",
   "/admin/faq": "faq",
   "/admin/calculators": "calculators",
   "/admin/stores": "stores",
@@ -140,4 +142,71 @@ export const OWNER_ONLY_ADMIN_PATHS: readonly string[] = Object.freeze([
 
 export function isOwnerOnlyAdminPath(pathname: string): boolean {
   return OWNER_ONLY_ADMIN_PATHS.includes(pathname.replace(/\/+$/, ""));
+}
+
+/**
+ * Permission a moderator needs to write a settings key.
+ *
+ * Market-page visibility is intentionally NOT part of `pages`: a moderator who
+ * can manage the Comparisons market hub must not thereby be able to edit every
+ * public page's content (and vice versa).
+ */
+const MARKET_PAGE_SETTING_KEYS = new Set([
+  "page_charts_enabled",
+  "page_compare_enabled",
+  "page_history_enabled",
+  "page_currency_enabled",
+  "page_analytics_enabled",
+]);
+
+export function permissionForSettingKey(key: string): AdminPermission {
+  if (key === "admin_analytics_enabled") return "analytics";
+  if (key === "page_calculators_enabled" || (key.startsWith("calculator_") && key.endsWith("_enabled"))) {
+    return "calculators";
+  }
+  if (MARKET_PAGE_SETTING_KEYS.has(key)) return "market";
+  if (/^page_[a-z0-9_]+_enabled$/.test(key)) return "pages";
+  return "settings";
+}
+
+export interface AdminPathAccess {
+  allowed: boolean;
+  /** Explicit permission the path needs, or null for an authenticated-admin page. */
+  permission: AdminPermission | null;
+  /** True when the page is reserved for the Owner regardless of grants. */
+  ownerOnly: boolean;
+}
+
+/**
+ * Single source of truth for "may this verified admin open this page?".
+ *
+ * Used by /api/admin/access (client UI verdict) and by the server-side proxy
+ * that rejects direct URL / RSC navigation before the admin page is rendered.
+ * The role and permission set must always come from the server's authenticate()
+ * path, never from localStorage or any request-supplied role value.
+ */
+export function resolveAdminPathAccess(
+  role: "owner" | "moderator",
+  permissions: ReadonlySet<AdminPermission> | readonly AdminPermission[],
+  pathname: string
+): AdminPathAccess {
+  const permission = permissionForAdminPath(pathname);
+  const ownerOnly = isOwnerOnlyAdminPath(pathname);
+
+  if (role === "owner") {
+    return { allowed: true, permission, ownerOnly };
+  }
+  if (ownerOnly) {
+    return { allowed: false, permission: null, ownerOnly: true };
+  }
+  if (permission === null) {
+    return { allowed: true, permission: null, ownerOnly: false };
+  }
+
+  const granted =
+    "has" in permissions
+      ? (permissions as ReadonlySet<AdminPermission>).has(permission)
+      : (permissions as readonly AdminPermission[]).includes(permission);
+
+  return { allowed: granted, permission, ownerOnly: false };
 }

@@ -1,6 +1,9 @@
 import axios from "axios";
+import { clearAdminSession } from "@/lib/admin-client-session";
 
-const LOGIN_PATH = "/admin/login";
+// The panel has no separate /admin/login page: an unauthenticated visitor sees
+// the sign-in form rendered by the admin shell at /admin.
+const LOGIN_PATH = "/admin";
 
 // Set by the admin shell before this module can trigger a redirect, so the
 // session-expiry handler uses client-side navigation instead of a full page
@@ -54,7 +57,7 @@ api.interceptors.response.use(
       });
       if (error.response.status === 401 && isAdminSessionRequest(error.config?.url)) {
         if (typeof window !== "undefined") {
-          localStorage.removeItem("admin_token");
+          void clearAdminSession();
           // `navigateToLogin` is registered by the admin shell. The
           // hard-navigation fallback only runs before it mounts, when no
           // React router exists yet.
