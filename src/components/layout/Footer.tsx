@@ -30,7 +30,6 @@ export function Footer() {
     { href: "/store", slug: "store" },
     { href: "/community", slug: "community" },
     { href: "/suggestions", slug: "suggestions" },
-    { href: "/faq", slug: "faq" },
   ]
 
   const quickLinks = quickLinkDefs
