@@ -70,7 +70,7 @@ export default function AccountProfilePage() {
   if (isLoading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-gold" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -85,9 +85,9 @@ function SignInPrompt() {
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
       <BrandLogo className="h-14 p-2" priority />
-      <p className="text-lg font-semibold text-foreground">
+      <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
         {lang === "ar" ? "سجّل الدخول أولًا" : "Sign in first"}
-      </p>
+      </h1>
       <Button render={<Link href="/login?next=/account/profile" />}>
         {lang === "ar" ? "تسجيل الدخول" : "Sign in"}
       </Button>
@@ -192,10 +192,10 @@ function ProfileEditor({ user }: { user: AccountUser }) {
   };
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       <Link
         href="/account"
-        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-gold"
+        className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-[var(--apple-blue)]"
       >
         {lang === "ar" ? "→ رجوع إلى حسابك" : "← Back to your account"}
       </Link>
@@ -206,7 +206,7 @@ function ProfileEditor({ user }: { user: AccountUser }) {
           <div className="flex items-center gap-4">
             <ProfileAvatar name={user.name} src={user.avatar_url} className="size-14 text-xl" />
             <div className="min-w-0">
-              <h1 className="truncate text-xl font-bold text-foreground">{user.name}</h1>
+              <h1 className="truncate text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{user.name}</h1>
               <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground" dir="ltr">
                 <Lock className="size-3.5 shrink-0" />
                 <span className="truncate">{user.email}</span>
@@ -230,9 +230,9 @@ function ProfileEditor({ user }: { user: AccountUser }) {
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <Link
           href="/community"
-          className="glass group flex items-center gap-3 rounded-xl border p-4 transition-colors hover:border-gold/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
+          className="bg-card group flex items-center gap-3 rounded-xl border p-4 transition-colors hover:border-[var(--apple-blue)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold/10 text-gold">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-[var(--apple-blue)]">
             <Users className="size-5" />
           </span>
           <span className="min-w-0">
@@ -243,13 +243,13 @@ function ProfileEditor({ user }: { user: AccountUser }) {
               {lang === "ar" ? "شارك وتابع نقاشات الأعضاء" : "Join and follow member discussions"}
             </span>
           </span>
-          <ArrowUpRight className="ms-auto size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-gold" />
+          <ArrowUpRight className="ms-auto size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-[var(--apple-blue)]" />
         </Link>
         <Link
           href="/suggestions"
-          className="glass group flex items-center gap-3 rounded-xl border p-4 transition-colors hover:border-gold/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50"
+          className="bg-card group flex items-center gap-3 rounded-xl border p-4 transition-colors hover:border-[var(--apple-blue)]/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
         >
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold/10 text-gold">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-[var(--apple-blue)]">
             <Lightbulb className="size-5" />
           </span>
           <span className="min-w-0">
@@ -260,7 +260,7 @@ function ProfileEditor({ user }: { user: AccountUser }) {
               {lang === "ar" ? "اقترح ميزة أو أبلغ عن مشكلة" : "Suggest a feature or report an issue"}
             </span>
           </span>
-          <ArrowUpRight className="ms-auto size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-gold" />
+          <ArrowUpRight className="ms-auto size-4 shrink-0 text-muted-foreground transition-colors group-hover:text-[var(--apple-blue)]" />
         </Link>
       </div>
 
@@ -277,9 +277,9 @@ function ProfileEditor({ user }: { user: AccountUser }) {
         />
       </div>
 
-      <Card className="mt-3 border-border/50 bg-card/50 backdrop-blur-sm">
+      <Card className="mt-3 border-border bg-card backdrop-blur-sm">
         <CardContent className="p-6">
-          <div className="mb-5 border-b border-border/50 pb-5">
+          <div className="mb-5 border-b border-border pb-5">
             <p className="mb-2 text-xs font-medium text-muted-foreground">
               {lang === "ar" ? "الصورة الشخصية" : "Profile photo"}
             </p>
@@ -369,10 +369,10 @@ function ProfileEditor({ user }: { user: AccountUser }) {
         />
       </div>
 
-      <Card className="mt-3 border-border/50 bg-card/50 backdrop-blur-sm">
+      <Card className="mt-3 border-border bg-card backdrop-blur-sm">
         <CardContent className="p-6">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <KeyRound className="size-4 text-gold" />
+            <KeyRound className="size-4 text-[var(--apple-blue)]" />
             {lang === "ar" ? "تغيير كلمة المرور" : "Change password"}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground">

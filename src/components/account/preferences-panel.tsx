@@ -43,7 +43,7 @@ function Toggle({
         onClick={() => onChange(!checked)}
         className={cn(
           "relative mt-0.5 h-6 w-11 shrink-0 rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none disabled:opacity-50",
-          checked ? "border-gold/50 bg-gold/80" : "border-border bg-muted"
+          checked ? "border-[var(--apple-blue)]/50 bg-[var(--apple-blue)]/80" : "border-border bg-muted"
         )}
       >
         <span
@@ -124,7 +124,7 @@ export function PreferencesPanel() {
 
   if (!signedIn) {
     return (
-      <Card className="border-border/50 bg-card/40">
+      <Card className="border-border bg-card">
         <CardContent className="flex items-center gap-2 p-6 text-sm text-muted-foreground">
           <Lock className="size-4" />
           {isAr
@@ -139,10 +139,10 @@ export function PreferencesPanel() {
 
   return (
     <div className="grid gap-4">
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <Card className="border-border bg-card backdrop-blur-sm">
         <CardContent className="p-6">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Palette className="size-4 text-gold" />
+            <Palette className="size-4 text-[var(--apple-blue)]" />
             {isAr ? "اللغة والمظهر" : "Language & appearance"}
           </h3>
 
@@ -162,7 +162,7 @@ export function PreferencesPanel() {
                     aria-pressed={lang === code}
                     className={cn(
                       "rounded-md px-3 py-1.5 text-xs font-medium transition-colors",
-                      lang === code ? "bg-gold text-black" : "text-muted-foreground hover:text-foreground"
+                      lang === code ? "bg-[var(--apple-pricing-blue)] text-white" : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {code === "ar" ? "العربية" : "English"}
@@ -193,7 +193,7 @@ export function PreferencesPanel() {
                       className={cn(
                         "inline-flex items-center gap-1 rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors",
                         themeChoice === option.value
-                          ? "bg-gold text-black"
+                          ? "bg-[var(--apple-pricing-blue)] text-white"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -208,10 +208,10 @@ export function PreferencesPanel() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <Card className="border-border bg-card backdrop-blur-sm">
         <CardContent className="p-6">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Bell className="size-4 text-gold" />
+            <Bell className="size-4 text-[var(--apple-blue)]" />
             {isAr ? "الإشعارات" : "Notifications"}
           </h3>
           <div className="mt-2 divide-y divide-border/50">
@@ -267,10 +267,10 @@ export function PreferencesPanel() {
         </CardContent>
       </Card>
 
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <Card className="border-border bg-card backdrop-blur-sm">
         <CardContent className="p-6">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <ShieldCheck className="size-4 text-gold" />
+            <ShieldCheck className="size-4 text-[var(--apple-blue)]" />
             {isAr ? "الخصوصية" : "Privacy"}
           </h3>
           <div className="mt-2 divide-y divide-border/50">

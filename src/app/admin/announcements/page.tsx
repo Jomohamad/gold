@@ -106,10 +106,10 @@ function ScrollSettings() {
   };
 
   return (
-    <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+    <Card className="border-border bg-card backdrop-blur-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-sm">
-          <Settings2 className="size-4 text-[#FBBF24]" />
+          <Settings2 className="size-4 text-[var(--apple-blue)]" />
           {t("admin.announcements.scrollSettings")}
         </CardTitle>
       </CardHeader>
@@ -130,7 +130,7 @@ function ScrollSettings() {
                   variant={enabled === (val === "1") ? "default" : "outline"}
                   size="sm"
                   onClick={() => setEnabled(val === "1")}
-                  className={enabled === (val === "1") ? "bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold" : ""}
+                  className={enabled === (val === "1") ? "bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium" : ""}
                 >
                   {label}
                 </Button>
@@ -164,7 +164,7 @@ function ScrollSettings() {
             size="sm"
             onClick={save}
             disabled={updateSettings.isPending}
-            className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+            className="bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
           >
             {updateSettings.isPending ? <Loader2 className="size-4 animate-spin" /> : t("admin.common.save")}
           </Button>
@@ -283,7 +283,7 @@ export default function AnnouncementsPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -292,13 +292,13 @@ export default function AnnouncementsPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-foreground">{t("admin.announcements.title")}</h1>
+          <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("admin.announcements.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("admin.announcements.subtitle")}</p>
         </div>
         <Button
           size="sm"
           onClick={openAdd}
-          className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+          className="gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
         >
           <Plus className="size-3.5" />
           {t("admin.announcements.add")}
@@ -317,7 +317,7 @@ export default function AnnouncementsPage() {
               exit={{ opacity: 0, scale: 0.95 }}
               layout
             >
-              <Card className="border-border/50 bg-card/50 backdrop-blur-sm transition-colors hover:border-border">
+              <Card className="border-border bg-card backdrop-blur-sm transition-colors hover:border-border">
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="text-sm">{a.title_en}</CardTitle>
@@ -339,7 +339,7 @@ export default function AnnouncementsPage() {
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
                   {a.image_url && (
-                    <div className="relative overflow-hidden rounded-lg border border-border/50">
+                    <div className="relative overflow-hidden rounded-lg border border-border">
                       {/* Announcement images come from an admin-supplied URL, so
                           the host is not known ahead of time and cannot be
                           listed in `images.remotePatterns`. */}
@@ -452,7 +452,7 @@ export default function AnnouncementsPage() {
                 />
               </div>
               {form.image_url && (
-                <div className="relative mt-1 inline-flex w-fit overflow-hidden rounded-lg border border-border/50">
+                <div className="relative mt-1 inline-flex w-fit overflow-hidden rounded-lg border border-border">
                   {/* Admin preview of an arbitrary uploaded URL: see above. */}
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
@@ -571,7 +571,7 @@ export default function AnnouncementsPage() {
             <Button
               onClick={handleSubmit}
               disabled={createAnnouncement.isPending || updateAnnouncement.isPending}
-              className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+              className="bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
             >
               {createAnnouncement.isPending || updateAnnouncement.isPending ? (
                 <Loader2 className="size-4 animate-spin" />

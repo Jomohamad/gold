@@ -63,7 +63,7 @@ export default function AdminPagesPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -111,7 +111,7 @@ export default function AdminPagesPage() {
   return (
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-bold text-foreground">{t("admin.pages.title")}</h1>
+        <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("admin.pages.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("admin.pages.subtitle")}</p>
       </div>
 
@@ -129,11 +129,11 @@ export default function AdminPagesPage() {
                   initial={{ opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
                 >
-                  <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+                  <Card className="border-border bg-card backdrop-blur-sm">
                     <CardContent className="flex items-center justify-between gap-4 p-4">
                       <div className="flex items-center gap-3">
-                        <div className="flex size-9 items-center justify-center rounded-lg bg-[#FBBF24]/10">
-                          <FileText className="size-4 text-[#FBBF24]" />
+                        <div className="flex size-9 items-center justify-center rounded-full bg-secondary">
+                          <FileText className="size-4 text-[var(--apple-blue)]" />
                         </div>
                         <div>
                           <div className="flex items-center gap-2">
@@ -154,7 +154,7 @@ export default function AdminPagesPage() {
                                 className={
                                   "text-[10px] " +
                                   (status?.status === "customized"
-                                    ? "border-[#FBBF24]/40 bg-[#FBBF24]/10 text-[#FBBF24]"
+                                    ? "border-border bg-secondary text-foreground"
                                     : "")
                                 }
                               >
@@ -170,7 +170,7 @@ export default function AdminPagesPage() {
                             {editable && (
                               <Link
                                 href={`/admin/pages/${def.slug}`}
-                                className="flex items-center gap-0.5 text-[11px] font-medium text-[#FBBF24] hover:underline"
+                                className="flex items-center gap-0.5 text-[11px] font-medium text-[var(--apple-blue)] hover:underline"
                               >
                                 <PencilLine className="size-3" />
                                 {lang === "ar" ? "تعديل المحتوى" : "Edit content"}
@@ -179,7 +179,7 @@ export default function AdminPagesPage() {
                             {def.manageHref && !editable && canOpen(def.manageHref) && (
                               <Link
                                 href={def.manageHref}
-                                className="flex items-center gap-0.5 text-[11px] font-medium text-[#FBBF24] hover:underline"
+                                className="flex items-center gap-0.5 text-[11px] font-medium text-[var(--apple-blue)] hover:underline"
                               >
                                 <ExternalLink className="size-3" />
                                 {t("admin.pages.manage")}
@@ -244,11 +244,11 @@ export default function AdminPagesPage() {
           {ADMIN_SECTIONS.map((section) => {
             const enabled = (settings?.[section.setting] ?? "1") !== "0";
             return (
-              <Card key={section.slug} className="border-border/50 bg-card/50 backdrop-blur-sm">
+              <Card key={section.slug} className="border-border bg-card backdrop-blur-sm">
                 <CardContent className="flex items-center justify-between gap-4 p-4">
                   <div className="flex items-center gap-3">
-                    <div className="flex size-9 items-center justify-center rounded-lg bg-[#FBBF24]/10">
-                      <ShieldCheck className="size-4 text-[#FBBF24]" />
+                    <div className="flex size-9 items-center justify-center rounded-full bg-secondary">
+                      <ShieldCheck className="size-4 text-[var(--apple-blue)]" />
                     </div>
                     <div>
                       <div className="flex items-center gap-2">

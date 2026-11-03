@@ -1,6 +1,6 @@
 export default function CalculatorsLoading() {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="mb-8 flex items-center gap-3">
         <div className="size-10 animate-pulse rounded-xl bg-muted" />
         <div className="space-y-2">
@@ -15,7 +15,7 @@ export default function CalculatorsLoading() {
         ))}
       </div>
 
-      <div className="glass space-y-4 rounded-xl border border-border/40 p-6">
+      <div className="bg-card space-y-4 rounded-xl border border-border p-6">
         <div className="h-5 w-48 animate-pulse rounded bg-muted" />
         <div className="h-10 w-full animate-pulse rounded-lg bg-muted" />
         <div className="h-10 w-full animate-pulse rounded-lg bg-muted" />

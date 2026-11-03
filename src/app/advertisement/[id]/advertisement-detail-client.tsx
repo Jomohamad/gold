@@ -31,7 +31,7 @@ export default function AdvertisementDetailClient({ ad }: { ad: AdDetail }) {
   const BackIcon = lang === "ar" ? ArrowRight : ArrowLeft;
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -47,16 +47,16 @@ export default function AdvertisementDetailClient({ ad }: { ad: AdDetail }) {
         </Link>
 
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-            <Megaphone className="size-5 text-gold" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <Megaphone className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">{title}</h1>
+            <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{title}</h1>
             <p className="text-sm text-muted-foreground">{t("advertisements.title")}</p>
           </div>
         </div>
 
-        <Card className="glass overflow-hidden border-border/50">
+        <Card className="bg-card overflow-hidden border-border">
           {ad.image_url ? (
             <div className="w-full bg-muted">
               {/* eslint-disable-next-line @next/next/no-img-element */}

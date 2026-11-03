@@ -120,7 +120,7 @@ export default function HistoryContent() {
   ];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -129,11 +129,11 @@ export default function HistoryContent() {
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-              <History className="size-5 text-gold" />
+            <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+              <History className="size-5 text-[var(--apple-blue)]" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">{t("history.title")}</h1>
+              <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{t("history.title")}</h1>
               <p className="text-sm text-muted-foreground">
                 {t("history.subtitle")}
               </p>
@@ -148,7 +148,7 @@ export default function HistoryContent() {
 
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="relative flex-1 sm:max-w-sm">
-            <Search className="absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute end-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               placeholder={t("history.searchPlaceholder")}
               value={search}
@@ -156,7 +156,7 @@ export default function HistoryContent() {
                 setSearch(e.target.value);
                 setPage(0);
               }}
-              className="pl-9 pr-3"
+              className="ps-9 pe-3"
             />
           </div>
           <div className="flex items-center gap-2">
@@ -170,7 +170,7 @@ export default function HistoryContent() {
                 }}
                 className={`rounded-lg px-3 py-1 text-xs font-medium transition-all ${
                   perPage === opt
-                    ? "bg-gold text-background"
+                    ? "bg-[var(--apple-pricing-blue)] text-white"
                     : "bg-muted text-muted-foreground hover:text-foreground"
                 }`}
               >
@@ -180,16 +180,16 @@ export default function HistoryContent() {
           </div>
         </div>
 
-        <Card className="glass overflow-hidden border-border/50">
+        <Card className="bg-card overflow-hidden border-border">
           <div className="overflow-x-auto custom-scrollbar">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border/30">
+                <tr className="border-b border-border">
                   {columns.map((col) => (
                     <th
                       key={col.key}
                       onClick={() => toggleSort(col.key)}
-                      className="cursor-pointer select-none px-4 py-3 text-right text-xs font-medium text-muted-foreground transition-colors hover:text-gold"
+                      className="cursor-pointer select-none px-4 py-3 text-start text-xs font-medium text-muted-foreground transition-colors hover:text-[var(--apple-blue)]"
                     >
                       <div className="flex items-center gap-1">
                         {col.label}
@@ -206,7 +206,7 @@ export default function HistoryContent() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     transition={{ delay: i * 0.02 }}
-                    className="border-b border-border/20 transition-colors hover:bg-gold/5"
+                    className="border-b border-border transition-colors hover:bg-[var(--apple-paper-frost)]"
                   >
                     <td className="px-4 py-3 text-foreground">
                       {new Date(item.recorded_at).toLocaleDateString(locale, {
@@ -215,11 +215,11 @@ export default function HistoryContent() {
                         day: "numeric",
                       })}
                     </td>
-                    <td className="px-4 py-3 font-medium text-gold">{item.karat}</td>
+                    <td className="px-4 py-3 font-medium text-[var(--apple-blue)]">{item.karat}</td>
                     <td className="font-mono px-4 py-3 text-foreground">
                       {item.buy_price.toLocaleString(locale)}
                     </td>
-                    <td className="font-mono px-4 py-3 font-semibold text-gold">
+                    <td className="font-mono px-4 py-3 font-semibold text-[var(--apple-blue)]">
                       {item.sell_price.toLocaleString(locale)}
                     </td>
                   </motion.tr>
@@ -244,7 +244,7 @@ export default function HistoryContent() {
             </table>
           </div>
 
-          <div className="flex items-center justify-between border-t border-border/30 px-4 py-3">
+          <div className="flex items-center justify-between border-t border-border px-4 py-3">
             <p className="text-xs text-muted-foreground">
               {t("history.showing")} {page * perPage + 1}-
               {Math.min((page + 1) * perPage, filtered.length)} {t("history.of")}{" "}

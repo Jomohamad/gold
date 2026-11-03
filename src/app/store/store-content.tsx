@@ -21,8 +21,8 @@ function StoreLogoImage({ store }: { store: StoreView }) {
       className="h-full w-full object-contain"
     />
   ) : (
-    <div className="flex h-full w-full items-center justify-center bg-gold/10">
-      <Store className="size-8 text-gold" />
+    <div className="flex h-full w-full items-center justify-center bg-secondary">
+      <Store className="size-8 text-[var(--apple-blue)]" />
     </div>
   );
 }
@@ -32,7 +32,7 @@ export default function StoreContent({ stores }: { stores: StoreView[] }) {
   const ArrowIcon = lang === "ar" ? ArrowLeft : ArrowRight;
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 16 }}
         animate={{ opacity: 1, y: 0 }}
@@ -40,21 +40,21 @@ export default function StoreContent({ stores }: { stores: StoreView[] }) {
         className="flex flex-col gap-4"
       >
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-            <Store className="size-5 text-gold" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <Store className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">{t("store.pageTitle")}</h1>
+            <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{t("store.pageTitle")}</h1>
             <p className="text-sm text-muted-foreground">{t("store.pageSubtitle")}</p>
           </div>
         </div>
 
         {stores.length === 0 ? (
-          <div className="flex flex-col items-center justify-center rounded-2xl border border-border/40 bg-card/40 py-20 text-center">
-            <div className="mb-4 flex size-14 items-center justify-center rounded-2xl bg-gold/10">
-              <Store className="size-7 text-gold" />
+          <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card py-20 text-center">
+            <div className="mb-4 flex size-14 items-center justify-center rounded-full bg-secondary">
+              <Store className="size-7 text-[var(--apple-blue)]" />
             </div>
-            <p className="text-lg font-semibold text-foreground">{t("store.empty")}</p>
+            <p className="text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("store.empty")}</p>
             <p className="mt-1 max-w-md text-sm text-muted-foreground">{t("store.emptyHint")}</p>
           </div>
         ) : (
@@ -87,12 +87,12 @@ export default function StoreContent({ stores }: { stores: StoreView[] }) {
                       });
                     }}
                   >
-                    <Card className="glass h-full overflow-hidden transition-colors hover:border-gold/30">
-                      <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border/40 bg-muted">
+                    <Card className="bg-card h-full overflow-hidden transition-colors hover:border-[var(--apple-blue)]/30">
+                      <div className="relative aspect-[16/9] w-full overflow-hidden border-b border-border bg-muted">
                         <StoreLogoImage store={store} />
                       </div>
                       <CardContent className="flex flex-col gap-2 p-5">
-                        <h2 className="text-lg font-bold text-foreground">{name}</h2>
+                        <h2 className="text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{name}</h2>
                         {description ? (
                           <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
                             {description}
@@ -102,7 +102,7 @@ export default function StoreContent({ stores }: { stores: StoreView[] }) {
                           <span className="text-xs text-muted-foreground">
                             {t("store.productCount").replace("{count}", String(store.products.length))}
                           </span>
-                          <span className="flex items-center gap-1 text-sm font-semibold text-gold">
+                          <span className="flex items-center gap-1 text-sm font-semibold text-[var(--apple-blue)]">
                             {t("store.viewStore")}
                             <ArrowIcon className="size-4" />
                           </span>

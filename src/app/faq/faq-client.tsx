@@ -42,17 +42,17 @@ export function FaqClient({ groups, total }: { groups: FaqGroup[]; total: number
   return (
     <div className="min-h-screen">
       <section className="relative overflow-hidden px-4 py-24 sm:px-6 lg:px-8">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(251,191,36,0.08),transparent_60%)]" />
+        <div className="pointer-events-none absolute inset-0 hidden" />
         <div className="relative mx-auto max-w-3xl text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <span className="mb-4 inline-block rounded-full border border-gold/20 bg-gold/10 px-4 py-1.5 text-sm font-medium text-gold">
+            <span className="type-kicker mb-4 block">
               {t("faq.badge")}
             </span>
-            <h1 className="mt-6 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
+            <h1 className="mt-6 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
               {t("faq.title")}
             </h1>
             <p className="mx-auto mt-4 max-w-xl text-muted-foreground">{t("faq.subtitle")}</p>
@@ -76,7 +76,7 @@ export function FaqClient({ groups, total }: { groups: FaqGroup[]; total: number
           )}
 
           {visible.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-border/40 bg-card/40 px-6 py-16 text-center">
+            <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card px-6 py-16 text-center">
               <HelpCircle className="mb-3 size-10 text-muted-foreground/40" />
               <p className="text-base font-semibold text-foreground">
                 {lang === "ar" ? "لا توجد نتائج مطابقة" : "No matching questions"}
@@ -96,10 +96,10 @@ export function FaqClient({ groups, total }: { groups: FaqGroup[]; total: number
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
                   transition={{ duration: 0.5, delay: Math.min(index * 0.05, 0.2) }}
-                  className="glass overflow-hidden rounded-2xl border border-border/50"
+                  className="bg-card overflow-hidden rounded-2xl border border-border"
                 >
-                  <div className="flex items-center gap-2 border-b border-border/40 bg-gold/5 px-5 py-3">
-                    <h2 className="text-sm font-bold text-gold">
+                  <div className="flex items-center gap-2 border-b border-border bg-[var(--apple-paper-frost)] px-5 py-3">
+                    <h2 className="text-sm font-semibold text-[var(--apple-blue)]">
                       {lang === "ar" ? group.ar : group.en}
                     </h2>
                     <span className="text-[11px] text-muted-foreground" dir="ltr">
@@ -121,9 +121,9 @@ export function FaqClient({ groups, total }: { groups: FaqGroup[]; total: number
                         <AccordionItem
                           key={item.id}
                           value={`faq-${group.category}-${itemIndex}`}
-                          className="border-b border-border/30 px-4 last:border-b-0"
+                          className="border-b border-border px-4 last:border-b-0"
                         >
-                          <AccordionTrigger className="py-4 text-right text-foreground hover:no-underline hover:text-gold data-[state=open]:text-gold">
+                          <AccordionTrigger className="py-4 text-start text-foreground hover:no-underline hover:text-[var(--apple-blue)] data-[state=open]:text-[var(--apple-blue)]">
                             {questionText}
                           </AccordionTrigger>
                           <AccordionContent className="pb-4 leading-relaxed text-muted-foreground">

@@ -34,7 +34,7 @@ export function SaveItemButton({
       <Button
         variant={saved ? "secondary" : "outline"}
         size="sm"
-        className={cn("gap-1.5", saved && "border-gold/40 text-gold")}
+        className={cn("gap-1.5", saved && "border-[var(--apple-blue)]/40 text-[var(--apple-blue)]")}
         aria-pressed={saved}
         onClick={() => void toggle(item)}
       >
@@ -56,7 +56,7 @@ export function SaveItemButton({
           title={savedItem?.pinned ? (isAr ? "إلغاء التثبيت" : "Unpin") : isAr ? "تثبيت" : "Pin"}
           onClick={() => void setPinned(item, !savedItem?.pinned)}
         >
-          <Pin className={cn("size-4", savedItem?.pinned && "fill-current text-gold")} />
+          <Pin className={cn("size-4", savedItem?.pinned && "fill-current text-[var(--apple-blue)]")} />
         </Button>
       )}
     </div>

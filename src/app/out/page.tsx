@@ -13,20 +13,20 @@ export default async function OutInterstitialPage({ searchParams }: Props) {
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center justify-center px-4 py-16 text-center sm:py-24">
-      <div className="glass w-full rounded-2xl border border-border/50 p-8">
-        <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-2xl bg-gold/10">
-          <ExternalLink className="size-7 text-gold" />
+      <div className="bg-card w-full rounded-2xl border border-border p-8">
+        <div className="mx-auto mb-4 flex size-14 items-center justify-center rounded-full bg-secondary">
+          <ExternalLink className="size-7 text-[var(--apple-blue)]" />
         </div>
 
         {safe ? (
           <>
-            <h1 className="text-xl font-bold text-foreground">مغادرة الموقع</h1>
+            <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">مغادرة الموقع</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               أنت على وشك الانتقال إلى موقع خارجي ليس تحت إدارتنا. الموقع لا يتحمل
               مسؤولية محتواه أو سياسة الخصوصية الخاصة به.
             </p>
 
-            <div className="mt-5 rounded-xl border border-border/40 bg-muted/40 px-4 py-3">
+            <div className="mt-5 rounded-xl border border-border bg-muted/40 px-4 py-3">
               <p className="text-xs text-muted-foreground">الوجهة</p>
               <p className="mt-1 break-all text-sm font-medium text-foreground">
                 {new URL(safe).host}
@@ -38,7 +38,7 @@ export default async function OutInterstitialPage({ searchParams }: Props) {
                 href={safe}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#FBBF24] px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#F59E0B]"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#34c759]"
               >
                 <ExternalLink className="size-4" />
                 متابعة إلى الموقع
@@ -48,13 +48,13 @@ export default async function OutInterstitialPage({ searchParams }: Props) {
           </>
         ) : (
           <>
-            <h1 className="text-xl font-bold text-foreground">رابط غير صالح</h1>
+            <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">رابط غير صالح</h1>
             <p className="mt-2 text-sm text-muted-foreground">
               الرابط الذي حاولت فتحه غير صالح أو غير مسموح به.
             </p>
             <Link
               href="/"
-              className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-[#FBBF24] px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#F59E0B]"
+              className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#34c759]"
             >
               <Home className="size-4" />
               العودة إلى الرئيسية

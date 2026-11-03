@@ -332,8 +332,8 @@ export default function AdminManufacturersPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-            <Factory className="size-6 text-gold" />
+          <h1 className="flex items-center gap-2 text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
+            <Factory className="size-6 text-[var(--apple-blue)]" />
             {isAr ? "مصنّعو الذهب" : "Gold manufacturers"}
           </h1>
           <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
@@ -360,7 +360,7 @@ export default function AdminManufacturersPage() {
         <CardContent>
           {manufacturers.isLoading ? (
             <div className="flex justify-center py-10">
-              <Loader2 className="size-5 animate-spin text-gold" />
+              <Loader2 className="size-5 animate-spin text-[var(--apple-blue)]" />
             </div>
           ) : !manufacturers.data || manufacturers.data.length === 0 ? (
             <p className="py-10 text-center text-sm text-muted-foreground">
@@ -381,7 +381,7 @@ export default function AdminManufacturersPage() {
                 </thead>
                 <tbody className="divide-y divide-border/60">
                   {manufacturers.data.map((row) => (
-                    <tr key={row.id} className={cn(selectedId === row.id && "bg-gold/5")}>
+                    <tr key={row.id} className={cn(selectedId === row.id && "bg-[var(--apple-paper-frost)]")}>
                       <td className="py-2.5">
                         <p className="font-medium text-foreground">
                           {isAr ? row.name_ar || row.name_en : row.name_en || row.name_ar}
@@ -391,7 +391,7 @@ export default function AdminManufacturersPage() {
                             href={row.website_url}
                             target="_blank"
                             rel="noopener noreferrer nofollow"
-                            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-gold"
+                            className="inline-flex items-center gap-1 text-[11px] text-muted-foreground hover:text-[var(--apple-blue)]"
                             dir="ltr"
                           >
                             <ExternalLink className="size-3" />
@@ -467,7 +467,7 @@ export default function AdminManufacturersPage() {
           <CardContent>
             {productsApi.products.isLoading ? (
               <div className="flex justify-center py-8">
-                <Loader2 className="size-5 animate-spin text-gold" />
+                <Loader2 className="size-5 animate-spin text-[var(--apple-blue)]" />
               </div>
             ) : products.length === 0 ? (
               <p className="py-8 text-center text-sm text-muted-foreground">

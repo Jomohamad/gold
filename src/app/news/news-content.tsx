@@ -46,7 +46,7 @@ export default function NewsContent() {
     (lang === "ar" ? article.title_en : article.title_ar);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -54,11 +54,11 @@ export default function NewsContent() {
         className="space-y-8"
       >
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-            <Newspaper className="size-5 text-gold" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <Newspaper className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">{t("news.title")}</h1>
+            <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{t("news.title")}</h1>
             <p className="text-sm text-muted-foreground">
               {t("news.subtitle")}
             </p>
@@ -121,7 +121,7 @@ export default function NewsContent() {
               <motion.article
                 key={article.id}
                 variants={itemVariants}
-                className="glass group flex flex-col overflow-hidden rounded-2xl border border-border/50 transition-all hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5"
+                className="bg-card group flex flex-col overflow-hidden rounded-2xl border border-border transition-all hover:border-[var(--apple-blue)]/30 "
               >
                 <Link
                   href={`/news/${article.id}`}
@@ -144,8 +144,8 @@ export default function NewsContent() {
                         alt={titleOf(article)}
                         className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
                       />
-                      <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent" />
-                      <div className="absolute bottom-3 right-3 flex items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white/80 backdrop-blur-sm">
+                      <div className="absolute inset-0 bg-black/35" />
+                      <div className="absolute bottom-3 end-3 flex items-center gap-1.5 rounded-full bg-black/50 px-2.5 py-1 text-xs text-white/80 backdrop-blur-sm">
                         <Clock className="size-3" />
                         {new Date(article.published_at).toLocaleDateString(locale, {
                           year: "numeric",
@@ -169,7 +169,7 @@ export default function NewsContent() {
                         ? article.summary_ar || article.summary_en
                         : article.summary_en || article.summary_ar}
                     </p>
-                    <div className="flex items-center justify-between border-t border-border/30 pt-2 mt-auto">
+                    <div className="flex items-center justify-between border-t border-border pt-2 mt-auto">
                       <span className="text-xs text-muted-foreground">
                         {new Date(article.published_at).toLocaleDateString(locale, {
                           year: "numeric",
@@ -177,7 +177,7 @@ export default function NewsContent() {
                           day: "numeric",
                         })}
                       </span>
-                      <span className="flex items-center gap-1 text-xs font-medium text-gold">
+                      <span className="flex items-center gap-1 text-xs font-medium text-[var(--apple-blue)]">
                         {t("news.readMore")}
                         <ArrowRight className="size-3 rtl:rotate-180" />
                       </span>
@@ -199,7 +199,7 @@ export default function NewsContent() {
               variant="outline"
               size="lg"
               onClick={loadMore}
-              className="gap-2 border-gold/30 text-gold hover:bg-gold/10 hover:text-gold"
+              className="gap-2 border-[var(--apple-blue)]/30 text-[var(--apple-blue)] hover:bg-secondary hover:text-[var(--apple-blue)]"
             >
               <ChevronLeft className="size-4 rtl:rotate-180" />
               {t("news.loadMore")}

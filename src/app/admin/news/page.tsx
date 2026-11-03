@@ -319,7 +319,7 @@ export default function NewsAdminPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -330,13 +330,13 @@ export default function NewsAdminPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-foreground">{t("admin.news.title")}</h1>
+          <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("admin.news.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("admin.news.subtitle")}</p>
         </div>
         <Button
           size="sm"
           onClick={openAdd}
-          className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+          className="gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
         >
           <Plus className="size-3.5" />
           {t("admin.news.add")}
@@ -347,7 +347,7 @@ export default function NewsAdminPage() {
         <AnimatePresence>
           {news?.map((a) => (
             <motion.div key={a.id} initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.95 }} layout>
-              <Card className="border-border/50 bg-card/50 backdrop-blur-sm transition-colors hover:border-border">
+              <Card className="border-border bg-card backdrop-blur-sm transition-colors hover:border-border">
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
                     <CardTitle className="text-sm line-clamp-2">{titleOf(a)}</CardTitle>
@@ -367,7 +367,7 @@ export default function NewsAdminPage() {
                 </CardHeader>
                 <CardContent className="flex flex-col gap-3">
                   {a.image_url && (
-                    <div className="relative overflow-hidden rounded-lg border border-border/50">
+                    <div className="relative overflow-hidden rounded-lg border border-border">
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={a.image_url} alt={titleOf(a)} className="h-24 w-full object-cover" />
                     </div>
@@ -388,7 +388,7 @@ export default function NewsAdminPage() {
                     <Link
                       href={`/news/${a.id}`}
                       target="_blank"
-                      className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "gap-1 text-xs text-gold hover:text-gold")}
+                      className={cn(buttonVariants({ variant: "ghost", size: "sm" }), "gap-1 text-xs text-[var(--apple-blue)] hover:text-[var(--apple-blue)]")}
                     >
                       <ExternalLink className="size-3" />
                       {t("admin.news.viewOnSite")}
@@ -484,7 +484,7 @@ export default function NewsAdminPage() {
                 <input ref={fileInputRef} type="file" accept="image/*" className="hidden" onChange={(e) => handleImageFile(e.target.files?.[0])} />
               </div>
               {form.image_url && (
-                <div className="relative mt-1 inline-flex w-fit overflow-hidden rounded-lg border border-border/50">
+                <div className="relative mt-1 inline-flex w-fit overflow-hidden rounded-lg border border-border">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={form.image_url} alt={t("admin.news.image")} className="h-20 w-32 object-cover" />
                   <button
@@ -546,7 +546,7 @@ export default function NewsAdminPage() {
             <Button
               onClick={handleSubmit}
               disabled={createNews.isPending || updateNews.isPending}
-              className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+              className="bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
             >
               {createNews.isPending || updateNews.isPending ? <Loader2 className="size-4 animate-spin" /> : editing ? t("admin.common.save") : t("admin.common.create")}
             </Button>

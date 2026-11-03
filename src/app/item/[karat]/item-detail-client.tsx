@@ -99,8 +99,8 @@ export default function ItemDetailClient({
 
   if (!item && !isLoading && !error) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <Card className="glass">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <Card className="bg-card">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <AlertTriangle className="mb-4 size-12 text-red-400" />
             <p className="mb-1 font-medium text-red-400">{t("item.notFound")}</p>
@@ -116,7 +116,7 @@ export default function ItemDetailClient({
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -129,7 +129,7 @@ export default function ItemDetailClient({
         </Link>
 
         {error ? (
-          <Card className="glass">
+          <Card className="bg-card">
             <CardContent className="flex flex-col items-center justify-center py-16">
               <AlertTriangle className="mb-4 size-12 text-red-400" />
               <p className="mb-2 font-medium text-red-400">{t("home.loadError")}</p>
@@ -141,7 +141,7 @@ export default function ItemDetailClient({
         ) : isLoading && !item ? (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {Array.from({ length: 3 }).map((_, i) => (
-              <Card key={i} className="glass">
+              <Card key={i} className="bg-card">
                 <CardContent className="p-6">
                   <Skeleton className="h-8 w-32" />
                 </CardContent>
@@ -152,11 +152,11 @@ export default function ItemDetailClient({
           <>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="flex items-center gap-3">
-                <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-                  <Coins className="size-5 text-gold" />
+                <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+                  <Coins className="size-5 text-[var(--apple-blue)]" />
                 </div>
                 <div>
-                  <h1 className="text-2xl font-bold text-foreground">{displayName}</h1>
+                  <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{displayName}</h1>
                   <p className="text-sm text-muted-foreground">
                     {karatInfo
                       ? `${slug} • ${karatInfo.purity}% ${t("common.purity")}`
@@ -226,10 +226,10 @@ export default function ItemDetailClient({
 
             {item && (
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-                <Card className="glass">
+                <Card className="bg-card">
                   <CardContent className="p-5">
                     <p className="mb-1 text-xs text-muted-foreground">{t("home.buyPrice")}</p>
-                    <p className="font-mono text-2xl font-bold text-foreground">
+                    <p className="font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
                       <PriceDisplay value={item.buy_price} locale={locale} baseClass="text-foreground" />
                       <span className="mr-1 text-xs font-normal text-muted-foreground">
                         {t("common.currency")}
@@ -238,11 +238,11 @@ export default function ItemDetailClient({
                   </CardContent>
                 </Card>
 
-                <Card className="glass">
+                <Card className="bg-card">
                   <CardContent className="p-5">
                     <p className="mb-1 text-xs text-muted-foreground">{t("home.sellPrice")}</p>
-                    <p className="font-mono text-2xl font-bold">
-                      <PriceDisplay value={item.sell_price} locale={locale} baseClass="text-gold" />
+                    <p className="font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.02em]">
+                      <PriceDisplay value={item.sell_price} locale={locale} baseClass="text-[var(--apple-blue)]" />
                       <span className="mr-1 text-xs font-normal text-muted-foreground">
                         {t("common.currency")}
                       </span>
@@ -250,7 +250,7 @@ export default function ItemDetailClient({
                   </CardContent>
                 </Card>
 
-                <Card className="glass">
+                <Card className="bg-card">
                   <CardContent className="p-5">
                     <p className="mb-1 text-xs text-muted-foreground">
                       {t("home.priceDifference")}
@@ -262,7 +262,7 @@ export default function ItemDetailClient({
                         <TrendingDown className="size-4 text-red-500" />
                       )}
                       <span
-                        className={`font-mono text-2xl font-bold ${
+                        className={`font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] ${
                           change >= 0 ? "text-emerald-500" : "text-red-500"
                         }`}
                       >
@@ -276,7 +276,7 @@ export default function ItemDetailClient({
                   </CardContent>
                 </Card>
 
-                <Card className="glass">
+                <Card className="bg-card">
                   <CardContent className="p-5">
                     <p className="mb-1 text-xs text-muted-foreground">
                       {t("home.percentageDifference")}
@@ -288,7 +288,7 @@ export default function ItemDetailClient({
                         <TrendingDown className="size-4 text-red-500" />
                       )}
                       <span
-                        className={`font-mono text-2xl font-bold ${
+                        className={`font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] ${
                           change >= 0 ? "text-emerald-500" : "text-red-500"
                         }`}
                       >
@@ -301,9 +301,9 @@ export default function ItemDetailClient({
               </div>
             )}
 
-            <Card className="glass overflow-hidden">
+            <Card className="bg-card overflow-hidden">
               <CardContent className="p-5">
-                <h3 className="mb-4 text-sm font-bold text-foreground">
+                <h3 className="mb-4 text-sm font-semibold text-foreground">
                   {t("item.historyTitle")}
                 </h3>
                 {!series ? (

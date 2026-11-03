@@ -62,7 +62,7 @@ export function AdminManageLink({ href }: { href: string }) {
   return (
     <Link
       href={href}
-      className="fixed bottom-4 start-4 z-40 flex items-center gap-1.5 rounded-full border border-[#FBBF24]/40 bg-background/90 px-3 py-2 text-xs font-medium text-foreground shadow-lg backdrop-blur-md transition-colors hover:border-[#FBBF24] hover:text-[#FBBF24]"
+      className="fixed bottom-4 start-4 z-40 flex items-center gap-1.5 rounded-full border border-border bg-background/90 px-3 py-2 text-xs font-medium text-foreground shadow-lg backdrop-blur-md transition-colors hover:border-[var(--apple-steel)] hover:text-[var(--apple-blue)]"
       title={lang === "ar" ? "إدارة هذه الصفحة" : "Manage this page"}
     >
       <Settings2 className="size-3.5" />

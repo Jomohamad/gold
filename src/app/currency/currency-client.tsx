@@ -131,7 +131,7 @@ export default function CurrencyPageClient() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -140,11 +140,11 @@ export default function CurrencyPageClient() {
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-              <Globe className="size-5 text-gold" />
+            <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+              <Globe className="size-5 text-[var(--apple-blue)]" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">{t("nav.currency")}</h1>
+              <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{t("nav.currency")}</h1>
               <p className="text-sm text-muted-foreground">{t("currency.subtitle")}</p>
             </div>
           </div>
@@ -159,7 +159,7 @@ export default function CurrencyPageClient() {
         </p>
 
         {error ? (
-          <Card className="glass">
+          <Card className="bg-card">
             <CardContent className="flex flex-col items-center justify-center py-16">
               <AlertTriangle className="mb-4 size-12 text-red-400" />
               <p className="font-medium text-red-400">{t("currency.loadError")}</p>
@@ -172,7 +172,7 @@ export default function CurrencyPageClient() {
         ) : isLoading ? (
           <div className="grid gap-4 lg:grid-cols-2">
             {Array.from({ length: 2 }).map((_, i) => (
-              <Card key={i} className="glass">
+              <Card key={i} className="bg-card">
                 <CardContent className="space-y-3 p-6">
                   <Skeleton className="h-4 w-24" />
                   <Skeleton className="h-10 w-full" />
@@ -184,13 +184,13 @@ export default function CurrencyPageClient() {
           </div>
         ) : (
           <Tabs defaultValue="convert">
-            <TabsList className="glass mb-6 max-w-full w-full justify-start overflow-x-auto overscroll-x-contain">
+            <TabsList className="bg-card mb-6 max-w-full w-full justify-start overflow-x-auto overscroll-x-contain">
               <TabsTrigger value="convert">{t("currency.converterTab")}</TabsTrigger>
               <TabsTrigger value="compare">{t("currency.compareTab")}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="convert">
-              <Card className="glass">
+              <Card className="bg-card">
                 <CardContent className="p-5">
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="space-y-1.5">
@@ -249,15 +249,15 @@ export default function CurrencyPageClient() {
                     </Button>
                   </div>
 
-                  <div className="mt-4 rounded-xl border border-gold/20 bg-gold/5 p-4 text-center">
+                  <div className="mt-4 rounded-xl border border-[var(--apple-blue)]/20 bg-[var(--apple-paper-frost)] p-4 text-center">
                     <p className="text-xs text-muted-foreground">{t("currency.result")}</p>
                     {converted !== null ? (
                       <>
-                        <p className="mt-1 break-all font-mono text-3xl font-bold text-gold">
+                        <p className="mt-1 break-all font-mono text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] text-[var(--apple-blue)]">
                           {converted.toLocaleString(locale, {
                             maximumFractionDigits: converted < 10 ? 4 : 2,
                           })}
-                          <span className="mr-2 text-sm font-normal text-muted-foreground">
+                          <span className="ms-2 text-sm font-normal text-muted-foreground">
                             {toCode.toUpperCase()}
                           </span>
                         </p>
@@ -273,7 +273,7 @@ export default function CurrencyPageClient() {
                         )}
                       </>
                     ) : (
-                      <p className="mt-1 font-mono text-xl font-bold text-red-400">
+                      <p className="mt-1 font-mono text-[21px] leading-snug font-semibold tracking-[-0.02em] text-red-400">
                         {t("common.notAvailable")}
                       </p>
                     )}
@@ -283,9 +283,9 @@ export default function CurrencyPageClient() {
             </TabsContent>
 
             <TabsContent value="compare">
-              <Card className="glass overflow-hidden">
+              <Card className="bg-card overflow-hidden">
                 <CardContent className="p-0">
-                  <div className="flex flex-col gap-3 border-b border-border/50 p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
                     <label className="text-xs font-medium text-muted-foreground">
                       {t("currency.base")}
                     </label>
@@ -306,7 +306,7 @@ export default function CurrencyPageClient() {
                   <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                       <thead>
-                        <tr className="border-b border-border/50 bg-muted/30">
+                        <tr className="border-b border-border bg-muted/30">
                           <th className="px-4 py-3 text-start font-medium text-muted-foreground">
                             {t("currency.colCurrency")}
                           </th>
@@ -322,10 +322,10 @@ export default function CurrencyPageClient() {
                         {comparisonRows.map((row) => (
                           <tr
                             key={row.code}
-                            className="border-b border-border/30 last:border-b-0 hover:bg-muted/20 transition-colors"
+                            className="border-b border-border last:border-b-0 hover:bg-muted/20 transition-colors"
                           >
                             <td className="px-4 py-3 font-medium text-foreground">{row.label}</td>
-                            <td className="px-4 py-3 font-mono font-semibold text-gold">
+                            <td className="px-4 py-3 font-mono font-semibold text-[var(--apple-blue)]">
                               {row.baseToTarget !== null
                                 ? row.baseToTarget.toLocaleString(locale, { maximumFractionDigits: 4 })
                                 : t("common.notAvailable")}
@@ -342,7 +342,7 @@ export default function CurrencyPageClient() {
                   </div>
 
                   {data?.date && (
-                    <p className="border-t border-border/50 px-4 py-3 text-center text-xs text-muted-foreground/60">
+                    <p className="border-t border-border px-4 py-3 text-center text-xs text-muted-foreground/60">
                       {t("currency.ratesUpdated")}: {data.date}
                     </p>
                   )}

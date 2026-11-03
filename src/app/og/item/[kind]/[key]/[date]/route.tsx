@@ -74,7 +74,7 @@ export async function GET(_request: Request, { params }: Props) {
       2
     )} · Low ${num(metric.low, 2)} EGP`;
   } else if (isGold) {
-    changeColor = "#fbbf24";
+    changeColor = "#0071e3";
     unit = "";
     changeLine = "No reading recorded for this day";
     detailLine = "The page shows the gap instead of yesterday's price";
@@ -93,12 +93,12 @@ export async function GET(_request: Request, { params }: Props) {
     }
     detailLine = `Latest stored daily snapshot${currency.observed_on ? ` · ${currency.observed_on}` : ""}`;
   } else {
-    changeColor = "#fbbf24";
+    changeColor = "#0071e3";
     changeLine = "No stored snapshot for this currency";
     detailLine = "No substitute rate is estimated";
   }
 
-  const accent = isGold ? "#FBBF24" : "#60A5FA";
+  const accent = isGold ? "#0071e3" : "#60A5FA";
 
   return new ImageResponse(
     (
@@ -126,7 +126,7 @@ export async function GET(_request: Request, { params }: Props) {
                 justifyContent: "center",
                 borderRadius: 16,
                 background: "rgba(251,191,36,0.14)",
-                color: "#FBBF24",
+                color: "#0071e3",
                 fontSize: 28,
                 fontWeight: 800,
               }}
@@ -134,7 +134,7 @@ export async function GET(_request: Request, { params }: Props) {
               Au
             </div>
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <div style={{ fontSize: 24, fontWeight: 800, color: "#FBBF24" }}>egoldlive.com</div>
+              <div style={{ fontSize: 24, fontWeight: 800, color: "#0071e3" }}>egoldlive.com</div>
               <div style={{ fontSize: 15, color: "rgba(255,255,255,0.55)" }}>
                 Daily market report
               </div>
@@ -166,7 +166,7 @@ export async function GET(_request: Request, { params }: Props) {
                 padding: "6px 14px",
                 borderRadius: 999,
                 background: "rgba(251,191,36,0.14)",
-                color: "#FBBF24",
+                color: "#0071e3",
                 fontSize: 18,
                 fontWeight: 700,
               }}

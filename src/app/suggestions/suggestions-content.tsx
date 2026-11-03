@@ -59,9 +59,9 @@ export function SuggestionsContent() {
   if (done) {
     return (
       <div className="mx-auto max-w-2xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="glass flex flex-col items-center justify-center gap-4 rounded-2xl border border-border/50 p-12 text-center">
-          <CheckCircle2 className="size-12 text-gold" />
-          <h1 className="text-xl font-bold text-foreground">
+        <div className="bg-card flex flex-col items-center justify-center gap-4 rounded-2xl border border-border p-12 text-center">
+          <CheckCircle2 className="size-12 text-[var(--apple-blue)]" />
+          <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
             {lang === "ar" ? "تم استلام اقتراحك" : "Suggestion received"}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -75,13 +75,13 @@ export function SuggestionsContent() {
   }
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-2xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-          <Lightbulb className="size-5 text-gold" />
+        <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+          <Lightbulb className="size-5 text-[var(--apple-blue)]" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">
+          <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
             {lang === "ar" ? "اقتراحات وملاحظات" : "Suggestions & Feedback"}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -92,7 +92,7 @@ export function SuggestionsContent() {
         </div>
       </div>
 
-      <div className="glass mt-8 flex flex-col gap-4 rounded-2xl border border-border/50 p-6">
+      <div className="bg-card mt-8 flex flex-col gap-4 rounded-2xl border border-border p-6">
         <div className="flex flex-col gap-1.5">
           <label className="text-xs font-medium text-muted-foreground">
             {lang === "ar" ? "الاسم *" : "Name *"}
@@ -138,7 +138,7 @@ export function SuggestionsContent() {
           <Button
             onClick={handleSubmit}
             disabled={submitting || !content.trim() || !authorName.trim()}
-            className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+            className="gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
           >
             {submitting ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
             {lang === "ar" ? "إرسال الاقتراح" : "Submit suggestion"}

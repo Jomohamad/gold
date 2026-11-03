@@ -89,29 +89,29 @@ export default function PremiumComparison({ prices }: Props) {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg border border-border p-3">
             <p className="text-xs text-muted-foreground">{isAr ? "سعر أونصة XAU بالدولار" : "Gold/oz (USD)"}</p>
-            <p className="text-lg font-semibold">{calc.goldPerOzUsd.toFixed(2)}</p>
+            <p className="text-[17px] leading-snug font-semibold tracking-[-0.02em]">{calc.goldPerOzUsd.toFixed(2)}</p>
           </div>
           <div className="rounded-lg border border-border p-3">
             <p className="text-xs text-muted-foreground">USD/EGP</p>
-            <p className="text-lg font-semibold">{calc.usdEgp.toFixed(4)}</p>
+            <p className="text-[17px] leading-snug font-semibold tracking-[-0.02em]">{calc.usdEgp.toFixed(4)}</p>
           </div>
           <div className="rounded-lg border border-border p-3">
             <p className="text-xs text-muted-foreground">{t("calc.premiumInternat")}</p>
-            <p className="text-lg font-semibold">{Math.round(calc.intlPerGramEgpPure)} EGP/g</p>
+            <p className="text-[17px] leading-snug font-semibold tracking-[-0.02em]">{Math.round(calc.intlPerGramEgpPure)} EGP/g</p>
           </div>
           <div className="rounded-lg border border-border p-3">
             <p className="text-xs text-muted-foreground">{isAr ? "سوق مصري 24 قيراط" : "Egypt local 24K"}</p>
-            <p className="text-lg font-semibold text-gold">{Math.round(calc.local24Sell)} EGP/g</p>
+            <p className="text-[17px] leading-snug font-semibold tracking-[-0.02em] text-[var(--apple-blue)]">{Math.round(calc.local24Sell)} EGP/g</p>
           </div>
         </div>
         <div className="grid gap-3 sm:grid-cols-2">
-          <div className="rounded-lg border border-gold/40 bg-gold/5 p-3">
+          <div className="rounded-lg border border-[var(--apple-blue)]/40 bg-[var(--apple-paper-frost)] p-3">
             <p className="text-xs text-muted-foreground">{isAr ? "العلاوة (ج.م)" : "Premium (EGP/g)"}</p>
-            <p className="text-xl font-bold text-gold">{Math.round(calc.premiumEgp)} EGP</p>
+            <p className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-[var(--apple-blue)]">{Math.round(calc.premiumEgp)} EGP</p>
           </div>
           <div className="rounded-lg border border-border p-3">
             <p className="text-xs text-muted-foreground">{isAr ? "نسبة العلاوة %" : "Premium %"}</p>
-            <p className="text-xl font-bold">{calc.premiumPct.toFixed(2)}%</p>
+            <p className="text-[21px] leading-snug font-semibold tracking-[-0.02em]">{calc.premiumPct.toFixed(2)}%</p>
           </div>
         </div>
         <div className="h-48 w-full">
@@ -120,7 +120,7 @@ export default function PremiumComparison({ prices }: Props) {
               <XAxis dataKey="name" />
               <YAxis />
               <Tooltip />
-              <Bar dataKey="value" fill="#fbbf24" />
+              <Bar dataKey="value" fill="#0071e3" />
             </BarChart>
           </ResponsiveContainer>
         </div>

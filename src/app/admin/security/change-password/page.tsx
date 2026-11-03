@@ -75,10 +75,10 @@ export default function AdminChangePasswordPage() {
 
   return (
     <div className="mx-auto max-w-md">
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <Card className="border-border bg-card backdrop-blur-sm">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-sm">
-            <Lock className="size-4 text-[#FBBF24]" />
+            <Lock className="size-4 text-[var(--apple-blue)]" />
             {t("admin.security.title")}
           </CardTitle>
         </CardHeader>
@@ -155,7 +155,7 @@ export default function AdminChangePasswordPage() {
             <Button
               onClick={handleChangePassword}
               disabled={loading || !currentPassword || !newPassword || !confirmPassword}
-              className="w-full gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+              className="w-full gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
             >
               {loading ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
               {t("admin.security.change")}

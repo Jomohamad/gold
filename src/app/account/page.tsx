@@ -71,7 +71,7 @@ export default function AccountDashboardPage() {
   if (userLoading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-gold" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -80,9 +80,9 @@ export default function AccountDashboardPage() {
     return (
       <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
         <BrandLogo className="h-14 p-2" priority />
-        <p className="text-lg font-semibold text-foreground">
+        <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
           {lang === "ar" ? "سجّل الدخول لعرض حسابك" : "Sign in to see your account"}
-        </p>
+        </h1>
         <p className="text-sm text-muted-foreground">
           {lang === "ar"
             ? "يمكنك تصفح الموقع بالكامل بدون حساب — الدخول يعرض مشاركاتك فقط."
@@ -124,7 +124,7 @@ export default function AccountDashboardPage() {
   ];
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
       {/* Profile header */}
       <Card className="surface-premium overflow-hidden">
         <CardContent className="p-6 sm:p-8">
@@ -132,7 +132,7 @@ export default function AccountDashboardPage() {
             <div className="flex items-center gap-4">
               <ProfileAvatar name={user.name} src={user.avatar_url} className="size-16 text-2xl" />
               <div className="min-w-0">
-                <h1 className="truncate text-2xl font-bold text-foreground">{user.name}</h1>
+                <h1 className="truncate text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{user.name}</h1>
                 <p className="mt-1 flex items-center gap-1.5 text-sm text-muted-foreground" dir="ltr">
                   <Lock className="size-3.5 shrink-0" />
                   <span className="truncate">{user.email}</span>
@@ -177,7 +177,7 @@ export default function AccountDashboardPage() {
             </div>
           </div>
 
-          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border/50 pt-4 text-xs text-muted-foreground">
+          <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
             <span className="inline-flex items-center gap-1.5">
               <CalendarDays className="size-3.5" />
               {lang === "ar" ? "عضو منذ" : "Member since"} {formatDate(user.created_at, lang)}
@@ -193,20 +193,20 @@ export default function AccountDashboardPage() {
       {/* Stats */}
       {dashboard.isLoading ? (
         <div className="mt-8 flex justify-center">
-          <Loader2 className="size-5 animate-spin text-gold" />
+          <Loader2 className="size-5 animate-spin text-[var(--apple-blue)]" />
         </div>
       ) : (
         <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {cards.map((card) => {
             const Icon = card.icon;
             return (
-              <Card key={card.label} className="border-border/50 bg-card/50 backdrop-blur-sm">
+              <Card key={card.label} className="border-border bg-card backdrop-blur-sm">
                 <CardContent className="flex items-center gap-3 p-4">
-                  <div className="flex size-9 items-center justify-center rounded-lg bg-gold/10">
-                    <Icon className="size-4 text-gold" />
+                  <div className="flex size-9 items-center justify-center rounded-full bg-secondary">
+                    <Icon className="size-4 text-[var(--apple-blue)]" />
                   </div>
                   <div>
-                    <p className="text-xl font-bold text-foreground">{card.value}</p>
+                    <p className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{card.value}</p>
                     <p className="text-xs text-muted-foreground">{card.label}</p>
                   </div>
                 </CardContent>
@@ -218,7 +218,7 @@ export default function AccountDashboardPage() {
 
       {/* Shortcuts */}
       <section className="mt-8" aria-labelledby="account-shortcuts">
-        <h2 id="account-shortcuts" className="text-lg font-semibold text-foreground">
+        <h2 id="account-shortcuts" className="text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
           {lang === "ar" ? "اختصارات سريعة" : "Quick shortcuts"}
         </h2>
         <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -233,12 +233,12 @@ export default function AccountDashboardPage() {
               <Link
                 key={shortcut.href}
                 href={shortcut.href}
-                className="group flex items-center gap-3 rounded-xl border border-border/50 bg-card/50 p-4 transition-colors hover:border-gold/40 hover:bg-card"
+                className="group flex items-center gap-3 rounded-xl border border-border bg-card p-4 transition-colors hover:border-[var(--apple-blue)]/40 hover:bg-card"
               >
-                <span className="flex size-9 items-center justify-center rounded-lg bg-gold/10 text-gold">
+                <span className="flex size-9 items-center justify-center rounded-full bg-secondary text-[var(--apple-blue)]">
                   <Icon className="size-4" />
                 </span>
-                <span className="text-sm font-medium text-foreground group-hover:text-gold">
+                <span className="text-sm font-medium text-foreground group-hover:text-[var(--apple-blue)]">
                   {lang === "ar" ? shortcut.ar : shortcut.en}
                 </span>
               </Link>
@@ -291,7 +291,7 @@ export default function AccountDashboardPage() {
                         <div className="min-w-0">
                           <Link
                             href={`/community/${article.id}`}
-                            className="text-sm font-semibold text-foreground hover:text-gold"
+                            className="text-sm font-semibold text-foreground hover:text-[var(--apple-blue)]"
                           >
                             {article.title}
                           </Link>
@@ -344,15 +344,15 @@ export default function AccountDashboardPage() {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {likedPosts.map((post) => (
-                <Card key={post.id} className="border-border/50 bg-card/50 backdrop-blur-sm">
+                <Card key={post.id} className="border-border bg-card backdrop-blur-sm">
                   <CardContent className="flex items-center gap-3 p-4">
-                    <div className="flex size-9 items-center justify-center rounded-lg bg-rose-500/10">
+                    <div className="flex size-9 items-center justify-center rounded-full bg-rose-500/10">
                       <Heart className="size-4 text-rose-400" />
                     </div>
                     <div className="min-w-0">
                       <Link
                         href={`/community/${post.id}`}
-                        className="truncate text-sm font-semibold text-foreground hover:text-gold"
+                        className="truncate text-sm font-semibold text-foreground hover:text-[var(--apple-blue)]"
                       >
                         {post.title}
                       </Link>
@@ -391,12 +391,12 @@ export default function AccountDashboardPage() {
           ) : (
             <div className="flex flex-col gap-3">
               {received.map((comment) => (
-                <Card key={comment.id} className="border-border/50 bg-card/50 backdrop-blur-sm">
+                <Card key={comment.id} className="border-border bg-card backdrop-blur-sm">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
                       <Link
                         href={`/community/${comment.post_id}`}
-                        className="truncate font-medium text-foreground hover:text-gold"
+                        className="truncate font-medium text-foreground hover:text-[var(--apple-blue)]"
                       >
                         {comment.post_title || `#${comment.post_id}`}
                       </Link>
@@ -444,12 +444,12 @@ export default function AccountDashboardPage() {
           ) : (
             <div className="flex flex-col gap-3">
               {comments.map((comment) => (
-                <Card key={comment.id} className="border-border/50 bg-card/50 backdrop-blur-sm">
+                <Card key={comment.id} className="border-border bg-card backdrop-blur-sm">
                   <CardContent className="p-4">
                     <div className="flex items-center justify-between gap-3 text-[11px] text-muted-foreground">
                       <Link
                         href={`/community/${comment.post_id}`}
-                        className="truncate font-medium text-foreground hover:text-gold"
+                        className="truncate font-medium text-foreground hover:text-[var(--apple-blue)]"
                       >
                         {comment.post_title || `#${comment.post_id}`}
                       </Link>
@@ -502,7 +502,7 @@ function Stat({
 
 function EmptyState({ text, action }: { text: string; action?: React.ReactNode }) {
   return (
-    <Card className="border-border/50 bg-card/40">
+    <Card className="border-border bg-card">
       <CardContent className="flex flex-col items-center gap-3 p-8 text-center text-sm text-muted-foreground">
         <span>{text}</span>
         {action}

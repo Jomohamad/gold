@@ -181,8 +181,8 @@ export default function AdminNotificationsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
-            <Bell className="size-6 text-gold" />
+          <h1 className="flex items-center gap-2 text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] tracking-tight">
+            <Bell className="size-6 text-[var(--apple-blue)]" />
             {isAr ? "إشعارات الموقع" : "Site Notifications"}
           </h1>
           <p className="text-muted-foreground">

@@ -36,7 +36,7 @@ import { cn } from "@/lib/utils";
  * was actually recorded at or before that time.
  */
 
-const COLORS = ["#FBBF24", "#3B82F6", "#10B981", "#F97316", "#A855F7", "#EF4444"];
+const COLORS = ["#0071e3", "#3B82F6", "#10B981", "#F97316", "#A855F7", "#EF4444"];
 
 export type PriceHistoryMode = Extract<CompareMode, "absolute" | "percent">;
 
@@ -88,7 +88,7 @@ function HistoryTooltip({
   });
 
   return (
-    <div className="glass max-w-xs rounded-xl border border-border/50 px-4 py-3 shadow-2xl">
+    <div className="bg-card max-w-xs rounded-[12px] border border-border px-4 py-3 shadow-[0_10px_30px_-18px_rgba(0,0,0,0.25)]">
       <p className="mb-2 text-xs text-muted-foreground">{heading}</p>
       <div className="space-y-1.5">
         {payload.map((entry) => {
@@ -114,7 +114,7 @@ function HistoryTooltip({
                   {lang === "ar" ? row.item.label_ar : row.item.label_en}
                 </span>
               </div>
-              <span className="font-mono text-xs font-semibold text-gold">{rendered}</span>
+              <span className="font-mono text-xs font-semibold text-[var(--apple-blue)]">{rendered}</span>
             </div>
           );
         })}
@@ -280,7 +280,7 @@ export default function PriceHistoryChart({
         className={cn("flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground", className)}
         aria-live="polite"
       >
-        <Loader2 className="size-5 animate-spin text-gold" />
+        <Loader2 className="size-5 animate-spin text-[var(--apple-blue)]" />
         {t("common.loading")}
       </div>
     );
@@ -317,10 +317,10 @@ export default function PriceHistoryChart({
               onClick={() => changePeriod(entry.key)}
               aria-pressed={periodKey === entry.key}
               className={cn(
-                "rounded-lg px-3 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+                "rounded-lg px-3 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                 periodKey === entry.key
-                  ? "bg-gold text-background shadow-lg shadow-gold/20"
-                  : "glass text-muted-foreground hover:text-foreground"
+                  ? "bg-[var(--apple-pricing-blue)] text-white "
+                  : "bg-card text-muted-foreground hover:text-foreground"
               )}
             >
               {t(`compare.period${entry.key}`)}
@@ -339,10 +339,10 @@ export default function PriceHistoryChart({
               onClick={() => changeMode(value)}
               aria-pressed={mode === value}
               className={cn(
-                "rounded-lg px-3 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+                "rounded-lg px-3 py-1.5 text-xs font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                 mode === value
-                  ? "border border-gold/40 bg-gold/10 text-gold"
-                  : "border border-border/60 text-muted-foreground hover:text-foreground"
+                  ? "border border-[var(--apple-blue)]/40 bg-secondary text-[var(--apple-blue)]"
+                  : "border border-border text-muted-foreground hover:text-foreground"
               )}
             >
               {label}
@@ -362,11 +362,11 @@ export default function PriceHistoryChart({
 
       {showStats && single && (
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <div className="rounded-xl border border-border/60 bg-card/40 p-3">
+          <div className="rounded-xl border border-border bg-card p-3">
             <p className="text-[11px] text-muted-foreground">
               {lang === "ar" ? "آخر سعر مسجّل" : "Latest recorded price"}
             </p>
-            <p className="mt-0.5 font-mono text-lg font-bold text-gold">
+            <p className="mt-0.5 font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] text-[var(--apple-blue)]">
               {formatNumber(single.end?.v ?? null, locale, 2)}{" "}
               <span className="text-xs font-normal text-muted-foreground">
                 {lang === "ar" ? single.item.unit_ar : single.item.unit_en}
@@ -381,7 +381,7 @@ export default function PriceHistoryChart({
               </p>
             )}
           </div>
-          <div className="rounded-xl border border-border/60 bg-card/40 p-3">
+          <div className="rounded-xl border border-border bg-card p-3">
             <p className="text-[11px] text-muted-foreground">
               {t("compare.change")} ·{" "}
               {period.key === "fixed"
@@ -392,7 +392,7 @@ export default function PriceHistoryChart({
             </p>
             <p
               className={cn(
-                "mt-0.5 flex items-center gap-1 font-mono text-lg font-bold",
+                "mt-0.5 flex items-center gap-1 font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em]",
                 (single.change ?? 0) >= 0 ? "text-emerald-500" : "text-red-500"
               )}
             >
@@ -407,15 +407,15 @@ export default function PriceHistoryChart({
               {formatSigned(single.changePct, locale, 2)}%
             </p>
           </div>
-          <div className="rounded-xl border border-border/60 bg-card/40 p-3">
+          <div className="rounded-xl border border-border bg-card p-3">
             <p className="text-[11px] text-muted-foreground">{t("compare.low")}</p>
-            <p className="mt-0.5 font-mono text-lg font-bold text-foreground">
+            <p className="mt-0.5 font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
               {formatNumber(single.low, locale, 2)}
             </p>
           </div>
-          <div className="rounded-xl border border-border/60 bg-card/40 p-3">
+          <div className="rounded-xl border border-border bg-card p-3">
             <p className="text-[11px] text-muted-foreground">{t("compare.high")}</p>
-            <p className="mt-0.5 font-mono text-lg font-bold text-foreground">
+            <p className="mt-0.5 font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
               {formatNumber(single.high, locale, 2)}
             </p>
           </div>

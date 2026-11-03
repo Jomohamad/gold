@@ -28,7 +28,7 @@ export function ProfileAvatar({
       <span
         aria-hidden
         className={cn(
-          "relative flex shrink-0 overflow-hidden rounded-2xl bg-gold/10 ring-1 ring-gold/20",
+          "relative flex shrink-0 overflow-hidden rounded-2xl bg-secondary ring-1 ring-border",
           className
         )}
       >
@@ -41,7 +41,7 @@ export function ProfileAvatar({
     <div
       aria-hidden
       className={cn(
-        "flex shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-gold/30 to-gold/5 font-bold text-gold ring-1 ring-gold/20",
+        "flex shrink-0 items-center justify-center rounded-2xl bg-secondary font-semibold text-[var(--apple-blue)] ring-1 ring-border",
         className
       )}
     >

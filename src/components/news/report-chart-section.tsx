@@ -129,12 +129,12 @@ export function ReportChartSection({ report }: { report: DailyReportData }) {
   if (series.length === 0 && currencies.length === 0) return null;
 
   return (
-    <Card className="glass overflow-hidden border-border/50">
+    <Card className="bg-card overflow-hidden border-border">
       <CardContent className="space-y-4 p-6">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <h2 className="flex items-center gap-2 text-lg font-bold text-foreground">
-              <BarChart3 className="size-5 text-gold" />
+            <h2 className="flex items-center gap-2 text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
+              <BarChart3 className="size-5 text-[var(--apple-blue)]" />
               {isAr ? "حركة الأسعار المسجلة" : "Recorded price movement"}
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
@@ -198,9 +198,9 @@ export function ReportChartSection({ report }: { report: DailyReportData }) {
                         aria-pressed={active}
                         onClick={() => setSelectedKey(key)}
                         className={cn(
-                          "rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+                          "rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                           active
-                            ? "bg-gold text-background"
+                            ? "bg-[var(--apple-pricing-blue)] text-white"
                             : "bg-muted/60 text-muted-foreground hover:text-foreground"
                         )}
                       >
@@ -237,7 +237,7 @@ export function ReportChartSection({ report }: { report: DailyReportData }) {
                 }}
               />
             ) : (
-              <p className="rounded-lg border border-border/50 bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
+              <p className="rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                 {isAr
                   ? "لا توجد لقطتان يوميتان على الأقل لهذه العملة، لذلك لا يُرسم مخطط بدلًا من رسم خط من نقطة واحدة."
                   : "Fewer than two daily observations exist for this currency, so no chart is drawn instead of drawing a line from a single point."}
@@ -254,7 +254,7 @@ export function ReportChartSection({ report }: { report: DailyReportData }) {
             <div className="overflow-x-auto">
               <table className="w-full min-w-[520px] text-sm">
                 <thead>
-                  <tr className="border-b border-border/60 text-start text-[11px] uppercase tracking-wide text-muted-foreground">
+                  <tr className="border-b border-border text-start text-[11px] uppercase tracking-wide text-muted-foreground">
                     <th className="py-2 text-start font-medium">{isAr ? "العملة" : "Currency"}</th>
                     <th className="py-2 text-start font-medium">{isAr ? "السعر (ج.م)" : "Rate (EGP)"}</th>
                     <th className="py-2 text-start font-medium">{isAr ? "الرصد" : "Observation"}</th>
@@ -263,7 +263,7 @@ export function ReportChartSection({ report }: { report: DailyReportData }) {
                 </thead>
                 <tbody>
                   {currencies.map((metric) => (
-                    <tr key={metric.code} className="border-b border-border/40 last:border-0">
+                    <tr key={metric.code} className="border-b border-border last:border-0">
                       <td className="py-2 pe-3">
                         <span className="font-medium text-foreground" dir="ltr">
                           {metric.code}
@@ -329,7 +329,7 @@ export function ReportChartSection({ report }: { report: DailyReportData }) {
           </div>
         )}
 
-        <p className="flex items-start gap-2 rounded-lg border border-border/50 bg-muted/30 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
+        <p className="flex items-start gap-2 rounded-lg border border-border bg-muted/30 px-3 py-2 text-[11px] leading-relaxed text-muted-foreground">
           <Info className="mt-0.5 size-3.5 shrink-0" />
           {isAr
             ? "الأسعار المعروضة وقائع مسجلة، وليست توقعات. لا تُملأ الأيام أو الساعات المفقودة بأرقام تقديرية. راجع نص التقرير للفصل بين الوقائع والقراءة التحليلية."

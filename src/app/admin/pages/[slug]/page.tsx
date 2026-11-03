@@ -27,7 +27,7 @@ interface Field {
 }
 
 const TEXTAREA_CLASS =
-  "w-full rounded-lg border border-input bg-background/50 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-input/30";
+  "w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-input/30";
 
 /** Pulls the safe error message the API sent, falling back to the HTTP status. */
 function apiErrorMessage(error: unknown): string {
@@ -72,7 +72,7 @@ export default function AdminPageContentEditor() {
 
   if (!page) {
     return (
-      <Card className="border-border/50">
+      <Card className="border-border">
         <CardContent className="space-y-3 py-10 text-center">
           <p className="text-sm font-medium text-foreground">
             {lang === "ar"
@@ -144,7 +144,7 @@ export default function AdminPageContentEditor() {
                 <ArrowRight className="size-4 rtl:rotate-180" />
               </Link>
             </Button>
-            <h1 className="text-xl font-bold text-foreground">{t(page.labelKey)}</h1>
+            <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t(page.labelKey)}</h1>
             <Badge variant="secondary" className="text-[10px]">
               {lang === "ar" ? "محتوى الصفحة" : "Page content"}
             </Badge>
@@ -179,7 +179,7 @@ export default function AdminPageContentEditor() {
         </div>
       </div>
 
-      <Card className="border-border/50 bg-card/50">
+      <Card className="border-border bg-card">
         <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
           <div>
             <p className="text-sm font-medium text-foreground">
@@ -201,7 +201,7 @@ export default function AdminPageContentEditor() {
             }
             className={
               "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 " +
-              (enabled ? "bg-emerald-500" : "border border-border/50 bg-muted")
+              (enabled ? "bg-emerald-500" : "border border-border bg-muted")
             }
           >
             <span
@@ -227,12 +227,12 @@ export default function AdminPageContentEditor() {
 
       {loading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+          <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
         </div>
       ) : (
         <div className="flex flex-col gap-4">
           {groups.map((group, index) => (
-            <Card key={group.id} className="border-border/50">
+            <Card key={group.id} className="border-border">
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-semibold text-muted-foreground">
                   {lang === "ar" ? `قسم ${index + 1}` : `Section ${index + 1}`}
@@ -248,7 +248,7 @@ export default function AdminPageContentEditor() {
                       {field.edited && (
                         <Badge
                           variant="secondary"
-                          className="border-[#FBBF24]/40 bg-[#FBBF24]/10 text-[10px] text-[#FBBF24]"
+                          className="border-border bg-secondary text-[10px] text-[var(--apple-blue)]"
                         >
                           {lang === "ar" ? "مُعدَّل" : "Edited"}
                         </Badge>

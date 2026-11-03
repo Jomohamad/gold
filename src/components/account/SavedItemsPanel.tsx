@@ -39,14 +39,14 @@ function SavedCard({
   const isAr = lang === "ar";
   const Icon = TYPE_ICONS[item.item_type] ?? Star;
   return (
-    <div className="flex items-start gap-3 rounded-lg border border-border/60 bg-background/50 p-3">
-      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-lg bg-gold/10">
-        <Icon className="size-4 text-gold" />
+    <div className="flex items-start gap-3 rounded-lg border border-border bg-background p-3">
+      <div className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-full bg-secondary">
+        <Icon className="size-4 text-[var(--apple-blue)]" />
       </div>
       <div className="min-w-0 flex-1">
         <Link
           href={item.href}
-          className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-gold"
+          className="flex items-center gap-1 text-sm font-medium text-foreground hover:text-[var(--apple-blue)]"
         >
           <span className="truncate">{labelFor(item, lang)}</span>
           <ArrowUpRight className="size-3.5 shrink-0" />
@@ -121,8 +121,8 @@ export function SavedItemsPanel() {
   return (
     <section id="saved" className="scroll-mt-24">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
-          <Heart className="size-5 text-gold" />
+        <h2 className="flex items-center gap-2 text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
+          <Heart className="size-5 text-[var(--apple-blue)]" />
           {isAr ? "المفضلة والمثبتة" : "Favourites & pins"}
           <span className="text-xs font-normal text-muted-foreground">({items.length})</span>
         </h2>
@@ -133,15 +133,15 @@ export function SavedItemsPanel() {
       </div>
 
       {isLoading ? (
-        <Card className="mt-3 border-border/50 bg-card/40">
+        <Card className="mt-3 border-border bg-card">
           <CardContent className="flex justify-center p-6">
             <div className="size-5 animate-spin rounded-full border-2 border-border border-t-gold" />
           </CardContent>
         </Card>
       ) : items.length === 0 ? (
-        <Card className="mt-3 border-border/50 bg-card/40">
+        <Card className="mt-3 border-border bg-card">
           <CardContent className="flex flex-col items-center gap-2 p-8 text-center text-sm text-muted-foreground">
-            <Star className="size-6 text-gold/50" />
+            <Star className="size-6 text-[var(--apple-blue)]/50" />
             <p>{isAr ? "لم تحفظ أي عنصر بعد." : "You have not saved any items yet."}</p>
             <p className="text-xs">
               {isAr
@@ -155,7 +155,7 @@ export function SavedItemsPanel() {
           {pinned.length > 0 && (
             <div>
               <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <Pin className="size-3.5 text-gold" />
+                <Pin className="size-3.5 text-[var(--apple-blue)]" />
                 {isAr ? "مثبتة" : "Pinned"}
               </h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -169,7 +169,7 @@ export function SavedItemsPanel() {
           {favouriteOnly.length > 0 && (
             <div>
               <h3 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                <Heart className="size-3.5 text-gold" />
+                <Heart className="size-3.5 text-[var(--apple-blue)]" />
                 {isAr ? "المفضلة" : "Favourites"}
               </h3>
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">

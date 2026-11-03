@@ -161,7 +161,7 @@ export function ItemDailyReport({
     <div className="mx-auto max-w-5xl px-4 py-10 sm:px-6 lg:px-8">
       <Link
         href="/news"
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-gold"
+        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-[var(--apple-blue)]"
       >
         <ArrowLeft className="size-4" />
         {isAr ? "كل الأخبار والتقارير" : "All news and reports"}
@@ -170,7 +170,7 @@ export function ItemDailyReport({
       <div className="mt-5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <Link
           href={report.href}
-          className="inline-flex items-center gap-1 rounded-full border border-gold/25 bg-gold/10 px-3 py-1 font-medium text-gold transition-colors hover:bg-gold/15"
+          className="inline-flex items-center gap-1 rounded-full border border-[var(--apple-blue)]/25 bg-secondary px-3 py-1 font-medium text-[var(--apple-blue)] transition-colors hover:bg-secondary"
         >
           <Coins className="size-3.5" />
           {name}
@@ -197,7 +197,7 @@ export function ItemDailyReport({
         </span>
       </div>
 
-      <h1 className="mt-3 text-balance text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+      <h1 className="mt-3 text-balance text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] tracking-tight text-foreground sm:text-3xl">
         {title}
       </h1>
       <p className="mt-2 max-w-3xl text-pretty text-sm leading-relaxed text-muted-foreground">
@@ -322,10 +322,10 @@ export function ItemDailyReport({
         </div>
       )}
 
-      <Card className="mt-6 border-border/50 bg-card/50">
+      <Card className="mt-6 border-border bg-card">
         <CardContent className="p-5 sm:p-6">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
-            <TrendingUp className="size-5 text-gold" />
+          <h2 className="flex items-center gap-2 text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
+            <TrendingUp className="size-5 text-[var(--apple-blue)]" />
             {isAr ? "حركة السعر المسجلة" : "Recorded price movement"}
           </h2>
           {compareItem.length > 0 ? (
@@ -356,10 +356,10 @@ export function ItemDailyReport({
         </CardContent>
       </Card>
 
-      <Card className="mt-6 border-border/50 bg-card/50">
+      <Card className="mt-6 border-border bg-card">
         <CardContent className="p-5 sm:p-6">
-          <h2 className="flex items-center gap-2 text-lg font-semibold text-foreground">
-            <TrendingDown className="size-5 text-gold" />
+          <h2 className="flex items-center gap-2 text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
+            <TrendingDown className="size-5 text-[var(--apple-blue)]" />
             {isAr ? "قراءة التقرير" : "Report explanation"}
           </h2>
           <div className="mt-3 space-y-3 text-sm leading-relaxed text-muted-foreground">
@@ -367,7 +367,7 @@ export function ItemDailyReport({
               <p key={paragraph}>{paragraph}</p>
             ))}
           </div>
-          <p className="mt-4 rounded-lg border border-border/50 bg-muted/30 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-4 rounded-lg border border-border bg-muted/30 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
             {isAr
               ? `المصدر: سجل الأسعار الداخلي لمنصة ذهب${report.kind === "currency" ? " ولقطات أسعار الصرف اليومية المخزنة" : ""}. التوقيت: ${TIMEZONE}. هذا التقرير معلوماتي ولا يُعد نصيحة استثمارية.`
               : `Source: Dhahab's internal price history${report.kind === "currency" ? " and stored daily exchange-rate snapshots" : ""}. Timezone: ${TIMEZONE}. This report is informational and is not investment advice.`}
@@ -428,12 +428,12 @@ function StatCard({
   tone?: "up" | "down" | "muted";
 }) {
   return (
-    <div className="rounded-xl border border-border/60 bg-card/40 p-4">
+    <div className="rounded-xl border border-border bg-card p-4">
       <p className="text-[11px] text-muted-foreground">{label}</p>
       <p
         className={cn(
-          "mt-1 font-mono text-xl font-bold tabular-nums",
-          accent ? "text-gold" : tone === "up" ? "text-emerald-500" : tone === "down" ? "text-red-500" : "text-foreground"
+          "mt-1 font-mono text-[21px] leading-snug font-semibold tracking-[-0.02em] tabular-nums",
+          accent ? "text-[var(--apple-blue)]" : tone === "up" ? "text-emerald-500" : tone === "down" ? "text-red-500" : "text-foreground"
         )}
       >
         {value}

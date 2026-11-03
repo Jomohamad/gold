@@ -76,10 +76,10 @@ export function HomePriceSaveControls({ item }: { item: SavedItemInput }) {
         aria-label={saveLabel}
         title={saveLabel}
         className={cn(
-          "flex size-7 items-center justify-center rounded-full border bg-background/85 backdrop-blur transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+          "flex size-7 items-center justify-center rounded-full border bg-background/85 backdrop-blur transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
           saved
-            ? "border-gold/50 text-gold"
-            : "border-border/70 text-muted-foreground hover:text-foreground"
+            ? "border-[var(--apple-blue)]/50 text-[var(--apple-blue)]"
+            : "border-border text-muted-foreground hover:text-foreground"
         )}
       >
         {busy === "save" ? (
@@ -96,10 +96,10 @@ export function HomePriceSaveControls({ item }: { item: SavedItemInput }) {
         aria-label={pinLabel}
         title={pinLabel}
         className={cn(
-          "flex size-7 items-center justify-center rounded-full border bg-background/85 backdrop-blur transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+          "flex size-7 items-center justify-center rounded-full border bg-background/85 backdrop-blur transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
           entry?.pinned
-            ? "border-gold/50 text-gold"
-            : "border-border/70 text-muted-foreground hover:text-foreground"
+            ? "border-[var(--apple-blue)]/50 text-[var(--apple-blue)]"
+            : "border-border text-muted-foreground hover:text-foreground"
         )}
       >
         {busy === "pin" ? (

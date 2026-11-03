@@ -54,7 +54,7 @@ function RichContent({ blocks, lang }: { blocks: NewsBlock[]; lang: "ar" | "en" 
           return (
             <h2
               key={`heading-${index}`}
-              className="pt-2 text-lg font-bold leading-relaxed text-foreground sm:text-xl"
+              className="pt-2 text-[17px] leading-snug font-semibold tracking-[-0.02em] leading-relaxed text-foreground sm:text-xl"
             >
               {block.text}
             </h2>
@@ -69,7 +69,7 @@ function RichContent({ blocks, lang }: { blocks: NewsBlock[]; lang: "ar" | "en" 
               src={block.url}
               alt={block.alt}
               loading="lazy"
-              className="my-4 w-full rounded-xl border border-border/50 object-cover"
+              className="my-4 w-full rounded-xl border border-border object-cover"
             />
           );
         }
@@ -88,7 +88,7 @@ function RichContent({ blocks, lang }: { blocks: NewsBlock[]; lang: "ar" | "en" 
             return (
               <div
                 key={`video-${index}`}
-                className="my-4 aspect-video w-full overflow-hidden rounded-xl border border-border/50"
+                className="my-4 aspect-video w-full overflow-hidden rounded-xl border border-border"
               >
                 <iframe
                   src={`https://www.youtube-nocookie.com/embed/${youtubeId}`}
@@ -105,7 +105,7 @@ function RichContent({ blocks, lang }: { blocks: NewsBlock[]; lang: "ar" | "en" 
               key={`video-${index}`}
               controls
               preload="metadata"
-              className="my-4 w-full rounded-xl border border-border/50"
+              className="my-4 w-full rounded-xl border border-border"
             >
               <source src={block.url} />
             </video>
@@ -132,7 +132,7 @@ function RichContent({ blocks, lang }: { blocks: NewsBlock[]; lang: "ar" | "en" 
                   <Link
                     key={segmentIndex}
                     href={segment.url}
-                    className="font-medium text-gold underline decoration-gold/40 underline-offset-4 hover:decoration-gold"
+                    className="font-medium text-[var(--apple-blue)] underline decoration-gold/40 underline-offset-4 hover:decoration-gold"
                   >
                     {content}
                   </Link>
@@ -145,7 +145,7 @@ function RichContent({ blocks, lang }: { blocks: NewsBlock[]; lang: "ar" | "en" 
                   href={segment.url}
                   target="_blank"
                   rel="noopener noreferrer nofollow"
-                  className="font-medium text-gold underline decoration-gold/40 underline-offset-4 hover:decoration-gold"
+                  className="font-medium text-[var(--apple-blue)] underline decoration-gold/40 underline-offset-4 hover:decoration-gold"
                 >
                   {content}
                 </a>
@@ -197,7 +197,7 @@ export default function NewsArticleClient({
   const blocks = parseRichContent(content);
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -213,10 +213,10 @@ export default function NewsArticleClient({
         </Link>
 
         <div className="space-y-3">
-          <h1 className="text-2xl font-bold leading-relaxed text-foreground sm:text-3xl">{title}</h1>
+          <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] leading-relaxed text-foreground sm:text-3xl">{title}</h1>
           <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
             <span className="flex items-center gap-1.5">
-              <Newspaper className="size-4 text-gold" />
+              <Newspaper className="size-4 text-[var(--apple-blue)]" />
               {t("news.title")}
             </span>
             <span className="flex items-center gap-1.5">
@@ -227,7 +227,7 @@ export default function NewsArticleClient({
         </div>
 
         {safeImageUrl && (
-          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-border/50">
+          <div className="relative aspect-[16/9] w-full overflow-hidden rounded-xl border border-border">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={safeImageUrl} alt={title} className="h-full w-full object-cover" />
           </div>
@@ -238,7 +238,7 @@ export default function NewsArticleClient({
         )}
 
         {blocks.length > 0 && (
-          <Card className="glass overflow-hidden border-border/50">
+          <Card className="bg-card overflow-hidden border-border">
             <CardContent className="p-6">
               <RichContent blocks={blocks} lang={lang} />
             </CardContent>
@@ -255,7 +255,7 @@ export default function NewsArticleClient({
               rel="noopener noreferrer nofollow"
               className={cn(
                 buttonVariants({ variant: "outline", size: "sm" }),
-                "gap-1.5 border-gold/30 text-gold hover:bg-gold/10 hover:text-gold"
+                "gap-1.5 border-[var(--apple-blue)]/30 text-[var(--apple-blue)] hover:bg-secondary hover:text-[var(--apple-blue)]"
               )}
             >
               <ExternalLink className="size-3.5" />
@@ -275,9 +275,9 @@ export default function NewsArticleClient({
                 <Link
                   key={link.href}
                   href={link.href}
-                  className="glass flex items-center gap-2 rounded-xl border border-border/50 px-3 py-3 text-sm font-medium text-foreground transition-colors hover:border-gold/30 hover:text-gold"
+                  className="bg-card flex items-center gap-2 rounded-xl border border-border px-3 py-3 text-sm font-medium text-foreground transition-colors hover:border-[var(--apple-blue)]/30 hover:text-[var(--apple-blue)]"
                 >
-                  <Icon className="size-4 text-gold" />
+                  <Icon className="size-4 text-[var(--apple-blue)]" />
                   {lang === "ar" ? link.ar : link.en}
                 </Link>
               );

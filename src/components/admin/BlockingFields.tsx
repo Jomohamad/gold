@@ -24,7 +24,7 @@ export function BlockingFields({
 }) {
   const { t } = useLanguage();
   return (
-    <div className="rounded-lg border border-border/60 p-3">
+    <div className="rounded-lg border border-border p-3">
       <p className="mb-2 text-xs font-semibold text-foreground">{t("admin.common.blocking")}</p>
       <select
         value={mode}

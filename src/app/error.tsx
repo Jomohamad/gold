@@ -17,11 +17,11 @@ export default function Error({
 
   return (
     <div className="flex min-h-[60vh] flex-col items-center justify-center px-4 text-center">
-      <div className="mb-6 flex size-20 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+      <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-destructive/10 text-destructive">
         <AlertTriangle className="size-10" />
       </div>
 
-      <h2 className="mb-2 text-xl font-semibold text-foreground">
+      <h2 className="mb-2 text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
         حدث خطأ ما
       </h2>
 
@@ -29,7 +29,7 @@ export default function Error({
         نعتذر عن الإزعاج. حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.
       </p>
 
-      <Button onClick={reset} className="gap-2 bg-gold text-background hover:bg-gold-dark">
+      <Button onClick={reset} className="gap-2 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]">
         <RefreshCw className="size-4" />
         إعادة المحاولة
       </Button>

@@ -56,9 +56,9 @@ export function CookieConsent() {
           aria-label={isAr ? "إعدادات ملفات تعريف الارتباط" : "Cookie settings"}
           className="fixed inset-x-3 bottom-3 z-[80] mx-auto max-w-3xl sm:inset-x-4 sm:bottom-4"
         >
-          <div className="glass-strong overflow-hidden rounded-2xl border p-4 shadow-2xl shadow-black/40 sm:p-5">
+          <div className="overflow-hidden rounded-[28px] border border-border bg-popover p-4 sm:p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-start">
-              <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold/10 text-gold">
+              <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary text-[var(--apple-blue)]">
                 <Cookie className="size-5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -69,12 +69,12 @@ export function CookieConsent() {
                   {isAr
                     ? "نستخدم ملفات تعريف ارتباط ضرورية لتشغيل الموقع وتسجيل الدخول. ويمكنك السماح اختياريًا بإحصاءات التحليل والإعلانات. لا نحمّل أي إعلان أو تتبع قبل موافقتك. "
                     : "We use necessary cookies to run the site and keep you signed in. You can optionally allow analytics and advertising. No ad or tracking script loads before you agree. "}
-                  <Link href="/privacy" className="font-medium text-gold underline-offset-2 hover:underline">
+                  <Link href="/privacy" className="font-medium text-[var(--apple-blue)] underline-offset-2 hover:underline">
                     {isAr ? "سياسة الخصوصية" : "Privacy policy"}
                   </Link>
                 </p>
                 <div className="mt-3 flex flex-wrap gap-2">
-                  <Button size="sm" className="bg-gold text-background hover:bg-gold/90" onClick={() => acceptAll()}>
+                  <Button size="sm" className="bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_90%,black)]" onClick={() => acceptAll()}>
                     {isAr ? "قبول الكل" : "Accept all"}
                   </Button>
                   <Button size="sm" variant="outline" onClick={() => rejectOptional()}>
@@ -131,10 +131,10 @@ function PreferencesDialog({
 
   return (
     <Dialog open onOpenChange={(open) => (open ? undefined : onClose())}>
-      <DialogContent className="glass-strong max-h-[90vh] overflow-y-auto sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-base">
-            <Cookie className="size-4 text-gold" />
+            <Cookie className="size-4 text-[var(--apple-blue)]" />
             {isAr ? "إعدادات ملفات تعريف الارتباط" : "Cookie settings"}
           </DialogTitle>
           <DialogDescription className="text-pretty leading-relaxed">
@@ -154,13 +154,13 @@ function PreferencesDialog({
               <label
                 key={category.key}
                 className={cn(
-                  "flex cursor-pointer items-start gap-3 rounded-xl border border-border/60 bg-card/40 p-3 transition-colors",
-                  category.locked ? "cursor-default opacity-90" : "hover:border-gold/40"
+                  "flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-card p-3 transition-colors",
+                  category.locked ? "cursor-default opacity-90" : "hover:border-[var(--apple-blue)]/40"
                 )}
               >
                 <input
                   type="checkbox"
-                  className="mt-0.5 size-4 shrink-0 accent-[var(--color-gold)]"
+                  className="mt-0.5 size-4 shrink-0 accent-[var(--apple-blue)]"
                   checked={checked}
                   disabled={category.locked}
                   onChange={(event) => {
@@ -194,7 +194,7 @@ function PreferencesDialog({
           <Button variant="secondary" size="sm" onClick={() => onSave(choice)}>
             {isAr ? "حفظ اختياري" : "Save my choices"}
           </Button>
-          <Button size="sm" className="bg-gold text-background hover:bg-gold/90" onClick={onAccept}>
+          <Button size="sm" className="bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_90%,black)]" onClick={onAccept}>
             {isAr ? "قبول الكل" : "Accept all"}
           </Button>
         </DialogFooter>

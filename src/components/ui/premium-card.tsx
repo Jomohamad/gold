@@ -2,9 +2,8 @@ import type { HTMLAttributes } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Elevated surface with a hairline gold edge and an optional hover lift.
- * A thin wrapper over the `.surface-premium` / `.elevate` utilities so screens
- * share one card look instead of re-styling borders and shadows each time.
+ * Flat reference surface with a 28px corner and hairline edge. A thin wrapper
+ * over `.surface-premium` so every screen shares one card look.
  */
 export function PremiumCard({
   className,
@@ -14,8 +13,8 @@ export function PremiumCard({
   return (
     <div
       className={cn(
-        "surface-premium rounded-2xl",
-        interactive && "elevate elevate-gold",
+        "surface-premium rounded-[28px]",
+        interactive && "elevate",
         className
       )}
       {...props}

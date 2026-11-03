@@ -179,14 +179,14 @@ export function NotificationBell() {
           <Button
             variant="ghost"
             size="icon-sm"
-            className="relative text-muted-foreground hover:text-gold"
+            className="relative text-muted-foreground hover:text-[var(--apple-blue)]"
             aria-label={isAr ? "الإشعارات" : "Notifications"}
           />
         }
       >
         <Bell className="size-4" />
         {unread > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-black">
+          <span className="absolute -end-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--apple-pricing-blue)] px-1 text-[10px] font-semibold text-white">
             {unread > 9 ? "9+" : unread}
           </span>
         )}
@@ -195,7 +195,7 @@ export function NotificationBell() {
         <SheetHeader className="border-b border-border pb-4">
           <SheetTitle className="flex items-center justify-between">
             <span className="flex items-center gap-2">
-              <Bell className="size-5 text-gold" />
+              <Bell className="size-5 text-[var(--apple-blue)]" />
               {isAr ? "الإشعارات" : "Notifications"}
             </span>
             {unread > 0 && (
@@ -208,7 +208,7 @@ export function NotificationBell() {
         <div className="flex-1 overflow-y-auto p-4">
           {publicQuery.isLoading && userQuery.isLoading ? (
             <div className="mt-10 flex justify-center">
-              <div className="size-6 animate-spin rounded-full border-2 border-border border-t-gold" />
+              <div className="size-6 animate-spin rounded-full border-2 border-border border-t-[var(--apple-blue)]" />
             </div>
           ) : empty ? (
             <div className="mt-10 text-center text-sm text-muted-foreground">
@@ -223,8 +223,8 @@ export function NotificationBell() {
                   className={cn(
                     "w-full rounded-lg border p-3 text-start transition-colors",
                     n.read
-                      ? "border-border bg-background/60"
-                      : "border-gold/40 bg-gold/5 hover:bg-gold/10"
+                      ? "border-border bg-background"
+                      : "border-[var(--apple-blue)]/40 bg-[var(--apple-paper-frost)] hover:bg-secondary"
                   )}
                 >
                   <div className="flex items-start gap-2">
@@ -232,7 +232,7 @@ export function NotificationBell() {
                     <div className="flex-1 space-y-1">
                       <div className="flex items-center justify-between gap-2">
                         <p className={cn("font-medium", n.read && "text-muted-foreground")}>{n.title}</p>
-                        {!n.read && <span className="size-2 shrink-0 rounded-full bg-gold" />}
+                        {!n.read && <span className="size-2 shrink-0 rounded-full bg-[var(--apple-blue)]" />}
                       </div>
                       {n.body && <p className="text-sm text-muted-foreground whitespace-pre-wrap">{n.body}</p>}
                     </div>

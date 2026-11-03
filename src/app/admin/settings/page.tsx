@@ -44,7 +44,7 @@ function Section({
   const reduceMotion = useReducedMotion();
   const motionTransition = { duration: reduceMotion ? 0 : 0.2, ease: "easeInOut" as const };
   return (
-    <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+    <Card className="border-border bg-card backdrop-blur-sm">
       <button
         type="button"
         onClick={onToggle}
@@ -53,8 +53,8 @@ function Section({
         className="flex w-full items-center justify-between gap-3 p-4 text-start sm:p-5"
       >
         <div className="flex items-center gap-3">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#FBBF24]/10">
-            <Icon className="size-4 text-[#FBBF24]" />
+          <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary">
+            <Icon className="size-4 text-[var(--apple-blue)]" />
           </div>
           <div className="space-y-0.5">
             <h3 className="text-sm font-semibold text-foreground">{label}</h3>
@@ -79,7 +79,7 @@ function Section({
             transition={motionTransition}
             className="overflow-hidden"
           >
-            <div className="flex flex-col gap-4 border-t border-border/50 px-5 pb-5 pt-4">
+            <div className="flex flex-col gap-4 border-t border-border px-5 pb-5 pt-4">
               {children}
             </div>
           </motion.div>
@@ -182,7 +182,7 @@ export default function SettingsPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -194,7 +194,7 @@ export default function SettingsPage() {
       className="flex flex-col gap-6"
     >
       <div>
-        <h1 className="text-xl font-bold text-foreground">{t("admin.settings.title")}</h1>
+        <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("admin.settings.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("admin.settings.subtitle")}</p>
       </div>
 
@@ -251,7 +251,7 @@ export default function SettingsPage() {
             </Field>
             <Field label={t("admin.settings.defaultTheme")}>
               <Select
-                value={form.default_theme ?? "dark"}
+                value={form.default_theme ?? "light"}
                 onChange={(e) => setField("default_theme", e.target.value)}
                 options={[
                   { value: "dark", label: t("admin.settings.themeDark") },
@@ -652,7 +652,7 @@ export default function SettingsPage() {
             <Button
               onClick={handleSave}
               disabled={saving || updateSettings.isPending}
-              className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+              className="gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
             >
               {saving || updateSettings.isPending ? (
                 <Loader2 className="size-4 animate-spin" />

@@ -122,7 +122,7 @@ export default function AdminCommunityPage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-xl font-bold text-foreground">{t("admin.community.title")}</h1>
+        <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("admin.community.title")}</h1>
         <p className="text-sm text-muted-foreground">{t("admin.community.subtitle")}</p>
       </div>
 
@@ -134,7 +134,7 @@ export default function AdminCommunityPage() {
             className={
               "rounded-lg px-3 py-1.5 text-sm font-medium transition-colors " +
               (filter === f.value
-                ? "bg-[#FBBF24] text-black"
+                ? "bg-[var(--apple-pricing-blue)] text-white"
                 : "bg-muted text-muted-foreground hover:text-foreground")
             }
           >
@@ -145,10 +145,10 @@ export default function AdminCommunityPage() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-20">
-          <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+          <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
         </div>
       ) : posts.length === 0 ? (
-        <Card className="glass">
+        <Card className="bg-card">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <MessagesSquare className="mb-3 size-8 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">
@@ -159,7 +159,7 @@ export default function AdminCommunityPage() {
       ) : (
         <div className="flex flex-col gap-3">
           {posts.map((post) => (
-            <Card key={post.id} className="glass border-border/50 bg-card/50">
+            <Card key={post.id} className="bg-card border-border bg-card">
               <CardContent className="flex flex-col gap-3 p-4 sm:p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div className="min-w-0">
@@ -282,7 +282,7 @@ export default function AdminCommunityPage() {
                 </div>
 
                 {expandedReports[post.id] && (
-                  <div className="rounded-lg border border-border/40 bg-muted/30 p-3">
+                  <div className="rounded-lg border border-border bg-muted/30 p-3">
                     {reports[post.id]?.length ? (
                       <ul className="flex flex-col gap-2 text-xs">
                         {reports[post.id].map((r) => (

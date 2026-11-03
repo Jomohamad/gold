@@ -31,17 +31,17 @@ export default async function CommunityPostPage({ params }: Props) {
   if (!post) notFound();
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
       <Link
         href="/community"
-        className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-gold"
+        className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-[var(--apple-blue)]"
       >
         <ArrowRight className="size-4" />
         العودة إلى المنتدى
       </Link>
 
-      <article className="glass mt-6 rounded-2xl border border-border/50 p-6 sm:p-8">
-        <h1 className="break-words text-2xl font-bold leading-relaxed text-foreground sm:text-3xl">
+      <article className="bg-card mt-6 rounded-2xl border border-border p-6 sm:p-8">
+        <h1 className="break-words text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] leading-relaxed text-foreground sm:text-3xl">
           {post.title}
         </h1>
 
@@ -56,7 +56,7 @@ export default async function CommunityPostPage({ params }: Props) {
           </span>
         </div>
 
-        <div className="mt-6 border-t border-border/40 pt-6">
+        <div className="mt-6 border-t border-border pt-6">
           <CommunityRichContent raw={post.content} />
         </div>
       </article>

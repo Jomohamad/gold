@@ -59,7 +59,7 @@ import { parseTimestamp } from "@/lib/daily-report-core";
 import { fetchCurrencyBundle, currencyCurrent, currencySeries } from "@/lib/currency-series";
 import { cn } from "@/lib/utils";
 
-const COLORS = ["#FBBF24", "#3B82F6", "#10B981", "#F97316", "#A855F7", "#EF4444"];
+const COLORS = ["#0071e3", "#3B82F6", "#10B981", "#F97316", "#A855F7", "#EF4444"];
 const MAX_ITEMS = 6;
 const DEFAULT_ITEMS = [compareItemId("gold", "21K"), compareItemId("gold", "24K")];
 
@@ -116,7 +116,7 @@ function CompareTooltip({
   });
 
   return (
-    <div className="glass max-w-xs rounded-xl border border-border/50 px-4 py-3 shadow-2xl">
+    <div className="bg-card max-w-xs rounded-[12px] border border-border px-4 py-3 shadow-[0_10px_30px_-18px_rgba(0,0,0,0.25)]">
       <p className="mb-2 text-xs text-muted-foreground">{heading}</p>
       <div className="space-y-1.5">
         {payload.map((entry) => {
@@ -140,7 +140,7 @@ function CompareTooltip({
                   {lang === "ar" ? row.item.label_ar : row.item.label_en}
                 </span>
               </div>
-              <span className="font-mono text-xs font-semibold text-gold">{rendered}</span>
+              <span className="font-mono text-xs font-semibold text-[var(--apple-blue)]">{rendered}</span>
             </div>
           );
         })}
@@ -448,7 +448,7 @@ export default function CompareContent() {
   };
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -456,16 +456,16 @@ export default function CompareContent() {
         className="space-y-6"
       >
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-            <GitCompareArrows className="size-5 text-gold" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <GitCompareArrows className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">{t("compare.title")}</h1>
+            <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{t("compare.title")}</h1>
             <p className="text-sm text-muted-foreground">{t("compare.subtitle")}</p>
           </div>
         </div>
 
-        <Card className="glass border-border/50">
+        <Card className="bg-card border-border">
           <CardContent className="space-y-5">
             <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-[180px_1fr_1fr]">
               <div className="space-y-1.5">
@@ -502,7 +502,7 @@ export default function CompareContent() {
                       className={cn(
                         "h-full flex-1 rounded-md px-2 text-xs font-medium transition-colors",
                         mode === item.value
-                          ? "bg-gold text-black shadow-sm"
+                          ? "bg-[var(--apple-pricing-blue)] text-white shadow-sm"
                           : "text-muted-foreground hover:text-foreground"
                       )}
                     >
@@ -565,7 +565,7 @@ export default function CompareContent() {
             <div className="space-y-2">
               <p className="text-xs font-medium text-muted-foreground">{t("compare.items")}</p>
               {items.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-border/60 px-4 py-5 text-center">
+                <div className="rounded-xl border border-dashed border-border px-4 py-5 text-center">
                   <p className="text-sm font-medium text-foreground">{t("compare.empty")}</p>
                   <p className="mt-1 text-xs text-muted-foreground">{t("compare.emptyDesc")}</p>
                 </div>
@@ -574,7 +574,7 @@ export default function CompareContent() {
                   {items.map((item, index) => (
                     <div
                       key={item.id}
-                      className="flex items-center gap-2 rounded-full border border-border/60 bg-background/40 py-1 pl-3 pr-1.5 text-sm"
+                      className="flex items-center gap-2 rounded-full border border-border bg-background py-1 ps-3 pe-1.5 text-sm"
                     >
                       <span
                         className="size-2.5 rounded-full"
@@ -622,11 +622,11 @@ export default function CompareContent() {
           </CardContent>
         </Card>
 
-        <Card className="glass border-border/50">
+        <Card className="bg-card border-border">
           <CardContent>
             <div className="mb-4 flex items-center justify-between gap-3">
               <h2 className="text-sm font-semibold text-foreground">{t("compare.chart")}</h2>
-              {loading && <Loader2 className="size-4 animate-spin text-gold" />}
+              {loading && <Loader2 className="size-4 animate-spin text-[var(--apple-blue)]" />}
             </div>
 
             {(pricesError || manufacturersError) && !pricesLoading ? (
@@ -697,7 +697,7 @@ export default function CompareContent() {
           </CardContent>
         </Card>
 
-        <Card className="glass border-border/50">
+        <Card className="bg-card border-border">
           <CardContent>
             <h2 className="mb-4 text-sm font-semibold text-foreground">{t("compare.table")}</h2>
             {rows.length === 0 ? (
@@ -706,7 +706,7 @@ export default function CompareContent() {
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[860px] border-collapse text-sm">
                   <thead>
-                    <tr className="border-b border-border/60 text-xs text-muted-foreground">
+                    <tr className="border-b border-border text-xs text-muted-foreground">
                       <th className="px-2 py-2 text-start font-medium">{t("compare.item")}</th>
                       <th className="px-2 py-2 text-start font-medium">{t("compare.unit")}</th>
                       <th className="px-2 py-2 text-end font-medium">{t("compare.start")}</th>
@@ -723,7 +723,7 @@ export default function CompareContent() {
                       const positive = (row.changePct ?? 0) >= 0;
                       const noData = row.start === null || row.end === null;
                       return (
-                        <tr key={row.item.id} className="border-b border-border/40 last:border-0">
+                        <tr key={row.item.id} className="border-b border-border last:border-0">
                           <td className="px-2 py-3">
                             <div className="flex items-center gap-2">
                               <span
@@ -821,7 +821,7 @@ export default function CompareContent() {
           </CardContent>
         </Card>
 
-        <Card className="glass border-border/50">
+        <Card className="bg-card border-border">
           <CardContent className="space-y-3">
             <h2 className="text-sm font-semibold text-foreground">{t("compare.assumptions")}</h2>
             <ul className="space-y-2 text-xs leading-relaxed text-muted-foreground">
@@ -832,7 +832,7 @@ export default function CompareContent() {
                 "compare.assumption4",
               ].map((key) => (
                 <li key={key} className="flex gap-2">
-                  <span className="mt-1.5 size-1 shrink-0 rounded-full bg-gold" />
+                  <span className="mt-1.5 size-1 shrink-0 rounded-full bg-[var(--apple-blue)]" />
                   <span>{t(key)}</span>
                 </li>
               ))}

@@ -46,16 +46,16 @@ const DISABLED_PAGE_HTML = `<!DOCTYPE html>
 <meta name="robots" content="noindex" />
 <title>الصفحة غير متاحة</title>
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: light; }
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-         background: #0a0a0a; color: #e5e5e5;
+         background: #ffffff; color: #1d1d1f;
          font-family: Cairo, "Noto Kufi Arabic", "Segoe UI", system-ui, sans-serif; padding: 24px; }
   main { text-align: center; }
-  .code { font-size: 56px; font-weight: 700; color: #d4af37; line-height: 1; margin: 0 0 12px; }
+  .code { font-size: 56px; font-weight: 600; color: #1d1d1f; line-height: 1; margin: 0 0 12px; }
   h1 { font-size: 20px; margin: 0 0 10px; }
-  p { color: #a3a3a3; max-width: 420px; margin: 0 auto 24px; line-height: 1.8; }
-  a { display: inline-block; background: #d4af37; color: #0a0a0a; text-decoration: none;
-      font-weight: 600; padding: 10px 22px; border-radius: 8px; }
+  p { color: #707070; max-width: 420px; margin: 0 auto 24px; line-height: 1.8; }
+  a { display: inline-block; background: #0071e3; color: #ffffff; text-decoration: none;
+      font-weight: 600; padding: 10px 22px; border-radius: 9999px; }
 </style>
 </head>
 <body>
@@ -77,17 +77,17 @@ const ADMIN_403_HTML = `<!DOCTYPE html>
 <meta name="robots" content="noindex, nofollow" />
 <title>غير مصرح | Access denied</title>
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: light; }
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-         background: #0a0a0a; color: #e5e5e5;
+         background: #ffffff; color: #1d1d1f;
          font-family: "Noto Sans Arabic", Inter, "Segoe UI", system-ui, sans-serif; padding: 24px; }
   main { text-align: center; max-width: 480px; }
-  .code { font-size: 56px; font-weight: 700; color: #d4af37; line-height: 1; margin: 0 0 12px; }
+  .code { font-size: 56px; font-weight: 600; color: #1d1d1f; line-height: 1; margin: 0 0 12px; }
   h1 { font-size: 20px; margin: 0 0 10px; }
-  p { color: #a3a3a3; margin: 0 0 10px; line-height: 1.8; }
+  p { color: #707070; margin: 0 0 10px; line-height: 1.8; }
   p.en { direction: ltr; font-size: 13px; }
-  a { display: inline-block; margin-top: 12px; background: #d4af37; color: #0a0a0a; text-decoration: none;
-      font-weight: 600; padding: 10px 22px; border-radius: 8px; }
+  a { display: inline-block; margin-top: 12px; background: #0071e3; color: #ffffff; text-decoration: none;
+      font-weight: 600; padding: 10px 22px; border-radius: 9999px; }
 </style>
 </head>
 <body>
@@ -110,16 +110,16 @@ const ADMIN_UNAVAILABLE_HTML = `<!DOCTYPE html>
 <meta name="robots" content="noindex, nofollow" />
 <title>تعذر التحقق | Unable to verify</title>
 <style>
-  :root { color-scheme: dark; }
+  :root { color-scheme: light; }
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-         background: #0a0a0a; color: #e5e5e5;
+         background: #ffffff; color: #1d1d1f;
          font-family: "Noto Sans Arabic", Inter, "Segoe UI", system-ui, sans-serif; padding: 24px; }
   main { text-align: center; max-width: 480px; }
-  .code { font-size: 56px; font-weight: 700; color: #d4af37; line-height: 1; margin: 0 0 12px; }
+  .code { font-size: 56px; font-weight: 600; color: #1d1d1f; line-height: 1; margin: 0 0 12px; }
   h1 { font-size: 20px; margin: 0 0 10px; }
-  p { color: #a3a3a3; margin: 0 0 10px; line-height: 1.8; }
-  a { display: inline-block; margin-top: 12px; background: #d4af37; color: #0a0a0a; text-decoration: none;
-      font-weight: 600; padding: 10px 22px; border-radius: 8px; }
+  p { color: #707070; margin: 0 0 10px; line-height: 1.8; }
+  a { display: inline-block; margin-top: 12px; background: #0071e3; color: #ffffff; text-decoration: none;
+      font-weight: 600; padding: 10px 22px; border-radius: 9999px; }
 </style>
 </head>
 <body>

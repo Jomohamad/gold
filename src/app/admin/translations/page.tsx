@@ -68,7 +68,7 @@ export default function TranslationsPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -77,20 +77,20 @@ export default function TranslationsPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-foreground">{t("admin.translations.title")}</h1>
+          <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("admin.translations.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("admin.translations.subtitle")}</p>
         </div>
         <Button
           size="sm"
           onClick={() => setShowAdd(true)}
-          className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+          className="gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
         >
           <Plus className="size-3.5" />
           {t("admin.translations.add")}
         </Button>
       </div>
 
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <Card className="border-border bg-card backdrop-blur-sm">
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead>
@@ -109,10 +109,10 @@ export default function TranslationsPage() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="border-b border-border/50 transition-colors hover:bg-muted/30"
+                    className="border-b border-border transition-colors hover:bg-muted/30"
                   >
                     <td className="px-4 py-3">
-                      <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono text-[#FBBF24]">
+                      <code className="rounded bg-muted px-1.5 py-0.5 text-xs font-mono text-[var(--apple-blue)]">
                         {row.key}
                       </code>
                     </td>
@@ -243,7 +243,7 @@ export default function TranslationsPage() {
               disabled={
                 upsertTranslation.isPending || !newTranslation.key || !newTranslation.value_en
               }
-              className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+              className="bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
             >
               {upsertTranslation.isPending ? <Loader2 className="size-4 animate-spin" /> : t("admin.common.add")}
             </Button>

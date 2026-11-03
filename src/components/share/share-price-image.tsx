@@ -192,7 +192,7 @@ function SeriesChart({
         }}
       >
         <span>{dateOf(first.t)}</span>
-        <span style={{ color: change >= 0 ? "#34d399" : "#f87171", fontWeight: 700 }} dir="ltr">
+        <span style={{ color: change >= 0 ? "#34d399" : "#f87171", fontWeight: 600 }} dir="ltr">
           {change >= 0 ? "+" : ""}
           {formatNum(change, false, 2)}
           {changePct !== null ? ` (${change >= 0 ? "+" : ""}${formatNum(changePct, false, 2)}%)` : ""}
@@ -202,12 +202,12 @@ function SeriesChart({
       <svg width="100%" viewBox={`0 0 ${width} ${height}`} role="img" aria-label={isAr ? "سجل السعر" : "Price history"}>
         <defs>
           <linearGradient id="shareSeriesFill" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.28" />
-            <stop offset="100%" stopColor="#fbbf24" stopOpacity="0" />
+            <stop offset="0%" stopColor="#0071e3" stopOpacity="0.28" />
+            <stop offset="100%" stopColor="#0071e3" stopOpacity="0" />
           </linearGradient>
         </defs>
         <path d={area} fill="url(#shareSeriesFill)" />
-        <path d={line} fill="none" stroke="#fbbf24" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+        <path d={line} fill="none" stroke="#0071e3" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
       </svg>
       <div
         dir="ltr"
@@ -475,10 +475,10 @@ export function SharePriceImage({
                     setCopyFailed(false);
                   }}
                   className={cn(
-                    "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+                    "flex w-full items-center justify-between gap-3 rounded-lg border px-3 py-2 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                     active
-                      ? "border-gold/50 bg-gold/10 text-foreground"
-                      : "border-border/60 text-muted-foreground hover:bg-muted/60 hover:text-foreground"
+                      ? "border-[var(--apple-blue)]/50 bg-secondary text-foreground"
+                      : "border-border text-muted-foreground hover:bg-muted/60 hover:text-foreground"
                   )}
                 >
                   <span className="min-w-0">
@@ -506,7 +506,7 @@ export function SharePriceImage({
                   <span
                     className={cn(
                       "flex size-4 shrink-0 items-center justify-center rounded-full border",
-                      active ? "border-gold bg-gold" : "border-border"
+                      active ? "border-[var(--apple-blue)] bg-[var(--apple-blue)]" : "border-border"
                     )}
                     aria-hidden
                   >
@@ -562,7 +562,7 @@ export function SharePriceImage({
             dir={isAr ? "rtl" : "ltr"}
             style={{
               width: 720,
-              background: "linear-gradient(135deg, #0a0a0a 0%, #111111 60%, #0a0a0a 100%)",
+              background: "#0a0a0a",
               color: "#fff",
               padding: 32,
               fontFamily:
@@ -583,7 +583,7 @@ export function SharePriceImage({
                     width: 44,
                     height: 44,
                     borderRadius: 12,
-                    background: "rgba(251,191,36,0.12)",
+                    background: "rgba(0,113,227,0.14)",
                     display: "flex",
                     alignItems: "center",
                     justifyContent: "center",
@@ -594,7 +594,7 @@ export function SharePriceImage({
                     height="22"
                     viewBox="0 0 24 24"
                     fill="none"
-                    stroke="#fbbf24"
+                    stroke="#0071e3"
                     strokeWidth="2"
                     strokeLinecap="round"
                     strokeLinejoin="round"
@@ -607,10 +607,8 @@ export function SharePriceImage({
                   <div
                     style={{
                       fontSize: 20,
-                      fontWeight: 800,
-                      background: "linear-gradient(90deg, #fbbf24, #f59e0b)",
-                      WebkitBackgroundClip: "text",
-                      color: "transparent",
+                      fontWeight: 600,
+                      color: "#2997ff",
                     }}
                   >
                     egoldlive.com
@@ -626,7 +624,7 @@ export function SharePriceImage({
                 </div>
                 <div style={{ fontSize: 12 }}>{ts || (isAr ? "غير متاح" : "Unavailable")}</div>
                 {stale && (
-                  <div style={{ fontSize: 11, color: "#f59e0b", marginTop: 4 }}>
+                  <div style={{ fontSize: 11, color: "#ff9f0a", marginTop: 4 }}>
                     {isAr ? "قد تكون الأسعار قديمة" : "Prices may be stale"}
                   </div>
                 )}
@@ -635,7 +633,7 @@ export function SharePriceImage({
 
             {selected.kind === "overview" && selected.prices ? (
               <>
-                <div style={{ fontSize: 15, fontWeight: 700, marginBottom: 10 }}>
+                <div style={{ fontSize: 15, fontWeight: 600, marginBottom: 10 }}>
                   {isAr ? selected.label_ar : selected.label_en}
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: 10 }}>
@@ -643,10 +641,10 @@ export function SharePriceImage({
                     <div
                       key={price.karat}
                       style={{
-                        border: "1px solid rgba(251,191,36,0.25)",
+                        border: "1px solid rgba(0,113,227,0.28)",
                         borderRadius: 12,
                         padding: 12,
-                        background: "rgba(251,191,36,0.06)",
+                        background: "rgba(0,113,227,0.08)",
                       }}
                     >
                       <div
@@ -657,7 +655,7 @@ export function SharePriceImage({
                           marginBottom: 8,
                         }}
                       >
-                        <div style={{ fontWeight: 700 }}>{isAr ? price.name_ar : price.name_en}</div>
+                        <div style={{ fontWeight: 600 }}>{isAr ? price.name_ar : price.name_en}</div>
                         <div style={{ fontSize: 11, color: "rgba(255,255,255,0.5)" }} dir="ltr">
                           {price.karat}
                         </div>
@@ -667,7 +665,7 @@ export function SharePriceImage({
                           <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)" }}>
                             {isAr ? "شراء" : "Buy"}
                           </div>
-                          <div style={{ fontWeight: 700 }}>
+                          <div style={{ fontWeight: 600 }}>
                             {formatNum(price.buy_price, isAr)} {isAr ? "ج.م" : "EGP"}
                           </div>
                         </div>
@@ -675,7 +673,7 @@ export function SharePriceImage({
                           <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)" }}>
                             {isAr ? "بيع" : "Sell"}
                           </div>
-                          <div style={{ fontWeight: 800, color: "#fbbf24" }}>
+                          <div style={{ fontWeight: 600, color: "#0071e3" }}>
                             {formatNum(price.sell_price, isAr)} {isAr ? "ج.م" : "EGP"}
                           </div>
                         </div>
@@ -686,7 +684,7 @@ export function SharePriceImage({
               </>
             ) : (
               <>
-                <div style={{ fontSize: 22, fontWeight: 800, marginBottom: 2 }}>
+                <div style={{ fontSize: 22, fontWeight: 600, marginBottom: 2 }}>
                   {isAr ? selected.label_ar : selected.label_en}
                 </div>
                 <div style={{ fontSize: 12, color: "rgba(255,255,255,0.55)", marginBottom: 12 }}>
@@ -706,10 +704,10 @@ export function SharePriceImage({
                     {selected.value.sell !== undefined && (
                       <div
                         style={{
-                          border: "1px solid rgba(251,191,36,0.3)",
+                          border: "1px solid rgba(0,113,227,0.32)",
                           borderRadius: 12,
                           padding: "12px 16px",
-                          background: "rgba(251,191,36,0.08)",
+                          background: "rgba(0,113,227,0.1)",
                         }}
                       >
                         <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)" }}>
@@ -721,7 +719,7 @@ export function SharePriceImage({
                               ? "سعر البيع"
                               : "Sell price"}
                         </div>
-                        <div style={{ fontSize: 28, fontWeight: 800, color: "#fbbf24" }}>
+                        <div style={{ fontSize: 28, fontWeight: 600, color: "#0071e3" }}>
                           {formatNum(selected.value.sell, isAr, 2)}{" "}
                           <span style={{ fontSize: 13, fontWeight: 500 }}>
                             {isAr
@@ -742,7 +740,7 @@ export function SharePriceImage({
                         <div style={{ fontSize: 11, color: "rgba(255,255,255,0.6)" }}>
                           {isAr ? "سعر الشراء" : "Buy price"}
                         </div>
-                        <div style={{ fontSize: 22, fontWeight: 700 }}>
+                        <div style={{ fontSize: 22, fontWeight: 600 }}>
                           {formatNum(selected.value.buy, isAr, 2)}{" "}
                           <span style={{ fontSize: 13, fontWeight: 500 }}>
                             {isAr

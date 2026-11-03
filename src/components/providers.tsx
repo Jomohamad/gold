@@ -42,8 +42,8 @@ export function Providers({ children }: { children: ReactNode }) {
                 },
                 success: {
                   iconTheme: {
-                    primary: "#FBBF24",
-                    secondary: "var(--card)",
+                    primary: "var(--apple-pricing-blue)",
+                    secondary: "#ffffff",
                   },
                 },
               }}

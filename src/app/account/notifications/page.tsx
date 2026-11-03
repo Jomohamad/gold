@@ -124,7 +124,7 @@ export default function AccountNotificationsPage() {
   if (userLoading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-gold" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -133,9 +133,9 @@ export default function AccountNotificationsPage() {
     return (
       <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
         <Bell className="size-10 text-muted-foreground/40" />
-        <p className="text-lg font-semibold text-foreground">
+        <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
           {isAr ? "سجّل الدخول لعرض إشعاراتك" : "Sign in to see your notifications"}
-        </p>
+        </h1>
         <Button render={<Link href="/login?next=/account/notifications" />}>
           <LogIn className="size-4" />
           {isAr ? "تسجيل الدخول" : "Sign in"}
@@ -145,14 +145,14 @@ export default function AccountNotificationsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-3xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-3xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-            <Bell className="size-5 text-gold" />
+          <h1 className="flex items-center gap-2 text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
+            <Bell className="size-5 text-[var(--apple-blue)]" />
             {isAr ? "الإشعارات" : "Notifications"}
             {unread > 0 && (
-              <span className="rounded-full bg-gold/15 px-2 py-0.5 text-xs font-semibold text-gold">
+              <span className="rounded-full bg-secondary px-2 py-0.5 text-xs font-semibold text-[var(--apple-blue)]">
                 {unread}
               </span>
             )}
@@ -178,7 +178,7 @@ export default function AccountNotificationsPage() {
       <div className="mt-6">
         {loading ? (
           <div className="flex justify-center py-16">
-            <Loader2 className="size-6 animate-spin text-gold" />
+            <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
           </div>
         ) : error ? (
           <Card className="border-red-500/30 bg-red-500/5">
@@ -195,7 +195,7 @@ export default function AccountNotificationsPage() {
             </CardContent>
           </Card>
         ) : items.length === 0 ? (
-          <Card className="border-border/50 bg-card/40">
+          <Card className="border-border bg-card">
             <CardContent className="flex flex-col items-center gap-2 py-16 text-center text-sm text-muted-foreground">
               <Bell className="size-8 text-muted-foreground/40" />
               <p>{isAr ? "لا توجد إشعارات بعد." : "No notifications yet."}</p>
@@ -211,8 +211,8 @@ export default function AccountNotificationsPage() {
                   className={cn(
                     "w-full rounded-xl border p-4 text-start transition-colors",
                     item.read_at
-                      ? "border-border/50 bg-card/40 hover:bg-card"
-                      : "border-gold/30 bg-gold/5 hover:bg-gold/10"
+                      ? "border-border bg-card hover:bg-card"
+                      : "border-[var(--apple-blue)]/30 bg-[var(--apple-paper-frost)] hover:bg-secondary"
                   )}
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -220,7 +220,7 @@ export default function AccountNotificationsPage() {
                     {!item.read_at && (
                       <span
                         aria-label={isAr ? "غير مقروء" : "Unread"}
-                        className="mt-1 size-2 shrink-0 rounded-full bg-gold"
+                        className="mt-1 size-2 shrink-0 rounded-full bg-[var(--apple-blue)]"
                       />
                     )}
                   </div>

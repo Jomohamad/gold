@@ -4,12 +4,21 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* ============================================================
+   eGoldLive design system
+   Derived from DESIGN/DESIGN.md ("Apple — Style Reference"):
+   a white gallery canvas, mist feature bands, ink typography and
+   one precise blue for links and compact conversion controls.
+   No decorative gradients, no shadows on content cards.
+   ============================================================ */
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-ui);
   --font-mono: var(--font-mono-ui);
   --font-heading: var(--font-ui);
+
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -18,11 +27,13 @@
   --color-sidebar-primary: var(--sidebar-primary);
   --color-sidebar-foreground: var(--sidebar-foreground);
   --color-sidebar: var(--sidebar);
+
   --color-chart-5: var(--chart-5);
   --color-chart-4: var(--chart-4);
   --color-chart-3: var(--chart-3);
   --color-chart-2: var(--chart-2);
   --color-chart-1: var(--chart-1);
+
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -39,27 +50,63 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
-  --color-gold: #FBBF24;
-  --color-gold-light: #FDE68A;
-  --color-gold-dark: #F59E0B;
-  --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
-  --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* Reference palette */
+  --color-gallery-white: var(--apple-gallery-white);
+  --color-studio-mist: var(--apple-studio-mist);
+  --color-paper-frost: var(--apple-paper-frost);
+  --color-hairline-silver: var(--apple-hairline-silver);
+  --color-control-gray: var(--apple-control-gray);
+  --color-ink: var(--apple-ink);
+  --color-slate: var(--apple-slate);
+  --color-steel: var(--apple-steel);
+  --color-apple-blue: var(--apple-blue);
+  --color-pricing-blue: var(--apple-pricing-blue);
+  --color-launch-orange: var(--apple-launch-orange);
+
+  /* Radius scale — cards 28px, links 10px, pills 36px, buttons 9999px */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 20px;
+  --radius-xl: 28px;
+  --radius-2xl: 28px;
+  --radius-3xl: 36px;
+  --radius-4xl: 44px;
+
+  /* Type scale */
+  --text-global-nav: 12px;
+  --text-global-nav--line-height: 1;
+  --text-global-nav--letter-spacing: -0.12px;
+  --text-compact-control: 12px;
+  --text-compact-control--line-height: 1.33;
+  --text-compact-control--letter-spacing: -0.12px;
+  --text-body-small: 14px;
+  --text-body-small--line-height: 1.29;
+  --text-body-small--letter-spacing: -0.224px;
+  --text-body: 17px;
+  --text-body--line-height: 1.47;
+  --text-body--letter-spacing: -0.374px;
+  --text-feature-copy: 17px;
+  --text-feature-copy--line-height: 1.24;
+  --text-feature-copy--letter-spacing: -0.374px;
+  --text-product-nav-title: 19px;
+  --text-product-nav-title--line-height: 1.21;
+  --text-product-nav-title--letter-spacing: 0.228px;
+  --text-product-kicker: 21px;
+  --text-product-kicker--line-height: 1;
+  --text-product-kicker--letter-spacing: 0.231px;
+  --text-feature-heading: 40px;
+  --text-feature-heading--line-height: 1;
+  --text-feature-heading--letter-spacing: 0px;
+  --text-hero-display: 80px;
+  --text-hero-display--line-height: 1.05;
+  --text-hero-display--letter-spacing: -1.2px;
 }
 
 :root {
-  /* Apple-inspired pairing, both web-licensed (SIL OFL 1.1):
+  /* Typography pairing, both web-licensed (SIL OFL 1.1):
      Inter (Latin, SF Pro-like) + Noto Sans Arabic (Arabic, SF Arabic-like).
-     `next/font` self-hosts the woff2 files and exposes them as
-     --font-inter / --font-noto-arabic. Arabic glyphs are not in the Inter
-     latin subset, so they fall through to Noto Sans Arabic automatically;
-     digits and Latin words inside Arabic text keep the Latin face. Neither
-     Apple font file is bundled or redistributed. The system stack after the
-     web fonts keeps text readable if a font file fails to load. */
+     `next/font` self-hosts the woff2 files; no Apple font is bundled. */
   --font-ui: var(--font-inter), var(--font-noto-arabic), -apple-system,
     BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
     "Helvetica Neue", Arial, "Noto Sans Arabic", "Noto Naskh Arabic", sans-serif;
@@ -67,175 +114,365 @@
     "Segoe UI Mono", Menlo, Consolas, monospace;
   --font-sans: var(--font-ui);
   --font-mono: var(--font-mono-ui);
-  --background: oklch(0.99 0.005 80);
-  --foreground: oklch(0.15 0.01 80);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.15 0.01 80);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.15 0.01 80);
-  --primary: oklch(0.78 0.16 85);
-  --primary-foreground: oklch(0.15 0.02 80);
-  --secondary: oklch(0.96 0.01 80);
-  --secondary-foreground: oklch(0.25 0.02 80);
-  --muted: oklch(0.96 0.005 80);
-  --muted-foreground: oklch(0.5 0.01 80);
-  --accent: oklch(0.96 0.015 85);
-  --accent-foreground: oklch(0.25 0.02 80);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.9 0.01 80);
-  --input: oklch(0.9 0.01 80);
-  --ring: oklch(0.78 0.16 85);
-  --chart-1: oklch(0.78 0.16 85);
-  --chart-2: oklch(0.65 0.18 85);
-  --chart-3: oklch(0.55 0.15 85);
-  --chart-4: oklch(0.85 0.12 85);
-  --chart-5: oklch(0.92 0.08 85);
-  --radius: 0.625rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(0.78 0.16 85);
-  --sidebar-primary-foreground: oklch(0.985 0 0);
-  --sidebar-accent: oklch(0.96 0.015 85);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.78 0.16 85);
+
+  /* Reference palette as raw values */
+  --apple-gallery-white: #ffffff;
+  --apple-studio-mist: #f5f5f7;
+  --apple-paper-frost: #fafafc;
+  --apple-hairline-silver: #d6d6d6;
+  --apple-control-gray: #e6e6e8;
+  --apple-ink: #1d1d1f;
+  --apple-slate: #707070;
+  --apple-steel: #86868b;
+  --apple-blue: #0066cc;
+  --apple-pricing-blue: #0071e3;
+  --apple-launch-orange: #b64400;
+
+  /* Semantic surfaces */
+  --background: #ffffff;
+  --foreground: #1d1d1f;
+  --card: #ffffff;
+  --card-foreground: #1d1d1f;
+  --popover: #ffffff;
+  --popover-foreground: #1d1d1f;
+  --primary: #1d1d1f;
+  --primary-foreground: #ffffff;
+  --secondary: #f5f5f7;
+  --secondary-foreground: #1d1d1f;
+  --muted: #f5f5f7;
+  --muted-foreground: #707070;
+  --accent: #eef2f7;
+  --accent-foreground: #1d1d1f;
+  --destructive: #d70015;
+  --border: #e6e6e8;
+  --input: #d6d6d6;
+  --ring: #0071e3;
+
+  --chart-1: #0071e3;
+  --chart-2: #34c759;
+  --chart-3: #ff9500;
+  --chart-4: #af52de;
+  --chart-5: #30b0c7;
+
+  --radius: 1.25rem;
+
+  --sidebar: #f5f5f7;
+  --sidebar-foreground: #1d1d1f;
+  --sidebar-primary: #1d1d1f;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #e8e8ed;
+  --sidebar-accent-foreground: #1d1d1f;
+  --sidebar-border: #e6e6e8;
+  --sidebar-ring: #0071e3;
+
+  /* Layout rhythm from the reference */
+  --section-gap: 90px;
+  --card-padding: 28px;
+  --element-gap: 20px;
+
+  /* Motion */
+  --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur-base: 280ms;
+  --dur-slow: 520ms;
+
+  /* Elevation is expressed as hairlines, not cast shadows. */
+  --shadow-subtle: 0 0 0 1px #e6e6e8;
+  --shadow-subtle-2: 0 0 0 1px #86868b;
+  --shadow-elev-1: 0 0 0 1px rgb(0 0 0 / 0.04);
+  --shadow-elev-2: 0 0 0 1px rgb(0 0 0 / 0.06);
+  --shadow-elev-3: 0 18px 50px -24px rgb(0 0 0 / 0.28);
 }
 
 .dark {
-  --background: oklch(0.1 0.005 80);
-  --foreground: oklch(0.95 0.005 80);
-  --card: oklch(0.15 0.008 80);
-  --card-foreground: oklch(0.95 0.005 80);
-  --popover: oklch(0.15 0.008 80);
-  --popover-foreground: oklch(0.95 0.005 80);
-  --primary: oklch(0.78 0.16 85);
-  --primary-foreground: oklch(0.1 0.01 80);
-  --secondary: oklch(0.2 0.01 80);
-  --secondary-foreground: oklch(0.9 0.005 80);
-  --muted: oklch(0.2 0.008 80);
-  --muted-foreground: oklch(0.65 0.01 80);
-  --accent: oklch(0.2 0.015 85);
-  --accent-foreground: oklch(0.9 0.01 80);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(0.25 0.01 80);
-  --input: oklch(0.25 0.01 80);
-  --ring: oklch(0.78 0.16 85);
-  --chart-1: oklch(0.78 0.16 85);
-  --chart-2: oklch(0.65 0.18 85);
-  --chart-3: oklch(0.55 0.15 85);
-  --chart-4: oklch(0.85 0.12 85);
-  --chart-5: oklch(0.92 0.08 85);
-  --sidebar: oklch(0.12 0.008 80);
-  --sidebar-foreground: oklch(0.95 0.005 80);
-  --sidebar-primary: oklch(0.78 0.16 85);
-  --sidebar-primary-foreground: oklch(0.1 0.01 80);
-  --sidebar-accent: oklch(0.2 0.015 85);
-  --sidebar-accent-foreground: oklch(0.9 0.01 80);
-  --sidebar-border: oklch(0.25 0.01 80);
-  --sidebar-ring: oklch(0.78 0.16 85);
+  --apple-gallery-white: #000000;
+  --apple-studio-mist: #1d1d1f;
+  --apple-paper-frost: #161617;
+  --apple-hairline-silver: #3a3a3c;
+  --apple-control-gray: #2c2c2e;
+  --apple-ink: #f5f5f7;
+  --apple-slate: #a1a1a6;
+  --apple-steel: #86868b;
+  --apple-blue: #2997ff;
+  --apple-pricing-blue: #0a84ff;
+  --apple-launch-orange: #ff8a3d;
+
+  --background: #000000;
+  --foreground: #f5f5f7;
+  --card: #1d1d1f;
+  --card-foreground: #f5f5f7;
+  --popover: #1d1d1f;
+  --popover-foreground: #f5f5f7;
+  --primary: #f5f5f7;
+  --primary-foreground: #1d1d1f;
+  --secondary: #2c2c2e;
+  --secondary-foreground: #f5f5f7;
+  --muted: #2c2c2e;
+  --muted-foreground: #a1a1a6;
+  --accent: #2c2c2e;
+  --accent-foreground: #ffffff;
+  --destructive: #ff453a;
+  --border: #3a3a3c;
+  --input: #48484a;
+  --ring: #0a84ff;
+
+  --chart-1: #0a84ff;
+  --chart-2: #30d158;
+  --chart-3: #ff9f0a;
+  --chart-4: #bf5af2;
+  --chart-5: #40c8e0;
+
+  --sidebar: #161617;
+  --sidebar-foreground: #f5f5f7;
+  --sidebar-primary: #f5f5f7;
+  --sidebar-primary-foreground: #1d1d1f;
+  --sidebar-accent: #2c2c2e;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #3a3a3c;
+  --sidebar-ring: #0a84ff;
+
+  --shadow-subtle: 0 0 0 1px #3a3a3c;
+  --shadow-subtle-2: 0 0 0 1px #48484a;
+  --shadow-elev-1: 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-elev-2: 0 0 0 1px rgb(255 255 255 / 0.09);
+  --shadow-elev-3: 0 18px 50px -24px rgb(0 0 0 / 0.8);
 }
 
 @layer base {
   * {
-    @apply border-border outline-ring/50;
+    border-color: var(--border);
   }
-  body {
-    @apply bg-background text-foreground;
-  }
+
   html {
-    @apply font-sans scroll-smooth;
+    font-family: var(--font-ui);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    background-color: var(--background);
+    color: var(--foreground);
+    font-size: 17px;
+    line-height: 1.47;
+    letter-spacing: -0.374px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-ui);
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    color: var(--foreground);
+  }
+
+  /* Arabic is a connected script: never apply negative Latin tracking. */
+  [dir="rtl"] body,
+  [dir="rtl"] h1,
+  [dir="rtl"] h2,
+  [dir="rtl"] h3,
+  [dir="rtl"] h4,
+  [dir="rtl"] h5,
+  [dir="rtl"] h6,
+  [dir="rtl"] p,
+  [dir="rtl"] a,
+  [dir="rtl"] span,
+  [dir="rtl"] li,
+  [dir="rtl"] button,
+  [dir="rtl"] input,
+  [dir="rtl"] textarea,
+  [dir="rtl"] select,
+  [dir="rtl"] label,
+  [dir="rtl"] td,
+  [dir="rtl"] th {
+    letter-spacing: normal;
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--apple-pricing-blue) 22%, transparent);
+    color: var(--foreground);
+  }
+
+  /* Visible keyboard focus everywhere, including custom controls. */
+  :focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--apple-steel);
   }
 }
 
-/* ============================================
-   Liquid Glass surfaces
-   Restrained, gold-tinted glass on deep black.
-   Never a generic blue/purple panel: the tint
-   comes from the existing card + gold tokens.
-   ============================================ */
-:root {
-  --glass-blur: 18px;
-  --glass-saturate: 180%;
-  --glass-bg: color-mix(in oklch, var(--card) 62%, transparent);
-  --glass-border: color-mix(in oklch, var(--border) 52%, transparent);
-  --glass-highlight: color-mix(in oklch, white 8%, transparent);
+/* ---------- Reference typography helpers ---------- */
+@layer utilities {
+  .type-hero {
+    font-size: clamp(2.5rem, 7vw, 5rem);
+    line-height: 1.05;
+    letter-spacing: -1.2px;
+    font-weight: 600;
+  }
+
+  .type-display {
+    font-size: clamp(1.75rem, 4vw, 3rem);
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+    font-weight: 600;
+  }
+
+  .type-feature {
+    font-size: clamp(1.5rem, 3vw, 2.5rem);
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    font-weight: 600;
+  }
+
+  .type-title {
+    font-size: 1.5rem;
+    line-height: 1.17;
+    letter-spacing: -0.02em;
+    font-weight: 600;
+  }
+
+  .type-kicker {
+    font-size: 0.75rem;
+    line-height: 1;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+    text-transform: uppercase;
+    color: var(--apple-slate);
+  }
+
+  .type-body {
+    font-size: 1rem;
+    line-height: 1.47;
+    letter-spacing: -0.02em;
+  }
+
+  .type-body-small {
+    font-size: 0.875rem;
+    line-height: 1.29;
+    letter-spacing: -0.014em;
+  }
+
+  .type-nav {
+    font-size: 0.75rem;
+    line-height: 1;
+    letter-spacing: -0.01em;
+  }
+
+  [dir="rtl"] .type-hero,
+  [dir="rtl"] .type-display,
+  [dir="rtl"] .type-feature,
+  [dir="rtl"] .type-title,
+  [dir="rtl"] .type-kicker,
+  [dir="rtl"] .type-body,
+  [dir="rtl"] .type-body-small,
+  [dir="rtl"] .type-nav {
+    letter-spacing: normal;
+  }
+
+  /* Airy page container used by public pages. */
+  .apple-container {
+    width: 100%;
+    max-width: 80rem;
+    margin-inline: auto;
+    padding-inline: 1rem;
+  }
+
+  @media (min-width: 640px) {
+    .apple-container {
+      padding-inline: 1.5rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .apple-container {
+      padding-inline: 2rem;
+    }
+  }
+
+  /* Flat white content surface with a 28px corner and hairline edge. */
+  .apple-surface {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 28px;
+    box-shadow: none;
+  }
+
+  /* Studio Mist band used to separate storytelling sections. */
+  .apple-band {
+    background: var(--apple-studio-mist);
+  }
+
+  .apple-footer {
+    background: var(--apple-studio-mist);
+    border-top: 1px solid var(--border);
+  }
+
+  /* Small, precise link-blue text action. */
+  .apple-link {
+    color: var(--apple-blue);
+    transition: color var(--dur-fast) var(--ease-premium);
+  }
+
+  .apple-link:hover {
+    color: color-mix(in srgb, var(--apple-blue) 80%, black);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* Bare launch annotation from the reference. */
+  .apple-launch-label {
+    color: var(--apple-launch-orange);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 16px;
+    letter-spacing: -0.12px;
+    background: none;
+    border: 0;
+    padding: 0;
+  }
 }
 
-.dark {
-  --glass-blur: 22px;
-  --glass-saturate: 200%;
-  --glass-bg: color-mix(in oklch, var(--card) 38%, transparent);
-  --glass-border: color-mix(in oklch, var(--border) 34%, transparent);
-  --glass-highlight: color-mix(in oklch, white 5%, transparent);
-}
+/* ---------- Compatibility utilities ----------
+   The old build used glass/aurora/gold-gradient surfaces. They are
+   redefined here as flat reference surfaces so every remaining screen
+   inherits the new language instead of mixing themes. */
 
 .glass {
-  background: var(--glass-bg);
-  backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(var(--glass-saturate));
-  border-color: var(--glass-border);
+  background: var(--card);
+  border-color: var(--border);
 }
 
-/* Denser surface for menus and dialogs that sit over busy content. */
 .glass-strong {
-  background: color-mix(in oklch, var(--card) 82%, transparent);
-  backdrop-filter: blur(28px) saturate(210%);
-  -webkit-backdrop-filter: blur(28px) saturate(210%);
-  border-color: var(--glass-border);
-  box-shadow:
-    0 1px 0 0 var(--glass-highlight) inset,
-    0 24px 60px -24px oklch(0 0 0 / 0.55);
+  background: var(--popover);
+  border: 1px solid var(--border);
+  box-shadow: none;
 }
 
-.dark .glass-strong {
-  background: color-mix(in oklch, var(--card) 72%, transparent);
-}
-
-/* Full-width command-bar surface used by the search overlay. */
 .glass-command {
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in oklch, white 4%, transparent),
-      transparent 42%
-    ),
-    color-mix(in oklch, var(--card) 88%, transparent);
-  backdrop-filter: blur(34px) saturate(220%);
-  -webkit-backdrop-filter: blur(34px) saturate(220%);
-  border-color: var(--glass-border);
+  background: var(--popover);
+  border: 1px solid var(--border);
 }
 
-.dark .glass-command {
-  background:
-    linear-gradient(
-      180deg,
-      color-mix(in oklch, white 5%, transparent),
-      transparent 42%
-    ),
-    color-mix(in oklch, var(--card) 80%, transparent);
-}
-
-/* Browsers without backdrop-filter get an opaque, fully readable surface
-   instead of unreadable transparent text. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .glass,
   .glass-strong,
   .glass-command {
     background: var(--card);
-    box-shadow: var(--shadow-elev-2, 0 8px 20px -8px oklch(0 0 0 / 0.22));
   }
 }
 
 .animated-gradient {
-  background: linear-gradient(
-    -45deg,
-    oklch(0.1 0.005 80),
-    oklch(0.15 0.015 85),
-    oklch(0.1 0.01 90),
-    oklch(0.12 0.008 80)
-  );
-  background-size: 400% 400%;
-  animation: gradient-shift 15s ease infinite;
+  background: var(--apple-studio-mist);
+  animation: none;
 }
 
 .shimmer {
@@ -244,20 +481,21 @@
 }
 
 .shimmer::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    color-mix(in oklch, var(--color-gold) 8%, transparent) 50%,
-    transparent 100%
-  );
-  animation: shimmer 2s ease-in-out infinite;
+  content: none;
 }
 
 .pulse-glow {
-  animation: pulse-glow 2s ease-in-out infinite;
+  animation: apple-pulse 2.4s ease-in-out infinite;
+}
+
+@keyframes apple-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
 }
 
 .custom-scrollbar::-webkit-scrollbar {
@@ -270,66 +508,50 @@
 }
 
 .custom-scrollbar::-webkit-scrollbar-thumb {
-  background: color-mix(in oklch, var(--color-gold) 30%, transparent);
+  background: var(--apple-hairline-silver);
   border-radius: 9999px;
 }
 
-.custom-scrollbar::-webkit-scrollbar-thumb:hover {
-  background: color-mix(in oklch, var(--color-gold) 50%, transparent);
+/* Gradient headline text is retired: headlines are plain Ink. */
+.text-gradient-gold {
+  background: none;
+  color: var(--foreground);
+  -webkit-text-fill-color: currentColor;
 }
 
-/* Global scrollbar hiding (site-wide, incl. nested containers):
-   hides the visual scrollbar in WebKit/Blink and Firefox while keeping
-   scrolling fully functional (wheel, touch, keyboard, drag handles). */
-* {
-  scrollbar-width: none;
+/* Flat elevated surface (hairline edge, no cast shadow). */
+.surface-premium {
+  position: relative;
+  background: var(--card);
+  border: 1px solid var(--border);
+  box-shadow: none;
 }
 
-*::-webkit-scrollbar {
+.surface-premium::before {
+  content: none;
+}
+
+.elevate {
+  transition: border-color var(--dur-base) var(--ease-premium),
+    background-color var(--dur-base) var(--ease-premium);
+}
+
+@media (hover: hover) {
+  .elevate:hover {
+    transform: none;
+    box-shadow: none;
+    border-color: var(--apple-steel);
+  }
+
+  .elevate-gold:hover {
+    border-color: var(--apple-steel);
+    box-shadow: none;
+  }
+}
+
+/* The old fixed aurora backdrop is removed in favour of Gallery White. */
+.aurora-bg {
   display: none;
-}
-
-@keyframes shimmer {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(100%);
-  }
-}
-
-@keyframes float {
-  0%,
-  100% {
-    transform: translateY(0px);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-@keyframes pulse-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 5px color-mix(in oklch, var(--color-gold) 20%, transparent),
-      0 0 10px color-mix(in oklch, var(--color-gold) 10%, transparent);
-  }
-  50% {
-    box-shadow: 0 0 15px color-mix(in oklch, var(--color-gold) 40%, transparent),
-      0 0 30px color-mix(in oklch, var(--color-gold) 20%, transparent);
-  }
-}
-
-@keyframes gradient-shift {
-  0% {
-    background-position: 0% 50%;
-  }
-  50% {
-    background-position: 100% 50%;
-  }
-  100% {
-    background-position: 0% 50%;
-  }
 }
 
 @keyframes ticker-scroll {
@@ -341,20 +563,35 @@
   }
 }
 
-/* The track always holds exactly two identical groups and translates by 50%
-   of its own width, so the loop has no seam regardless of language direction.
-   It never pauses on hover and the direction is forced LTR for the track only;
-   each item keeps its own `dir` so Arabic text still reads right-to-left. */
+/* Exactly two identical groups translate by 50% of the track,
+   so the loop is seamless in either direction. */
 .ticker-scroll {
   animation: ticker-scroll 30s linear infinite;
   direction: ltr;
   will-change: transform;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .ticker-scroll {
-    animation: none !important;
-    transform: none !important;
+@keyframes maintenance-breathe {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.6;
+  }
+}
+
+.maintenance-countdown {
+  animation: maintenance-breathe 3s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
   }
 }
 
@@ -367,118 +604,6 @@
   display: none;
 }
 
-@keyframes maintenance-breathe {
-  0%,
-  100% {
-    opacity: 1;
-  }
-  50% {
-    opacity: 0.75;
-  }
-}
-
-.maintenance-countdown {
-  animation: maintenance-breathe 3s ease-in-out infinite;
-}
-
-/* ============================================
-   Premium design system (shared across the
-   public site and the admin panel).
-   Tokens + utilities consumed by the motion
-   and surface primitives in src/components.
-   ============================================ */
-:root {
-  --ease-premium: cubic-bezier(0.22, 1, 0.36, 1);
-  --dur-fast: 160ms;
-  --dur-base: 280ms;
-  --dur-slow: 520ms;
-  --shadow-elev-1: 0 1px 2px oklch(0 0 0 / 0.05), 0 1px 3px oklch(0 0 0 / 0.07);
-  --shadow-elev-2: 0 8px 20px -8px oklch(0 0 0 / 0.22), 0 2px 6px -2px oklch(0 0 0 / 0.14);
-  --shadow-elev-3: 0 22px 48px -20px oklch(0 0 0 / 0.34), 0 8px 20px -10px oklch(0 0 0 / 0.22);
-  --shadow-gold: 0 12px 34px -14px color-mix(in oklch, var(--color-gold) 55%, transparent);
-}
-
-/* Gold gradient headline text. */
-.text-gradient-gold {
-  background: linear-gradient(100deg, var(--color-gold-light), var(--color-gold), var(--color-gold-dark));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  -webkit-text-fill-color: transparent;
-}
-
-/* Elevated card surface with a hairline gradient edge. */
-.surface-premium {
-  position: relative;
-  background: linear-gradient(
-    180deg,
-    color-mix(in oklch, var(--card) 94%, transparent),
-    color-mix(in oklch, var(--card) 80%, transparent)
-  );
-  border: 1px solid color-mix(in oklch, var(--border) 70%, transparent);
-  box-shadow: var(--shadow-elev-1);
-}
-
-.dark .surface-premium {
-  background: linear-gradient(180deg, oklch(0.17 0.008 80 / 0.92), oklch(0.13 0.006 80 / 0.86));
-}
-
-.surface-premium::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  padding: 1px;
-  background: linear-gradient(
-    140deg,
-    color-mix(in oklch, var(--color-gold) 32%, transparent),
-    transparent 38%,
-    transparent 62%,
-    color-mix(in oklch, var(--color-gold) 14%, transparent)
-  );
-  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
-  -webkit-mask-composite: xor;
-  mask-composite: exclude;
-  pointer-events: none;
-  opacity: 0.7;
-}
-
-/* Subtle hover lift for interactive cards. */
-.elevate {
-  transition: transform var(--dur-base) var(--ease-premium),
-    box-shadow var(--dur-base) var(--ease-premium),
-    border-color var(--dur-base) var(--ease-premium);
-  will-change: transform;
-}
-
-@media (hover: hover) {
-  .elevate:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--shadow-elev-2);
-  }
-  .elevate-gold:hover {
-    border-color: color-mix(in oklch, var(--color-gold) 45%, transparent);
-    box-shadow: var(--shadow-gold);
-  }
-}
-
-/* Fixed ambient backdrop for the public site. */
-.aurora-bg {
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(60rem 60rem at 110% -10%, color-mix(in oklch, var(--color-gold) 9%, transparent), transparent 60%),
-    radial-gradient(50rem 50rem at -10% 8%, color-mix(in oklch, oklch(0.6 0.12 250) 10%, transparent), transparent 60%);
-}
-
-.dark .aurora-bg {
-  background:
-    radial-gradient(60rem 60rem at 110% -10%, color-mix(in oklch, var(--color-gold) 13%, transparent), transparent 60%),
-    radial-gradient(50rem 50rem at -10% 8%, color-mix(in oklch, oklch(0.55 0.14 260) 15%, transparent), transparent 60%);
-}
-
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -488,51 +613,38 @@
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
+
+  .ticker-scroll,
+  .maintenance-countdown,
+  .pulse-glow {
+    animation: none !important;
+    transform: none !important;
+  }
+
   .elevate:hover {
     transform: none;
   }
 }
 
-
-/* ============================================
-   Hide scrollbars everywhere, keep scrolling.
-   Deliberately placed LAST so it wins over any
-   earlier scrollbar rules (incl. .custom-scrollbar).
-   ============================================ */
+/* Scrollbars stay functional but visually quiet. */
 html,
 body {
-  scrollbar-width: none;        /* Firefox */
-  -ms-overflow-style: none;     /* legacy Edge/IE */
+  scrollbar-width: none;
+  -ms-overflow-style: none;
 }
 
 * {
-  scrollbar-width: none;        /* Firefox (nested containers) */
+  scrollbar-width: none;
   -ms-overflow-style: none;
 }
 
 *::-webkit-scrollbar,
 html::-webkit-scrollbar,
 body::-webkit-scrollbar,
-.custom-scrollbar::-webkit-scrollbar,
-.custom-scrollbar *::-webkit-scrollbar {
+.custom-scrollbar::-webkit-scrollbar {
   display: none;
   width: 0;
   height: 0;
   background: transparent;
   -webkit-appearance: none;
-}
-
-*::-webkit-scrollbar-thumb,
-*::-webkit-scrollbar-track,
-*::-webkit-scrollbar-corner,
-.custom-scrollbar::-webkit-scrollbar-thumb,
-.custom-scrollbar::-webkit-scrollbar-track {
-  display: none;
-  background: transparent;
-}
-
-@supports (-moz-appearance: none) {
-  * {
-    scrollbar-width: none;
-  }
 }

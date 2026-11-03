@@ -1259,7 +1259,7 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   site_keywords:
     "Ø£Ø³Ø¹Ø§Ø± Ø§Ù„Ø°Ù‡Ø¨, Ø§Ù„Ø°Ù‡Ø¨ ÙÙŠ Ù…ØµØ±, Ø³Ø¹Ø± Ø§Ù„Ø°Ù‡Ø¨, Ø¬Ø±Ø§Ù… Ø§Ù„Ø°Ù‡Ø¨, Ø¹ÙŠØ§Ø± 21, Ø¹ÙŠØ§Ø± 24, Ø§Ù„Ø¬Ù†ÙŠÙ‡ Ø§Ù„Ø°Ù‡Ø¨, Ø­Ø§Ø³Ø¨Ø© Ø§Ù„Ø°Ù‡Ø¨",
   default_language: "ar",
-  default_theme: "dark",
+  default_theme: "light",
   maintenance_mode: "0",
   maintenance_message: "Ø§Ù„Ù…ÙˆÙ‚Ø¹ Ù‚ÙŠØ¯ Ø§Ù„ØµÙŠØ§Ù†Ø© Ø­Ø§Ù„ÙŠØ§Ù‹. ÙŠØ±Ø¬Ù‰ Ø§Ù„Ù…Ø­Ø§ÙˆÙ„Ø© Ù…Ø±Ø© Ø£Ø®Ø±Ù‰ Ù„Ø§Ø­Ù‚Ø§Ù‹.",
   robots_noindex: "0",

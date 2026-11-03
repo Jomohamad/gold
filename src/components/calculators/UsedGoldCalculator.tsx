@@ -70,8 +70,8 @@ export default function UsedGoldCalculator({
                 }}
                 className={`flex-1 rounded-lg border px-2 py-1.5 text-xs font-medium transition-all ${
                   karatValue === k.karat
-                    ? "border-gold/60 bg-gold/15 text-gold"
-                    : "border-border/50 bg-transparent text-muted-foreground hover:text-foreground"
+                    ? "border-[var(--apple-blue)]/60 bg-secondary text-[var(--apple-blue)]"
+                    : "border-border bg-transparent text-muted-foreground hover:text-foreground"
                 }`}
               >
                 {k.karat}
@@ -105,7 +105,7 @@ export default function UsedGoldCalculator({
         </div>
       </div>
 
-      <div className="space-y-3 rounded-xl border border-border/50 bg-muted/30 p-4">
+      <div className="space-y-3 rounded-xl border border-border bg-muted/30 p-4">
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">{t("used.totalBuy")}</span>
           <span className="text-foreground">
@@ -126,7 +126,7 @@ export default function UsedGoldCalculator({
             {t("common.currency")}
           </span>
         </div>
-        <div className="border-t border-border/50" />
+        <div className="border-t border-border" />
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-foreground">
             {t("used.profitLoss")}
@@ -138,7 +138,7 @@ export default function UsedGoldCalculator({
                 initial={{ opacity: 0, scale: 0.8 }}
                 animate={{ opacity: 1, scale: 1 }}
                 exit={{ opacity: 0, scale: 0.8 }}
-                className={`flex items-center gap-1 font-mono text-lg font-bold ${
+                className={`flex items-center gap-1 font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] ${
                   result.profit >= 0 ? "text-emerald-400" : "text-red-400"
                 }`}
               >

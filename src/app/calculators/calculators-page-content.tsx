@@ -85,9 +85,9 @@ export default function CalculatorsPageContent({
 
   if (!pricesAvailable) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <CalculatorHeader />
-        <Card className="glass">
+        <Card className="bg-card">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <p className="text-muted-foreground">{t("calc.noPrices")}</p>
           </CardContent>
@@ -98,9 +98,9 @@ export default function CalculatorsPageContent({
 
   if (enabledDefs.length === 0) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
         <CalculatorHeader />
-        <Card className="glass">
+        <Card className="bg-card">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <Settings2 className="mb-3 size-8 text-muted-foreground/40" />
             <p className="text-muted-foreground">{t("calc.allHidden")}</p>
@@ -111,7 +111,7 @@ export default function CalculatorsPageContent({
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <CalculatorHeader />
       <Tabs
         defaultValue={enabledDefs[0].slug}
@@ -125,7 +125,7 @@ export default function CalculatorsPageContent({
           });
         }}
       >
-        <TabsList className="glass mb-6 max-w-full w-full justify-start overflow-x-auto overscroll-x-contain">
+        <TabsList className="bg-card mb-6 max-w-full w-full justify-start overflow-x-auto overscroll-x-contain">
           {enabledDefs.map((def) => (
             <TabsTrigger key={def.slug} value={def.slug}>
               {t(def.tabKey)}
@@ -135,7 +135,7 @@ export default function CalculatorsPageContent({
 
         {enabledDefs.map((def) => (
           <TabsContent key={def.slug} value={def.slug}>
-            <Card className="glass">
+            <Card className="bg-card">
               <CardHeader>
                 <CardTitle>{t(def.titleKey)}</CardTitle>
               </CardHeader>
@@ -155,11 +155,11 @@ function CalculatorHeader() {
   const { t } = useLanguage();
   return (
     <div className="mb-8 flex items-center gap-3">
-      <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-        <Calculator className="size-5 text-gold" />
+      <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+        <Calculator className="size-5 text-[var(--apple-blue)]" />
       </div>
       <div>
-        <h1 className="text-2xl font-bold text-foreground">{t("calc.pageTitle")}</h1>
+        <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{t("calc.pageTitle")}</h1>
         <p className="text-sm text-muted-foreground">
           {t("calc.pageSubtitle")}
         </p>

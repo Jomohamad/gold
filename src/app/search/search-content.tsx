@@ -135,13 +135,13 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
     isAr ? item.subtitle_ar || item.subtitle_en : item.subtitle_en || item.subtitle_ar;
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-          <Search className="size-5 text-gold" />
+        <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+          <Search className="size-5 text-[var(--apple-blue)]" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">
+          <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
             {isAr ? "البحث في الموقع" : "Search the site"}
           </h1>
           <p className="text-sm text-muted-foreground">
@@ -184,7 +184,7 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
               key={term}
               type="button"
               onClick={() => setQuery(term)}
-              className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground hover:border-gold/40 hover:text-gold"
+              className="rounded-full border border-border px-2.5 py-1 text-xs text-muted-foreground hover:border-[var(--apple-blue)]/40 hover:text-[var(--apple-blue)]"
             >
               {term}
             </button>
@@ -206,7 +206,7 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
 
       <div className="mt-6">
         {query.trim().length < 2 ? (
-          <Card className="border-border/50 bg-card/40">
+          <Card className="border-border bg-card">
             <CardContent className="flex flex-col items-center gap-2 py-16 text-center text-sm text-muted-foreground">
               <Search className="size-8 text-muted-foreground/40" />
               <p>{isAr ? "اكتب حرفين على الأقل لبدء البحث." : "Type at least two characters to search."}</p>
@@ -214,7 +214,7 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
           </Card>
         ) : loading ? (
           <div className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
-            <Loader2 className="size-5 animate-spin text-gold" />
+            <Loader2 className="size-5 animate-spin text-[var(--apple-blue)]" />
             {isAr ? "جاري البحث..." : "Searching..."}
           </div>
         ) : error ? (
@@ -228,7 +228,7 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
             </CardContent>
           </Card>
         ) : total === 0 ? (
-          <Card className="border-border/50 bg-card/40">
+          <Card className="border-border bg-card">
             <CardContent className="flex flex-col items-center gap-2 py-16 text-center text-sm text-muted-foreground">
               <Search className="size-8 text-muted-foreground/40" />
               <p>{isAr ? "لا توجد نتائج مطابقة." : "No matching results."}</p>
@@ -245,7 +245,7 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
             {groups.map((group) => (
               <section key={group.type}>
                 <h2 className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                  {group.type === "pinned" && <Pin className="size-3 text-gold" />}
+                  {group.type === "pinned" && <Pin className="size-3 text-[var(--apple-blue)]" />}
                   {isAr ? group.label_ar : group.label_en}
                 </h2>
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -254,8 +254,8 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
                       key={item.id}
                       href={item.href}
                       className={cn(
-                        "flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border/60 bg-card/50 p-3 transition-colors",
-                        "hover:border-gold/40 hover:bg-card"
+                        "flex min-w-0 items-center justify-between gap-3 rounded-xl border border-border bg-card p-3 transition-colors",
+                        "hover:border-[var(--apple-blue)]/40 hover:bg-card"
                       )}
                     >
                       <span className="min-w-0 flex-1">
@@ -266,7 +266,7 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
                       </span>
                       <span className="flex shrink-0 items-center gap-2">
                         {item.meta && (
-                          <span className="font-mono text-[11px] text-gold" dir="ltr">
+                          <span className="font-mono text-[11px] text-[var(--apple-blue)]" dir="ltr">
                             {item.meta}
                           </span>
                         )}

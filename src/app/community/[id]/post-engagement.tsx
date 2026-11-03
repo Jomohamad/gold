@@ -213,7 +213,7 @@ export function PostEngagement({ postId }: { postId: number }) {
     <div
       key={comment.id}
       className={
-        "rounded-xl border border-border/40 bg-card/40 p-4 " + (isReply ? "ms-4 border-s-2 border-s-gold/40" : "")
+        "rounded-xl border border-border bg-card p-4 " + (isReply ? "ms-4 border-s-2 border-s-gold/40" : "")
       }
     >
       <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
@@ -256,7 +256,7 @@ export function PostEngagement({ postId }: { postId: number }) {
                 setReplyTo(comment);
                 setDraft(`@${comment.author_name} `);
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-gold"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-[var(--apple-blue)]"
             >
               <Reply className="size-3" />
               {lang === "ar" ? "رد" : "Reply"}
@@ -269,7 +269,7 @@ export function PostEngagement({ postId }: { postId: number }) {
                 setEditing(comment);
                 setEditDraft(comment.content);
               }}
-              className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-gold"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground hover:text-[var(--apple-blue)]"
             >
               <Pencil className="size-3" />
               {lang === "ar" ? "تعديل" : "Edit"}
@@ -325,15 +325,15 @@ export function PostEngagement({ postId }: { postId: number }) {
       </div>
 
       {!user && (
-        <p className="rounded-xl border border-border/40 bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
+        <p className="rounded-xl border border-border bg-muted/30 px-4 py-3 text-sm text-muted-foreground">
           {lang === "ar"
             ? "يمكنك قراءة المنشور والتعليقات بدون تسجيل. للإعجاب أو التعليق، "
             : "You can read the post and the comments without an account. To like or comment, "}
-          <Link href={`/login?next=/community/${postId}`} className="font-medium text-gold hover:underline">
+          <Link href={`/login?next=/community/${postId}`} className="font-medium text-[var(--apple-blue)] hover:underline">
             {lang === "ar" ? "سجّل الدخول" : "sign in"}
           </Link>{" "}
           {lang === "ar" ? "أو" : "or"}{" "}
-          <Link href={`/register?next=/community/${postId}`} className="font-medium text-gold hover:underline">
+          <Link href={`/register?next=/community/${postId}`} className="font-medium text-[var(--apple-blue)] hover:underline">
             {lang === "ar" ? "أنشئ حسابًا" : "create an account"}
           </Link>
           .
@@ -349,7 +349,7 @@ export function PostEngagement({ postId }: { postId: number }) {
       {user && (
         <form onSubmit={submitComment} className="flex flex-col gap-2">
           {replyTo && (
-            <div className="flex items-center justify-between rounded-lg border border-gold/30 bg-gold/5 px-3 py-2 text-xs text-muted-foreground">
+            <div className="flex items-center justify-between rounded-lg border border-[var(--apple-blue)]/30 bg-[var(--apple-paper-frost)] px-3 py-2 text-xs text-muted-foreground">
               <span>
                 {lang === "ar" ? "الرد على" : "Replying to"} {replyTo.author_name}
               </span>
@@ -380,10 +380,10 @@ export function PostEngagement({ postId }: { postId: number }) {
       <div className="flex flex-col gap-3">
         {loading ? (
           <div className="flex justify-center py-6">
-            <Loader2 className="size-5 animate-spin text-gold" />
+            <Loader2 className="size-5 animate-spin text-[var(--apple-blue)]" />
           </div>
         ) : topLevel.length === 0 ? (
-          <p className="rounded-xl border border-border/40 bg-card/40 px-4 py-6 text-center text-sm text-muted-foreground">
+          <p className="rounded-xl border border-border bg-card px-4 py-6 text-center text-sm text-muted-foreground">
             {lang === "ar" ? "لا توجد تعليقات بعد" : "No comments yet"}
           </p>
         ) : (

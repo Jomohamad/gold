@@ -3,7 +3,6 @@
 import Link from "next/link"
 import { motion } from "framer-motion"
 import { Globe, Calculator, BarChart3, Scale, History, ArrowRight, ArrowLeft } from "lucide-react"
-import { Card, CardContent } from "@/components/ui/card"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { useLanguage } from "@/contexts/language-context"
 import { CURRENCIES } from "@/types"
@@ -26,79 +25,84 @@ export function HomeQuickTools() {
       viewport={{ once: true }}
       transition={{ duration: 0.5 }}
       aria-labelledby="home-tools-heading"
+      className="space-y-6"
     >
-      <Card className="surface-premium elevate overflow-hidden">
-        <CardContent className="p-6 sm:p-8">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <SectionHeading
-              id="home-tools-heading"
-              title={t("home.toolsTitle")}
-              subtitle={t("home.toolsSubtitle")}
-            />
-          </div>
+      <SectionHeading
+        id="home-tools-heading"
+        title={t("home.toolsTitle")}
+        subtitle={t("home.toolsSubtitle")}
+      />
 
-          <div className="mt-6 grid gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-border/50 p-4">
-              <div className="mb-3 flex items-center gap-2">
-                <Globe className="size-4 text-gold" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-foreground">{t("home.toolsCurrencies")}</h3>
-              </div>
-              <ul className="space-y-1.5">
-                {CURRENCIES.map((c) => (
-                  <li key={c.code}>
-                    <Link
-                      href={`/currency/${c.code}`}
-                      className="flex items-center justify-between rounded-lg px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
-                    >
-                      <span className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-semibold text-gold">{c.code}</span>
-                        <span>{lang === "ar" ? c.name_ar : c.name_en}</span>
-                      </span>
-                      <span className="text-xs">
-                        {isRtl ? <ArrowLeft aria-hidden className="size-3 opacity-60" /> : <ArrowRight aria-hidden className="size-3 opacity-60" />}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
+      <div className="grid gap-4 sm:grid-cols-2">
+        <div className="rounded-[28px] border border-border bg-card p-7">
+          <div className="mb-5 flex items-center gap-2.5">
+            <div className="flex size-9 items-center justify-center rounded-full bg-secondary">
+              <Globe className="size-4 text-foreground" aria-hidden="true" />
             </div>
-
-            <div className="rounded-xl border border-border/50 p-4">
-              <div className="mb-3 flex items-center gap-2">
-                <Calculator className="size-4 text-gold" aria-hidden="true" />
-                <h3 className="text-sm font-semibold text-foreground">{t("home.toolsTitle")}</h3>
-              </div>
-              <ul className="space-y-1.5">
-                {tools.map((tool) => (
-                  <li key={tool.href}>
-                    <Link
-                      href={tool.href}
-                      className="flex items-center justify-between rounded-lg px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-foreground"
-                    >
-                      <span className="flex items-center gap-2">
-                        <tool.icon className="size-3.5 text-gold/80" aria-hidden="true" />
-                        <span>{tool.label}</span>
-                      </span>
-                      <span className="text-xs">
-                        {isRtl ? <ArrowLeft aria-hidden className="size-3 opacity-60" /> : <ArrowRight aria-hidden className="size-3 opacity-60" />}
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-              <div className="mt-4 border-t border-border/50 pt-3 text-sm">
+            <h3 className="text-[17px] font-semibold tracking-[-0.02em] text-foreground">
+              {t("home.toolsCurrencies")}
+            </h3>
+          </div>
+          <ul className="space-y-1">
+            {CURRENCIES.map((c) => (
+              <li key={c.code}>
                 <Link
-                  href="/currency"
-                  className="inline-flex items-center gap-1 font-medium text-gold hover:underline"
+                  href={`/currency/${c.code}`}
+                  className="flex items-center justify-between rounded-[10px] px-2.5 py-2 text-[14px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                 >
-                  {t("home.toolsCurrencies")}
-                  <span aria-hidden>{isRtl ? "←" : "→"}</span>
+                  <span className="flex items-center gap-2.5">
+                    <span className="font-mono text-[11px] font-semibold text-[var(--apple-blue)]">
+                      {c.code}
+                    </span>
+                    <span>{lang === "ar" ? c.name_ar : c.name_en}</span>
+                  </span>
+                  <span aria-hidden className="text-muted-foreground/60">
+                    {isRtl ? <ArrowLeft className="size-3" /> : <ArrowRight className="size-3" />}
+                  </span>
                 </Link>
-              </div>
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <div className="rounded-[28px] border border-border bg-card p-7">
+          <div className="mb-5 flex items-center gap-2.5">
+            <div className="flex size-9 items-center justify-center rounded-full bg-secondary">
+              <Calculator className="size-4 text-foreground" aria-hidden="true" />
             </div>
+            <h3 className="text-[17px] font-semibold tracking-[-0.02em] text-foreground">
+              {t("home.toolsTitle")}
+            </h3>
           </div>
-        </CardContent>
-      </Card>
+          <ul className="space-y-1">
+            {tools.map((tool) => (
+              <li key={tool.href}>
+                <Link
+                  href={tool.href}
+                  className="flex items-center justify-between rounded-[10px] px-2.5 py-2 text-[14px] text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <tool.icon className="size-3.5 text-foreground/60" aria-hidden="true" />
+                    <span>{tool.label}</span>
+                  </span>
+                  <span aria-hidden className="text-muted-foreground/60">
+                    {isRtl ? <ArrowLeft className="size-3" /> : <ArrowRight className="size-3" />}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-5 border-t border-border pt-4">
+            <Link
+              href="/currency"
+              className="apple-link inline-flex items-center gap-1 text-[13px] font-medium"
+            >
+              {t("home.toolsCurrencies")}
+              <span aria-hidden>{isRtl ? "←" : "→"}</span>
+            </Link>
+          </div>
+        </div>
+      </div>
     </motion.section>
   )
 }

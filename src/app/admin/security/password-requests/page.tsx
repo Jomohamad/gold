@@ -41,11 +41,11 @@ export default function AdminPasswordRequestsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-[#FBBF24]/10">
-            <Inbox className="size-5 text-[#FBBF24]" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <Inbox className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">
+            <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
               {lang === "ar" ? "طلبات تغيير كلمة المرور" : "Password change requests"}
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -62,7 +62,7 @@ export default function AdminPasswordRequestsPage() {
             variant={showHistory ? "default" : "outline"}
             className={cn(
               "h-8 text-xs",
-              showHistory && "bg-[#FBBF24] text-black hover:bg-[#F59E0B]"
+              showHistory && "bg-[var(--apple-pricing-blue)] text-white hover:bg-[#34c759]"
             )}
             onClick={() => setShowHistory((v) => !v)}
           >
@@ -82,17 +82,17 @@ export default function AdminPasswordRequestsPage() {
       </div>
 
       {isError ? (
-        <Card className="glass border-destructive/40">
+        <Card className="bg-card border-destructive/40">
           <CardContent className="py-8 text-center text-sm text-destructive">
             {lang === "ar" ? "تعذر تحميل الطلبات." : "Failed to load requests."}
           </CardContent>
         </Card>
       ) : isLoading ? (
         <div className="flex min-h-[40vh] items-center justify-center">
-          <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[#FBBF24]" />
+          <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[var(--apple-pricing-blue)]" />
         </div>
       ) : requests.length === 0 ? (
-        <Card className="glass border-border/50">
+        <Card className="bg-card border-border">
           <CardContent className="py-12 text-center">
             <Inbox className="mx-auto mb-3 size-8 text-muted-foreground/50" />
             <p className="text-sm text-muted-foreground">
@@ -110,7 +110,7 @@ export default function AdminPasswordRequestsPage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
             >
-              <Card className="glass border-border/50">
+              <Card className="bg-card border-border">
                 <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
                   <div className="min-w-0 space-y-1">
                     <p className="truncate text-sm font-medium text-foreground">
@@ -121,7 +121,7 @@ export default function AdminPasswordRequestsPage() {
                         "inline-block rounded-full px-2 py-0.5 text-[11px] font-medium",
                         request.target_type === "moderator"
                           ? "bg-sky-500/10 text-sky-600 dark:text-sky-400"
-                          : "bg-[#FBBF24]/10 text-amber-600 dark:text-amber-400"
+                          : "bg-secondary text-amber-600 dark:text-amber-400"
                       )}
                     >
                       {request.target_type === "moderator"

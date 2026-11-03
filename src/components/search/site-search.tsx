@@ -295,7 +295,7 @@ export function SiteSearch() {
         aria-label={t("a11y.search")}
         aria-expanded={open}
         aria-haspopup="dialog"
-        className={cn("text-muted-foreground hover:text-gold", open && "text-gold")}
+        className={cn("text-muted-foreground hover:text-[var(--apple-blue)]", open && "text-[var(--apple-blue)]")}
       >
         <Search className="size-4" />
       </Button>
@@ -311,7 +311,7 @@ export function SiteSearch() {
               exit={{ opacity: 0 }}
               transition={{ duration: 0.18 }}
               onClick={close}
-              className="fixed inset-0 z-[70] bg-black/55 backdrop-blur-sm"
+              className="fixed inset-0 z-[70] bg-black/30 backdrop-blur-sm"
             />
 
             <motion.div
@@ -326,9 +326,9 @@ export function SiteSearch() {
               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
               className="fixed inset-x-0 top-0 z-[71]"
             >
-              <div className="glass-command border-b shadow-2xl shadow-black/40">
+              <div className="border-b border-border bg-popover">
                 <div className="mx-auto w-full max-w-7xl px-3 pb-3 pt-3 sm:px-6 lg:px-8">
-                  <div className="flex items-center gap-2 rounded-2xl border border-border/60 bg-background/60 px-3 focus-within:border-gold/50 focus-within:ring-2 focus-within:ring-gold/20">
+                  <div className="flex items-center gap-2 rounded-2xl border border-border bg-background px-3 focus-within:border-[var(--apple-blue)] focus-within:ring-2 focus-within:ring-border">
                     <Search className="size-4 shrink-0 text-muted-foreground" />
                     <input
                       ref={inputRef}
@@ -356,7 +356,7 @@ export function SiteSearch() {
                         activeIndex >= 0 ? `site-search-item-${activeIndex}` : undefined
                       }
                     />
-                    {loading && <Loader2 className="size-4 shrink-0 animate-spin text-gold" />}
+                    {loading && <Loader2 className="size-4 shrink-0 animate-spin text-[var(--apple-blue)]" />}
                     {query && (
                       <button
                         type="button"
@@ -367,7 +367,7 @@ export function SiteSearch() {
                         <X className="size-4" />
                       </button>
                     )}
-                    <kbd className="hidden shrink-0 rounded border border-border/70 px-1.5 py-0.5 text-[10px] text-muted-foreground sm:inline">
+                    <kbd className="hidden shrink-0 rounded border border-border px-1.5 py-0.5 text-[10px] text-muted-foreground sm:inline">
                       Esc
                     </kbd>
                     <button
@@ -381,7 +381,7 @@ export function SiteSearch() {
                   </div>
 
           {groups.length > 1 && (
-            <div className="flex gap-1.5 overflow-x-auto border-b border-border/60 px-2 py-2">
+            <div className="flex gap-1.5 overflow-x-auto border-b border-border px-2 py-2">
               {[
                 { type: "all", ar: "الكل", en: "All" },
                 ...groups.map((group) => ({
@@ -399,9 +399,9 @@ export function SiteSearch() {
                     setActiveIndex(-1);
                   }}
                   className={cn(
-                    "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+                    "shrink-0 rounded-full px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                     category === entry.type
-                      ? "bg-gold text-background"
+                      ? "bg-[var(--apple-pricing-blue)] text-white"
                       : "bg-muted/60 text-muted-foreground hover:text-foreground"
                   )}
                 >
@@ -430,7 +430,7 @@ export function SiteSearch() {
                       >
                         <span className="flex min-w-0 items-center gap-2">
                           {item.pinned ? (
-                            <Pin className="size-3.5 shrink-0 text-gold" />
+                            <Pin className="size-3.5 shrink-0 text-[var(--apple-blue)]" />
                           ) : (
                             <Heart className="size-3.5 shrink-0 text-muted-foreground" />
                           )}
@@ -470,7 +470,7 @@ export function SiteSearch() {
               </div>
             ) : loading && groups.length === 0 ? (
               <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">
-                <Loader2 className="size-4 animate-spin text-gold" />
+                <Loader2 className="size-4 animate-spin text-[var(--apple-blue)]" />
                 {isAr ? "جاري البحث..." : "Searching..."}
               </div>
             ) : error ? (
@@ -489,7 +489,7 @@ export function SiteSearch() {
               visibleGroups.map((group) => (
                 <div key={group.type} className="mb-1 last:mb-0">
                   <p className="flex items-center gap-1.5 px-2 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70">
-                    {group.type === "pinned" && <Pin className="size-3 text-gold" />}
+                    {group.type === "pinned" && <Pin className="size-3 text-[var(--apple-blue)]" />}
                     {isAr ? group.label_ar : group.label_en}
                   </p>
                   {group.items.map((item) => {
@@ -506,7 +506,7 @@ export function SiteSearch() {
                         onClick={() => goTo(item)}
                         className={cn(
                           "flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-2 text-start",
-                          activeIndex === index ? "bg-gold/10" : "hover:bg-muted"
+                          activeIndex === index ? "bg-secondary" : "hover:bg-muted"
                         )}
                       >
                         <span className="min-w-0">
@@ -520,7 +520,7 @@ export function SiteSearch() {
                           )}
                         </span>
                         {item.meta && (
-                          <span className="shrink-0 font-mono text-[11px] text-gold" dir="ltr">
+                          <span className="shrink-0 font-mono text-[11px] text-[var(--apple-blue)]" dir="ltr">
                             {item.meta}
                           </span>
                         )}
@@ -532,7 +532,7 @@ export function SiteSearch() {
             )}
           </div>
 
-                  <div className="flex items-center justify-between border-t border-border/60 px-3 py-1.5 text-[10px] text-muted-foreground/70">
+                  <div className="flex items-center justify-between border-t border-border px-3 py-1.5 text-[10px] text-muted-foreground/70">
                     <span>{isAr ? "Enter للفتح · Esc للإغلاق" : "Enter to open · Esc to close"}</span>
                     <span dir="ltr">egoldlive.com</span>
                   </div>

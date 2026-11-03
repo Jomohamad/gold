@@ -90,18 +90,16 @@ function PublicSite({ children }: { children: React.ReactNode }) {
   }, [settings.default_language, setLang])
 
   return (
-    <div className="relative flex min-h-screen flex-col">
-      <div className="aurora-bg" aria-hidden />
+    <div className="relative flex min-h-screen flex-col bg-background">
       <a
         href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[110] focus:rounded-lg focus:bg-gold focus:px-4 focus:py-2 focus:text-sm focus:font-semibold focus:text-background"
+        className="sr-only focus:not-sr-only focus:fixed focus:start-4 focus:top-4 focus:z-[110] focus:rounded-full focus:bg-primary focus:px-5 focus:py-2.5 focus:text-[13px] focus:font-medium focus:text-primary-foreground"
       >
         {lang === "ar" ? "تخطى إلى المحتوى الرئيسي" : "Skip to main content"}
       </a>
       <PriceTicker />
       <Navbar />
-      <main id="main-content" className="flex-1">{children}</main>
-      <Footer />
+      <main id="main-content" className="flex-1">{children}</main>      <Footer />
       <CookieConsent />
       <ScrollToTop />
       <RefreshButton />
@@ -115,7 +113,7 @@ function PublicSite({ children }: { children: React.ReactNode }) {
       {maintenanceOn && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background">
           <div className="mx-auto max-w-md px-6 text-center">
-            <h1 className="text-2xl font-bold text-foreground">
+            <h1 className="type-display text-foreground">
               {settings.maintenance_message || "We are currently performing maintenance."}
             </h1>
             <MaintenanceCountdown settings={settings} lang={lang} now={now} />
@@ -178,7 +176,7 @@ function MaintenanceCountdown({
             ? "الوقت المتبقي"
             : "Remaining time"}
       </p>
-      <p className="mt-1 font-mono text-3xl font-bold tabular-nums text-[#FBBF24]">
+      <p className="mt-1 font-mono text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] tabular-nums text-foreground">
         {formatRemainingMs(displayMs)}
       </p>
     </div>

@@ -39,7 +39,7 @@ const DRAFT_KEY = "gold:community:draft:v1";
 const AUTOSAVE_DEBOUNCE_MS = 900;
 const HISTORY_LIMIT = 50;
 const TOOLBAR_BTN =
-  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-gold focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
+  "flex size-7 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-[var(--apple-blue)] focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50";
 const TOOLBAR_SEPARATOR = "mx-0.5 my-1 h-5 w-px bg-border";
 
 interface DraftState {
@@ -358,12 +358,12 @@ export default function NewCommunityPostPage() {
   if (done) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="glass flex flex-col items-center justify-center gap-4 rounded-2xl border border-border/50 p-12 text-center">
-          <PenSquare className="size-10 text-gold" />
-          <h1 className="text-xl font-bold text-foreground">تم إرسال مشاركتك بنجاح</h1>
+        <div className="bg-card flex flex-col items-center justify-center gap-4 rounded-2xl border border-border p-12 text-center">
+          <PenSquare className="size-10 text-[var(--apple-blue)]" />
+          <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">تم إرسال مشاركتك بنجاح</h1>
           <Link
             href="/community"
-            className="inline-flex items-center gap-2 rounded-lg bg-[#FBBF24] px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#F59E0B]"
+            className="inline-flex items-center gap-2 rounded-lg bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#34c759]"
           >
             <ArrowRight className="size-4" />
             العودة إلى المنتدى
@@ -374,16 +374,16 @@ export default function NewCommunityPostPage() {
   }
 
   return (
-    <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
       <Link
         href="/community"
-        className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-gold"
+        className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-[var(--apple-blue)]"
       >
         <ArrowRight className="size-4" />
         العودة إلى المنتدى
       </Link>
 
-      <h1 className="mt-6 text-2xl font-bold text-foreground">مشاركة جديدة</h1>
+      <h1 className="mt-6 text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">مشاركة جديدة</h1>
       <p className="mt-1 text-sm text-muted-foreground">
         شارك معلوماتك وتجربتك مع مجتمع الذهب في مصر
       </p>
@@ -428,7 +428,7 @@ export default function NewCommunityPostPage() {
                   </>
                 ) : savedAt ? (
                   <>
-                    <Activity className="size-3 text-gold" />
+                    <Activity className="size-3 text-[var(--apple-blue)]" />
                     تم الحفظ
                   </>
                 ) : null}
@@ -436,7 +436,7 @@ export default function NewCommunityPostPage() {
               <button
                 type="button"
                 onClick={() => setPreview(!preview)}
-                className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-gold"
+                className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-[var(--apple-blue)]"
               >
                 {preview ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
                 {preview ? "تعديل" : "معاينة"}
@@ -502,7 +502,7 @@ export default function NewCommunityPostPage() {
                 <span>
                   {charCount.toLocaleString("ar-EG")} حرف · {wordCount.toLocaleString("ar-EG")} كلمة
                 </span>
-                <span className={charCount >= POST_CONTENT_MAX - 200 ? "text-gold" : ""}>
+                <span className={charCount >= POST_CONTENT_MAX - 200 ? "text-[var(--apple-blue)]" : ""}>
                   الحد الأقصى {POST_CONTENT_MAX.toLocaleString("ar-EG")}
                 </span>
               </div>
@@ -517,7 +517,7 @@ export default function NewCommunityPostPage() {
           )}
 
           {preview && (
-            <div className="glass min-h-[300px] rounded-lg rounded-t-none border border-t-0 border-border/40 p-5">
+            <div className="bg-card min-h-[300px] rounded-lg rounded-t-none border border-t-0 border-border p-5">
               <CommunityRichContent raw={content} />
               {!content && (
                 <p className="text-sm text-muted-foreground/60">لم تكتب أي محتوى بعد</p>
@@ -536,7 +536,7 @@ export default function NewCommunityPostPage() {
           <Button
             onClick={handleSubmit}
             disabled={submitting || !title.trim() || !content.trim() || !authorName.trim()}
-            className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+            className="gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
           >
             {submitting ? <Loader2 className="size-4 animate-spin" /> : <PenSquare className="size-4" />}
             نشر المشاركة

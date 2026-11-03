@@ -115,7 +115,7 @@ export default function PortfolioPageContent() {
   if (userLoading) {
     return (
       <div className="flex min-h-[50vh] items-center justify-center">
-        <Loader2 className="size-6 animate-spin text-gold" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -124,9 +124,9 @@ export default function PortfolioPageContent() {
     return (
       <div className="mx-auto flex min-h-[70vh] max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
         <Wallet className="size-10 text-muted-foreground/40" />
-        <p className="text-lg font-semibold text-foreground">
+        <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
           {isAr ? "سجّل الدخول لعرض محفظتك" : "Sign in to see your portfolio"}
-        </p>
+        </h1>
         <p className="text-sm text-muted-foreground">
           {isAr
             ? "محفظتك خاصة بحسابك: يمكنك تسجيل مشترياتك من الذهب ومعرفة قيمتها الحية وتكلفتك والربح أو الخسارة التقديرية."
@@ -160,14 +160,14 @@ export default function PortfolioPageContent() {
   };
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-            <Wallet className="size-5 text-gold" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <Wallet className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">
+            <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
               {isAr ? "محفظتي" : "My portfolio"}
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -267,7 +267,7 @@ export default function PortfolioPageContent() {
         <CardContent>
           {portfolio.isLoading ? (
             <div className="flex justify-center py-10">
-              <Loader2 className="size-5 animate-spin text-gold" />
+              <Loader2 className="size-5 animate-spin text-[var(--apple-blue)]" />
             </div>
           ) : portfolio.isError ? (
             <div className="py-10 text-center text-sm text-destructive">
@@ -353,7 +353,7 @@ export default function PortfolioPageContent() {
                       </div>
                     </div>
 
-                    <div className="grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3 text-sm sm:grid-cols-4">
+                    <div className="grid gap-2 rounded-lg border border-border bg-muted/20 p-3 text-sm sm:grid-cols-4">
                       <Cell
                         label={isAr ? "القيمة التقديرية" : "Estimated value"}
                         value={formatMoney(valuation?.resaleValue, lang)}
@@ -729,13 +729,13 @@ function SummaryCard({
   tone?: "default" | "gold" | "up" | "down";
 }) {
   return (
-    <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+    <Card className="border-border bg-card backdrop-blur-sm">
       <CardContent className="p-4">
         <p className="text-xs text-muted-foreground">{label}</p>
         <p
           className={cn(
-            "mt-1 text-xl font-bold",
-            tone === "gold" && "text-gold",
+            "mt-1 text-[21px] leading-snug font-semibold tracking-[-0.02em]",
+            tone === "gold" && "text-[var(--apple-blue)]",
             tone === "up" && "text-emerald-500",
             tone === "down" && "text-rose-500",
             tone === "default" && "text-foreground"

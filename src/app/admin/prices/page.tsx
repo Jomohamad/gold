@@ -171,7 +171,7 @@ export default function PricesPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -180,20 +180,20 @@ export default function PricesPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-foreground">{t("admin.prices.title")}</h1>
+          <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("admin.prices.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("admin.prices.subtitle")}</p>
         </div>
         <Button
           size="sm"
           onClick={() => setShowAdd(true)}
-          className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+          className="gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
         >
           <Plus className="size-3.5" />
           {t("admin.prices.add")}
         </Button>
       </div>
 
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <Card className="border-border bg-card backdrop-blur-sm">
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm">
             <thead>
@@ -214,10 +214,10 @@ export default function PricesPage() {
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
-                    className="border-b border-border/50 transition-colors hover:bg-muted/30"
+                    className="border-b border-border transition-colors hover:bg-muted/30"
                   >
                     <td className="px-4 py-3">
-                      <Badge variant="secondary" className="bg-[#FBBF24]/10 text-[#FBBF24] font-semibold">
+                      <Badge variant="secondary" className="bg-secondary text-foreground font-semibold">
                         {price.karat}
                       </Badge>
                     </td>
@@ -426,7 +426,7 @@ export default function PricesPage() {
             <Button
               onClick={handleAdd}
               disabled={createPrice.isPending || !newPrice.karat || !newPrice.name_en}
-              className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+              className="bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
             >
               {createPrice.isPending ? (
                 <Loader2 className="size-4 animate-spin" />
@@ -458,7 +458,7 @@ export default function PricesPage() {
             <Button
               onClick={submitBlock}
               disabled={updatePrice.isPending}
-              className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+              className="bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
             >
               {updatePrice.isPending ? <Loader2 className="size-4 animate-spin" /> : t("admin.common.save")}
             </Button>

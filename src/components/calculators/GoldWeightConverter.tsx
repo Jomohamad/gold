@@ -69,7 +69,7 @@ export default function GoldWeightConverter() {
           step="any"
           value={amount}
           onChange={(e) => setAmount(e.target.value)}
-          className="w-full rounded-lg border border-input bg-background/50 px-3 py-2.5 font-mono text-base text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+          className="w-full rounded-lg border border-input bg-background px-3 py-2.5 font-mono text-base text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
         />
       </div>
 
@@ -84,8 +84,8 @@ export default function GoldWeightConverter() {
                 onClick={() => setFromUnit(u.key)}
                 className={`rounded-lg border px-2 py-2 text-center text-xs font-medium transition-all sm:text-sm ${
                   fromUnit === u.key
-                    ? "border-gold/60 bg-gold/15 text-gold"
-                    : "border-border/50 bg-transparent text-muted-foreground hover:border-border hover:text-foreground"
+                    ? "border-[var(--apple-blue)]/60 bg-secondary text-[var(--apple-blue)]"
+                    : "border-border bg-transparent text-muted-foreground hover:border-border hover:text-foreground"
                 }`}
               >
                 {unitLabel(u.key)}
@@ -117,8 +117,8 @@ export default function GoldWeightConverter() {
                 onClick={() => setToUnit(u.key)}
                 className={`rounded-lg border px-2 py-2 text-center text-xs font-medium transition-all sm:text-sm ${
                   toUnit === u.key
-                    ? "border-gold/60 bg-gold/15 text-gold"
-                    : "border-border/50 bg-transparent text-muted-foreground hover:border-border hover:text-foreground"
+                    ? "border-[var(--apple-blue)]/60 bg-secondary text-[var(--apple-blue)]"
+                    : "border-border bg-transparent text-muted-foreground hover:border-border hover:text-foreground"
                 }`}
               >
                 {unitLabel(u.key)}
@@ -128,7 +128,7 @@ export default function GoldWeightConverter() {
         </div>
       </div>
 
-      <div className="space-y-2 rounded-xl border border-gold/20 bg-gold/5 p-4 text-center">
+      <div className="space-y-2 rounded-xl border border-[var(--apple-blue)]/20 bg-[var(--apple-paper-frost)] p-4 text-center">
         <p className="text-sm text-muted-foreground">{t("calc.weightResult")}</p>
         <AnimatePresence mode="wait">
           <motion.p
@@ -136,7 +136,7 @@ export default function GoldWeightConverter() {
             initial={{ opacity: 0, y: -10 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 10 }}
-            className="font-mono text-3xl font-bold text-gold"
+            className="font-mono text-[34px] leading-[1.08] font-semibold tracking-[-0.02em] text-[var(--apple-blue)]"
           >
             {Number.isNaN(result)
               ? t("calc.weightInvalid")

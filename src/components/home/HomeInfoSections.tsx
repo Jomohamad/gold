@@ -37,61 +37,66 @@ export function HomeInfoSections() {
     [t]
   )
 
+  const sections = [
+    {
+      title: t("home.guideTitle"),
+      paragraphs: [t("home.guideP1"), t("home.guideP2"), t("home.guideP3")],
+    },
+    {
+      title: t("home.buySellTitle"),
+      paragraphs: [t("home.buySellP1"), t("home.buySellP2")],
+    },
+    {
+      title: t("home.calcTitle"),
+      paragraphs: [t("home.calcP1"), t("home.calcP2")],
+    },
+    {
+      title: t("home.mfgTitle"),
+      paragraphs: [t("home.mfgP1"), t("home.mfgP2")],
+    },
+  ]
+
   return (
-    <div className="mt-12 space-y-6">
+    <div className="space-y-6">
+      {/* Studio Mist storytelling band: editorial columns separated by rhythm
+          and hairlines instead of a stack of shadowed cards. */}
       <motion.section
         initial={{ opacity: 0, y: 20 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.5 }}
-        className="surface-premium rounded-2xl p-6 sm:p-8"
+        className="rounded-[28px] bg-[var(--apple-studio-mist)] p-6 sm:p-10"
       >
-        <h2 className="mb-3 text-xl font-bold text-foreground">
-          {t("home.guideTitle")}
-        </h2>
-        <div className="space-y-3 leading-relaxed text-muted-foreground">
-          <p>{t("home.guideP1")}</p>
-          <p>{t("home.guideP2")}</p>
-          <p>{t("home.guideP3")}</p>
-        </div>
-      </motion.section>
-
-      <motion.section
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.5 }}
-        className="surface-premium rounded-2xl p-6 sm:p-8"
-      >
-        <h2 className="mb-3 text-xl font-bold text-foreground">
-          {t("home.purityTitle")}
-        </h2>
-        <p className="mb-3 leading-relaxed text-muted-foreground">
-          {t("home.purityIntro")}
-        </p>
-        <ul className="space-y-2 leading-relaxed text-muted-foreground">
-          {purityItems.map((item) => (
-            <li key={item} className="flex gap-2">
-              <span className="mt-1 size-1.5 shrink-0 rounded-full bg-gold" />
-              <span>{item}</span>
-            </li>
+        <div className="grid gap-x-12 gap-y-10 md:grid-cols-2">
+          {sections.map((section) => (
+            <article key={section.title}>
+              <h2 className="mb-3 text-[19px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
+                {section.title}
+              </h2>
+              <div className="space-y-3 text-[15px] leading-relaxed text-muted-foreground">
+                {section.paragraphs.filter(Boolean).map((paragraph) => (
+                  <p key={paragraph.slice(0, 48)}>{paragraph}</p>
+                ))}
+              </div>
+            </article>
           ))}
-        </ul>
-      </motion.section>
 
-      <motion.section
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.5 }}
-        className="surface-premium rounded-2xl p-6 sm:p-8"
-      >
-        <h2 className="mb-3 text-xl font-bold text-foreground">
-          {t("home.buySellTitle")}
-        </h2>
-        <div className="space-y-3 leading-relaxed text-muted-foreground">
-          <p>{t("home.buySellP1")}</p>
-          <p>{t("home.buySellP2")}</p>
+          <article>
+            <h2 className="mb-3 text-[19px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
+              {t("home.purityTitle")}
+            </h2>
+            <p className="mb-4 text-[15px] leading-relaxed text-muted-foreground">
+              {t("home.purityIntro")}
+            </p>
+            <ul className="space-y-2.5">
+              {purityItems.map((item) => (
+                <li key={item} className="flex gap-3 text-[15px] leading-relaxed text-muted-foreground">
+                  <span className="mt-2 size-1.5 shrink-0 rounded-full bg-[var(--apple-blue)]" />
+                  <span>{item}</span>
+                </li>
+              ))}
+            </ul>
+          </article>
         </div>
       </motion.section>
 
@@ -100,70 +105,39 @@ export function HomeInfoSections() {
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
         transition={{ duration: 0.5 }}
-        className="surface-premium rounded-2xl p-6 sm:p-8"
+        className="overflow-hidden rounded-[28px] border border-border bg-card"
+        aria-labelledby="home-faq-heading"
       >
-        <h2 className="mb-3 text-xl font-bold text-foreground">
-          {t("home.calcTitle")}
-        </h2>
-        <div className="space-y-3 leading-relaxed text-muted-foreground">
-          <p>{t("home.calcP1")}</p>
-          <p>{t("home.calcP2")}</p>
-        </div>
-      </motion.section>
-
-      <motion.section
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.5 }}
-        className="surface-premium rounded-2xl p-6 sm:p-8"
-      >
-        <h2 className="mb-3 text-xl font-bold text-foreground">
-          {t("home.mfgTitle")}
-        </h2>
-        <div className="space-y-3 leading-relaxed text-muted-foreground">
-          <p>{t("home.mfgP1")}</p>
-          <p>{t("home.mfgP2")}</p>
-        </div>
-      </motion.section>
-
-      <motion.section
-        initial={{ opacity: 0, y: 20 }}
-        whileInView={{ opacity: 1, y: 0 }}
-        viewport={{ once: true }}
-        transition={{ duration: 0.5 }}
-        className="surface-premium overflow-hidden rounded-2xl"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-2 px-6 pt-6 sm:px-8">
-          <h2 className="text-xl font-bold text-foreground">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-6 pt-7 sm:px-8">
+          <h2
+            id="home-faq-heading"
+            className="text-[24px] leading-tight font-semibold tracking-[-0.02em] text-foreground"
+          >
             {t("home.faqHeading")}
           </h2>
-          <Link
-            href="/faq"
-            className="text-sm font-medium text-gold transition-colors hover:text-gold/80"
-          >
+          <Link href="/faq" className="apple-link text-[13px] font-medium">
             {lang === "ar" ? "كل الأسئلة" : "All questions"}
           </Link>
         </div>
         {faqs.length > 0 ? (
-          <Accordion className="p-2 sm:p-4">
+          <Accordion className="px-2 pb-2 sm:px-4 sm:pb-4">
             {faqs.map((faq) => (
               <AccordionItem
                 key={faq.id}
                 value={`item-${faq.id}`}
-                className="border-b border-border/30 px-4 last:border-b-0"
+                className="border-b border-border px-4 last:border-b-0"
               >
-                <AccordionTrigger className="py-4 text-right text-foreground hover:no-underline hover:text-gold data-[state=open]:text-gold">
+                <AccordionTrigger className="py-4 text-start text-[15px] text-foreground hover:text-[var(--apple-blue)] data-[state=open]:text-[var(--apple-blue)]">
                   {faq.question}
                 </AccordionTrigger>
-                <AccordionContent className="pb-4 text-muted-foreground leading-relaxed">
+                <AccordionContent className="pb-4 text-[14px] leading-relaxed text-muted-foreground">
                   {faq.answer}
                 </AccordionContent>
               </AccordionItem>
             ))}
           </Accordion>
         ) : (
-          <p className="px-6 pb-6 text-sm text-muted-foreground sm:px-8">
+          <p className="px-6 pb-7 text-[14px] text-muted-foreground sm:px-8">
             {lang === "ar" ? "لا توجد أسئلة منشورة بعد." : "No questions are published yet."}
           </p>
         )}

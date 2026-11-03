@@ -75,8 +75,8 @@ export function ContentProtection({
       aria-live="polite"
       className="pointer-events-none fixed inset-0 z-[95] flex items-center justify-center bg-background/85 p-6 backdrop-blur-sm"
     >
-      <div className="glass rounded-2xl border border-destructive/30 px-8 py-6 text-center">
-        <p className="text-lg font-bold text-destructive">
+      <div className="bg-card rounded-2xl border border-destructive/30 px-8 py-6 text-center">
+        <p className="text-[17px] leading-snug font-semibold tracking-[-0.02em] text-destructive">
           {lang === "ar" ? "لا يُسمح بالتقاط لقطات الشاشة" : "Screenshot capture is not allowed"}
         </p>
         <p className="mt-1 text-sm text-muted-foreground">

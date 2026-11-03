@@ -161,7 +161,7 @@ export default function AdminLayout({
     return (
       <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-screen flex-col items-center justify-center gap-5 bg-background">
         <BrandLogo className="h-14 p-2" priority />
-        <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[#FBBF24]" />
+        <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[var(--apple-pricing-blue)]" />
       </div>
     );
   }
@@ -230,7 +230,7 @@ function AdminShell({
         onToggleCollapse={toggleSidebarCollapsed}
       />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
-        <header className="z-30 flex h-14 shrink-0 items-center gap-4 border-b border-border bg-background/80 px-4 backdrop-blur-md sm:px-6">
+        <header className="z-30 flex h-16 shrink-0 items-center gap-4 border-b border-border bg-background/85 px-4 backdrop-blur-xl sm:px-6">
           <Button
             variant="ghost"
             size="icon"
@@ -240,26 +240,26 @@ function AdminShell({
           >
             <Menu className="size-5" />
           </Button>
-          <div className="flex items-center gap-2">
-            <div className="flex size-7 items-center justify-center rounded-lg bg-[#FBBF24]/10">
-              <Shield className="size-4 text-[#FBBF24]" />
+          <div className="flex items-center gap-2.5">
+            <div className="flex size-8 items-center justify-center rounded-full bg-secondary">
+              <Shield className="size-4 text-foreground" />
             </div>
-            <span className="text-sm font-semibold text-foreground">{t("admin.headerTitle")}</span>
+            <span className="text-[14px] font-semibold text-foreground">{t("admin.headerTitle")}</span>
           </div>
           <Button
             variant="ghost"
             size="sm"
-            className="ms-auto gap-1.5"
+            className="ms-auto gap-1.5 text-muted-foreground"
             onClick={() => setLang(lang === "ar" ? "en" : "ar")}
           >
             <Globe className="size-4" />
             {lang === "ar" ? "English" : "العربية"}
           </Button>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
+        <main className="min-h-0 flex-1 overflow-y-auto bg-[var(--apple-paper-frost)] p-4 sm:p-6 lg:p-8">
           {loading && !access ? (
             <div className="flex h-full items-center justify-center">
-              <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[#FBBF24]" />
+              <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[var(--apple-pricing-blue)]" />
             </div>
           ) : blocked ? (
             <AccessDenied />
@@ -286,7 +286,7 @@ function AccessDenied() {
   const { t } = useLanguage();
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 text-center">
-      <div className="flex size-14 items-center justify-center rounded-2xl bg-destructive/10">
+      <div className="flex size-14 items-center justify-center rounded-full bg-destructive/10">
         <Shield className="size-7 text-destructive" />
       </div>
       <div>
@@ -388,12 +388,12 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
         animate={{ opacity: 1, scale: 1 }}
         transition={{ duration: 0.3 }}
       >
-        <Card className="w-full max-w-sm border-border/50 bg-card/50 backdrop-blur-sm">
+        <Card className="w-full max-w-sm rounded-[28px] border-0 bg-card shadow-none ring-1 ring-border">
           <CardHeader className="text-center">
             <div className="mx-auto mb-3 flex justify-center">
-              <BrandLogo className="h-12 p-1.5" priority />
+              <BrandLogo className="h-14 p-1.5" priority />
             </div>
-            <CardTitle className="text-lg">
+            <CardTitle className="text-[21px] tracking-[-0.02em]">
               {mfaStep === "code" ? t("admin.mfa.title") : t("admin.login.title")}
             </CardTitle>
           </CardHeader>
@@ -401,7 +401,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
             {mfaStep === "login" ? (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">{t("admin.login.email")}</label>
+                  <label className="text-[12px] font-medium text-muted-foreground">{t("admin.login.email")}</label>
                   <Input
                     type="email"
                     placeholder="admin@gold.com"
@@ -412,7 +412,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
                   />
                 </div>
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">{t("admin.login.password")}</label>
+                  <label className="text-[12px] font-medium text-muted-foreground">{t("admin.login.password")}</label>
                   <div className="relative">
                     <Input
                       type={showPassword ? "text" : "password"}
@@ -456,10 +456,10 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
                 <Button
                   type="submit"
                   disabled={submitDisabled}
-                  className="mt-1 h-9 w-full bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+                  className="mt-1 h-10 w-full font-medium"
                 >
                   {login.isPending ? (
-                    <div className="size-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />
+                    <div className="size-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
                   ) : (
                     t("admin.login.signIn")
                   )}
@@ -468,7 +468,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
             ) : (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4">
                 {mfaData && !mfaData.mfaEnrolled && (
-                  <div className="flex flex-col gap-2 rounded-lg border border-border/60 p-3 text-xs">
+                  <div className="flex flex-col gap-2 rounded-lg border border-border p-3 text-xs">
                     <p className="text-foreground">{t("admin.mfa.enrollTitle")}</p>
                     <p className="text-muted-foreground">{t("admin.mfa.enrollHint")}</p>
                     <p className="mt-1 text-muted-foreground">{t("admin.mfa.manualSetup")}</p>
@@ -494,7 +494,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
                 )}
 
                 <div className="flex flex-col gap-1.5">
-                  <label className="text-xs font-medium text-muted-foreground">{t("admin.mfa.code")}</label>
+                  <label className="text-[12px] font-medium text-muted-foreground">{t("admin.mfa.code")}</label>
                   <Input
                     inputMode="numeric"
                     autoComplete="one-time-code"
@@ -516,10 +516,10 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
                 <Button
                   type="submit"
                   disabled={submitDisabled}
-                  className="mt-1 h-9 w-full bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+                  className="mt-1 h-10 w-full font-medium"
                 >
                   {mfaLogin.isPending ? (
-                    <div className="size-4 animate-spin rounded-full border-2 border-black/20 border-t-black" />
+                    <div className="size-4 animate-spin rounded-full border-2 border-primary-foreground/30 border-t-primary-foreground" />
                   ) : (
                     t("admin.mfa.verify")
                   )}
@@ -659,18 +659,18 @@ function Sidebar({
 
   const navLinkClasses = (active: boolean, isCollapsed: boolean) =>
     cn(
-      "flex items-center rounded-lg border border-transparent text-[15px] font-semibold leading-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]/70",
+      "flex items-center rounded-[10px] border border-transparent text-[14px] font-medium leading-6 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
       isCollapsed ? "min-h-11 justify-center px-0 py-2.5" : "min-h-10 gap-3 px-3 py-2.5",
       active
-        ? "border-[#FBBF24]/35 bg-[#FBBF24]/15 text-[#FBBF24]"
-        : "text-foreground/80 hover:bg-muted/80 hover:text-foreground"
+        ? "bg-[var(--sidebar-accent)] text-foreground"
+        : "text-muted-foreground hover:bg-[var(--sidebar-accent)]/70 hover:text-foreground"
     );
 
   const sidebarContent = (isCollapsed: boolean) => (
-    <div className="flex h-full flex-col bg-card border-s border-border">
+    <div className="flex h-full flex-col border-s border-border bg-[var(--apple-paper-frost)]">
       <div
         className={cn(
-          "flex h-14 shrink-0 items-center border-b border-border",
+          "flex h-16 shrink-0 items-center border-b border-border",
           isCollapsed ? "justify-center px-2" : "justify-between px-4"
         )}
       >
@@ -679,7 +679,7 @@ function Sidebar({
             className={cn("h-7 p-0.5", isCollapsed && "h-6")}
             alt={isCollapsed ? t("admin.brand") : ""}
           />
-          {!isCollapsed && <span className="text-base font-bold text-foreground">{t("admin.brand")}</span>}
+          {!isCollapsed && <span className="text-[15px] font-semibold text-foreground">{t("admin.brand")}</span>}
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -734,7 +734,7 @@ function Sidebar({
                   searchRef.current?.focus();
                 }}
                 aria-label={t("admin.search.clear")}
-                className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60"
+                className="absolute end-2 top-1/2 -translate-y-1/2 rounded-full p-0.5 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <X className="size-3.5" />
               </button>
@@ -804,8 +804,8 @@ function Sidebar({
                     onClick={() => toggleGroup(group.labelKey)}
                     aria-expanded={groupOpen}
                     className={cn(
-                      "flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-wide transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FBBF24]/60",
-                      groupActive ? "text-[#FBBF24]" : "text-muted-foreground hover:text-foreground"
+                      "flex w-full items-center justify-between gap-2 rounded-[10px] px-3 py-2 text-[11px] font-semibold tracking-[0.06em] uppercase transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                      groupActive ? "text-foreground" : "text-muted-foreground hover:text-foreground"
                     )}
                   >
                     <span className="truncate">{t(group.labelKey)}</span>
@@ -849,7 +849,7 @@ function Sidebar({
           title={isCollapsed ? t("admin.logout") : undefined}
           aria-label={isCollapsed ? t("admin.logout") : undefined}
           className={cn(
-            "flex min-h-10 w-full items-center rounded-lg text-[15px] font-semibold text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/60",
+            "flex min-h-10 w-full items-center rounded-[10px] text-[14px] font-medium text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/60",
             isCollapsed ? "justify-center px-0 py-2.5" : "gap-3 px-3 py-2.5"
           )}
         >

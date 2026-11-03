@@ -16,7 +16,7 @@ function InlineLink({ url, children }: { url: string; children: React.ReactNode 
       href={safe}
       target="_blank"
       rel="noopener noreferrer"
-      className="font-medium text-gold underline decoration-gold/40 underline-offset-2 transition-colors hover:decoration-gold"
+      className="font-medium text-[var(--apple-blue)] underline decoration-gold/40 underline-offset-2 transition-colors hover:decoration-gold"
     >
       {children}
     </a>
@@ -45,7 +45,7 @@ function ParagraphBlock({ block }: { block: Extract<NewsBlock, { type: "paragrap
 
 function ImageBlock({ block }: { block: Extract<NewsBlock, { type: "image" }> }) {
   return (
-    <div className="overflow-hidden rounded-xl border border-border/40 bg-muted/30">
+    <div className="overflow-hidden rounded-xl border border-border bg-muted/30">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={block.url}
@@ -58,7 +58,7 @@ function ImageBlock({ block }: { block: Extract<NewsBlock, { type: "image" }> })
 
 function AudioBlock({ block }: { block: Extract<NewsBlock, { type: "audio" }> }) {
   return (
-    <div className="rounded-xl border border-border/40 bg-card/40 px-3 py-2">
+    <div className="rounded-xl border border-border bg-card px-3 py-2">
       <audio controls preload="none" className="w-full" src={block.url} />
     </div>
   );
@@ -68,7 +68,7 @@ function VideoBlock({ block }: { block: Extract<NewsBlock, { type: "video" }> })
   const youtubeId = extractYouTubeId(block.url);
   if (youtubeId) {
     return (
-      <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border/40 bg-black">
+      <div className="relative aspect-video w-full overflow-hidden rounded-xl border border-border bg-black">
         <iframe
           src={`https://www.youtube-nocookie.com/embed/${youtubeId}`}
           title="news-video"
@@ -81,7 +81,7 @@ function VideoBlock({ block }: { block: Extract<NewsBlock, { type: "video" }> })
     );
   }
   return (
-    <div className="overflow-hidden rounded-xl border border-border/40 bg-black">
+    <div className="overflow-hidden rounded-xl border border-border bg-black">
       <video controls preload="none" className="aspect-video h-auto w-full" src={block.url} />
     </div>
   );
@@ -97,7 +97,7 @@ export function RichNewsContent({ raw }: { raw: string }) {
         switch (block.type) {
           case "heading":
             return (
-              <h2 key={i} className="text-lg font-bold leading-relaxed text-foreground">
+              <h2 key={i} className="text-[17px] leading-snug font-semibold tracking-[-0.02em] leading-relaxed text-foreground">
                 {block.text}
               </h2>
             );

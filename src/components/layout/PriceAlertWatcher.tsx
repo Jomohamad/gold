@@ -55,12 +55,12 @@ export function PriceAlertWatcher() {
         const body = t("alert.toastTitle")
         toast.custom(
           () => (
-            <div className="glass flex w-full max-w-sm items-start gap-3 rounded-xl border border-gold/40 p-4 shadow-lg shadow-gold/10">
-              <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-gold/15">
-                <BellRing className="size-4 text-gold" />
+            <div className="bg-card flex w-full max-w-sm items-start gap-3 rounded-xl border border-[var(--apple-blue)]/40 p-4 ">
+              <div className="flex size-9 shrink-0 items-center justify-center rounded-full bg-secondary">
+                <BellRing className="size-4 text-[var(--apple-blue)]" />
               </div>
               <div className="min-w-0">
-                <p className="text-sm font-bold text-gold">{body}</p>
+                <p className="text-sm font-semibold text-[var(--apple-blue)]">{body}</p>
                 <p className="mt-1 text-xs text-foreground">
                   {name}:{" "}
                   <span className="font-mono font-semibold">

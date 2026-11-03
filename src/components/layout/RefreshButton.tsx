@@ -53,7 +53,7 @@ export function RefreshButton() {
           animate={{ opacity: 1, scale: 1, y: 0 }}
           exit={{ opacity: 0, scale: 0.8, y: 20 }}
           transition={{ duration: 0.2 }}
-          className="fixed bottom-24 left-6 z-50"
+          className="fixed bottom-24 start-6 z-50"
         >
           <Button
             onClick={refreshPrices}
@@ -62,7 +62,7 @@ export function RefreshButton() {
             aria-label={t("a11y.refreshPrices")}
             aria-busy={refreshing}
             title={t("a11y.refreshPrices")}
-            className="rounded-full bg-gold text-background shadow-lg shadow-gold/20 hover:bg-gold-dark hover:shadow-gold/30"
+            className="rounded-full bg-[var(--apple-pricing-blue)] text-white  hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] "
           >
             <RefreshCw className={`size-4 ${refreshing ? "animate-spin" : ""}`} />
           </Button>

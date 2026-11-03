@@ -146,7 +146,7 @@ export default function AdminStoresPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -155,13 +155,13 @@ export default function AdminStoresPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-xl font-bold text-foreground">{t("admin.stores.title")}</h1>
+          <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("admin.stores.title")}</h1>
           <p className="text-sm text-muted-foreground">{t("admin.stores.subtitle")}</p>
         </div>
         <Button
           size="sm"
           onClick={openAdd}
-          className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+          className="gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
         >
           <Plus className="size-3.5" />
           {t("admin.stores.add")}
@@ -178,16 +178,16 @@ export default function AdminStoresPage() {
               exit={{ opacity: 0, scale: 0.95 }}
               layout
             >
-              <Card className="border-border/50 bg-card/50 backdrop-blur-sm transition-colors hover:border-border">
+              <Card className="border-border bg-card backdrop-blur-sm transition-colors hover:border-border">
                 <CardHeader>
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-center gap-3">
-                      <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/40 bg-muted">
+                      <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
                         {s.image_url ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={s.image_url} alt="" className="h-full w-full object-contain" />
                         ) : (
-                          <Store className="size-5 text-gold" />
+                          <Store className="size-5 text-[var(--apple-blue)]" />
                         )}
                       </div>
                       <CardTitle className="text-sm">{s.name_en || s.name_ar}</CardTitle>
@@ -299,7 +299,7 @@ export default function AdminStoresPage() {
                 />
               </div>
               {form.image_url ? (
-                <div className="relative mt-1 inline-flex w-fit overflow-hidden rounded-lg border border-border/50">
+                <div className="relative mt-1 inline-flex w-fit overflow-hidden rounded-lg border border-border">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={form.image_url}
@@ -357,7 +357,7 @@ export default function AdminStoresPage() {
             <Button
               onClick={handleSubmit}
               disabled={createStore.isPending || updateStore.isPending || (!form.name_ar.trim() && !form.name_en.trim())}
-              className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+              className="bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
             >
               {createStore.isPending || updateStore.isPending ? (
                 <Loader2 className="size-4 animate-spin" />

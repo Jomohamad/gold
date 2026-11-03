@@ -67,7 +67,7 @@ export function ReportButton({ postId }: { postId: number }) {
       )}
 
       {open && (
-        <div className="glass w-full max-w-sm rounded-xl border border-border/40 p-4">
+        <div className="bg-card w-full max-w-sm rounded-xl border border-border p-4">
           <p className="mb-2 text-xs font-medium text-muted-foreground">الإبلاغ عن هذا المحتوى</p>
           <div className="flex flex-col gap-2">
             <select

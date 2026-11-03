@@ -94,12 +94,12 @@ export default function LoginPage() {
 
   return (
     <div className="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center px-4 py-16">
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <Card className="border-border bg-card backdrop-blur-sm">
         <CardContent className="p-6">
           <div className="mb-6 flex items-center gap-3">
             <BrandLogo className="h-11 p-1.5" priority />
             <div>
-              <h1 className="text-xl font-bold text-foreground">
+              <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
                 {lang === "ar" ? "تسجيل الدخول" : "Sign in"}
               </h1>
               <p className="text-xs text-muted-foreground">
@@ -211,7 +211,7 @@ export default function LoginPage() {
 
           <p className="mt-4 text-center text-sm text-muted-foreground">
             {lang === "ar" ? "ليس لديك حساب؟" : "No account yet?"}{" "}
-            <Link href="/register" className="font-medium text-gold hover:underline">
+            <Link href="/register" className="font-medium text-[var(--apple-blue)] hover:underline">
               {lang === "ar" ? "أنشئ حسابًا" : "Create one"}
             </Link>
           </p>

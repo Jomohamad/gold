@@ -121,7 +121,7 @@ export function MfaManager({ variant }: { variant: "admin" | "account" }) {
   }
 
   return (
-    <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+    <Card className="border-border bg-card backdrop-blur-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-sm">
           {enrolled ? (
@@ -157,7 +157,7 @@ export function MfaManager({ variant }: { variant: "admin" | "account" }) {
             <Button
               onClick={() => startEnroll.mutate()}
               disabled={busy || !currentPassword}
-              className="w-full gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+              className="w-full gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
             >
               {startEnroll.isPending ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}
               {t("admin.mfa.enable")}
@@ -207,7 +207,7 @@ export function MfaManager({ variant }: { variant: "admin" | "account" }) {
               <Button
                 onClick={() => confirmEnroll.mutate()}
                 disabled={busy || !code}
-                className="flex-1 gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+                className="flex-1 gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
               >
                 {confirmEnroll.isPending ? <Loader2 className="size-4 animate-spin" /> : <ShieldCheck className="size-4" />}
                 {t("admin.mfa.verify")}

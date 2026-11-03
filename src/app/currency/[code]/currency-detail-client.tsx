@@ -31,7 +31,7 @@ const HISTORY_DAYS = 30
 const RATES_ENDPOINT = "/api/currency"
 const HISTORY_ENDPOINT = `/api/currency?history=${HISTORY_DAYS}`
 
-const GOLD = "#FBBF24"
+const GOLD = "#0071e3"
 
 function getRateFromRatesMap(rates: unknown, code: string): number | null {
   if (!rates || typeof rates !== "object") return null
@@ -63,9 +63,9 @@ interface ChartTooltipProps {
 function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
   if (!active || !payload || payload.length === 0) return null
   return (
-    <div className="glass rounded-lg border border-border/60 px-3 py-2 text-xs">
+    <div className="bg-card rounded-lg border border-border px-3 py-2 text-xs">
       <p className="font-medium text-muted-foreground">{String(label ?? "")}</p>
-      <p className="font-mono text-gold">
+      <p className="font-mono text-[var(--apple-blue)]">
         {Number(payload[0].value).toLocaleString("en-US", { maximumFractionDigits: 6 })}
       </p>
     </div>
@@ -202,8 +202,8 @@ const fetchLive = useCallback(async () => {
 
   if (!entry) {
     return (
-      <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-        <Card className="glass">
+      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
+        <Card className="bg-card">
           <CardContent className="flex flex-col items-center justify-center py-16">
             <AlertTriangle className="mb-4 size-12 text-red-400" />
             <p className="mb-1 font-medium text-red-400">{t("currency.detail.notFound")}</p>
@@ -222,7 +222,7 @@ const fetchLive = useCallback(async () => {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -233,19 +233,19 @@ const fetchLive = useCallback(async () => {
           <div>
             <Link
               href="/currency"
-              className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-gold"
+              className="mb-3 inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-[var(--apple-blue)]"
             >
               <ArrowLeft className="size-3.5" />
               {t("currency.detail.back")}
             </Link>
             <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-                <Globe className="size-5 text-gold" />
+              <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+                <Globe className="size-5 text-[var(--apple-blue)]" />
               </div>
               <div>
-                <h1 className="flex items-center gap-3 text-2xl font-bold text-foreground">
+                <h1 className="flex items-center gap-3 text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
                   {displayName}
-                  <span className="rounded-md bg-gold/10 px-2 py-0.5 font-mono text-sm font-semibold text-gold">
+                  <span className="rounded-md bg-secondary px-2 py-0.5 font-mono text-sm font-semibold text-[var(--apple-blue)]">
                     {entry?.code ?? code}
                   </span>
                 </h1>
@@ -318,7 +318,7 @@ const fetchLive = useCallback(async () => {
         </div>
 
         {error && !isLoading ? (
-          <Card className="glass">
+          <Card className="bg-card">
             <CardContent className="flex flex-col items-center justify-center py-16">
               <AlertTriangle className="mb-4 size-12 text-red-400" />
               <p className="font-medium text-red-400">{t("currency.loadError")}</p>
@@ -330,25 +330,25 @@ const fetchLive = useCallback(async () => {
           </Card>
         ) : (
           <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="glass lg:col-span-1">
+            <Card className="bg-card lg:col-span-1">
               <CardContent className="p-5">
                 <p className="mb-1 text-sm font-medium text-foreground">{t("currency.detail.code")}</p>
-                <p className="mb-4 font-mono text-2xl font-bold text-gold">{entry?.code ?? code}</p>
+                <p className="mb-4 font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-[var(--apple-blue)]">{entry?.code ?? code}</p>
 
                 <p className="mb-1 text-sm text-muted-foreground">{t("currency.detail.rateVsUsd")}</p>
                 {isLoading ? (
                   <Skeleton className="h-6 w-28" />
                 ) : rate !== null ? (
-                  <p className="font-mono text-lg font-semibold text-foreground">
+                  <p className="font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
                     {rate.toLocaleString(locale, { maximumFractionDigits: 4 })}{" "}
                     <span className="text-sm text-muted-foreground">{entry?.code ?? code}</span>
                   </p>
                 ) : (
-                  <p className="font-mono text-lg font-semibold text-red-400">{t("common.notAvailable")}</p>
+                  <p className="font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] text-red-400">{t("common.notAvailable")}</p>
                 )}
 
                 {changeInfo && (
-                  <div className="mt-4 rounded-lg border border-gold/20 bg-gold/5 p-3">
+                  <div className="mt-4 rounded-lg border border-[var(--apple-blue)]/20 bg-[var(--apple-paper-frost)] p-3">
                     <p className="text-xs text-muted-foreground">{t("currency.detail.dayChange")}</p>
                     <p
                       className={`mt-1 font-mono text-sm font-semibold ${
@@ -369,7 +369,7 @@ const fetchLive = useCallback(async () => {
               </CardContent>
             </Card>
 
-            <Card className="glass lg:col-span-2">
+            <Card className="bg-card lg:col-span-2">
               <CardContent className="p-5">
                 <h2 className="mb-1 font-heading text-base font-semibold text-foreground">
                   {t("currency.detail.summary")}
@@ -398,7 +398,7 @@ const fetchLive = useCallback(async () => {
           </div>
         )}
 
-        <Card className="glass">
+        <Card className="bg-card">
           <CardContent className="p-5">
             <h2 className="font-heading text-base font-semibold text-foreground">{t("currency.detail.chart")}</h2>
             <p className="mb-4 max-w-3xl text-xs leading-relaxed text-muted-foreground">
@@ -454,14 +454,14 @@ const fetchLive = useCallback(async () => {
           </CardContent>
         </Card>
 
-        <Card className="glass">
+        <Card className="bg-card">
           <CardContent className="p-5">
             <h2 className="font-heading text-base font-semibold text-foreground">{t("currency.detail.compare")}</h2>
             <p className="mb-4 text-xs text-muted-foreground">{t("currency.detail.compareDesc")}</p>
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <thead>
-                  <tr className="border-b border-border/50 bg-muted/30">
+                  <tr className="border-b border-border bg-muted/30">
                     <th className="px-4 py-3 text-start font-medium text-muted-foreground">
                       {t("currency.colCurrency")}
                     </th>
@@ -474,13 +474,13 @@ const fetchLive = useCallback(async () => {
                   {comparison.map((row) => (
                     <tr
                       key={row.code}
-                      className="border-b border-border/30 last:border-b-0 hover:bg-muted/20 transition-colors"
+                      className="border-b border-border last:border-b-0 hover:bg-muted/20 transition-colors"
                     >
                       <td className="px-4 py-3 font-medium text-foreground">
                         {row.label}{" "}
                         <span className="ms-1 text-xs text-muted-foreground">({row.symbol})</span>
                       </td>
-                      <td className="px-4 py-3 font-mono font-semibold text-gold">
+                      <td className="px-4 py-3 font-mono font-semibold text-[var(--apple-blue)]">
                         {row.value !== null
                           ? row.value.toLocaleString(locale, { maximumFractionDigits: 6 })
                           : t("common.notAvailable")}{" "}

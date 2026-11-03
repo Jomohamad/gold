@@ -50,11 +50,11 @@ export default function AdminAccessLogPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-[#FBBF24]/10">
-            <ScrollText className="size-5 text-[#FBBF24]" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <ScrollText className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">
+            <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
               {lang === "ar" ? "سجل الوصول" : "Access log"}
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -73,7 +73,7 @@ export default function AdminAccessLogPage() {
               variant={filter === f.value ? "default" : "outline"}
               className={cn(
                 "h-8 text-xs",
-                filter === f.value && "bg-[#FBBF24] text-black hover:bg-[#F59E0B]"
+                filter === f.value && "bg-[var(--apple-pricing-blue)] text-white hover:bg-[#34c759]"
               )}
               onClick={() => setFilter(f.value)}
             >
@@ -94,17 +94,17 @@ export default function AdminAccessLogPage() {
       </div>
 
       {isError ? (
-        <Card className="glass border-destructive/40">
+        <Card className="bg-card border-destructive/40">
           <CardContent className="py-8 text-center text-sm text-destructive">
             {lang === "ar" ? "تعذر تحميل السجل." : "Failed to load the access log."}
           </CardContent>
         </Card>
       ) : isLoading ? (
         <div className="flex min-h-[40vh] items-center justify-center">
-          <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[#FBBF24]" />
+          <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[var(--apple-pricing-blue)]" />
         </div>
       ) : entries.length === 0 ? (
-        <Card className="glass border-border/50">
+        <Card className="bg-card border-border">
           <CardContent className="py-12 text-center">
             <Shield className="mx-auto mb-3 size-8 text-muted-foreground/50" />
             <p className="text-sm text-muted-foreground">
@@ -118,11 +118,11 @@ export default function AdminAccessLogPage() {
         <motion.div
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          className="overflow-hidden rounded-xl border border-border/50"
+          className="overflow-hidden rounded-xl border border-border"
         >
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-border/30 bg-muted/40">
+              <tr className="border-b border-border bg-muted/40">
                 <th className="px-3 py-2.5 text-start text-xs font-medium text-muted-foreground">
                   {lang === "ar" ? "النتيجة" : "Result"}
                 </th>
@@ -152,7 +152,7 @@ export default function AdminAccessLogPage() {
                 const ok = entry.success === 1;
                 const reason = REASON_LABELS[entry.reason];
                 return (
-                  <tr key={entry.id} className="border-b border-border/20 transition-colors hover:bg-[#FBBF24]/5">
+                  <tr key={entry.id} className="border-b border-border transition-colors hover:bg-secondary">
                     <td className="px-3 py-2.5">
                       <span
                         className={cn(

@@ -13,9 +13,9 @@ export default function AdminAnalyticsPage() {
 
   if (disabled) {
     return (
-      <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border/50 bg-card/40 py-20 text-center">
+      <div className="flex flex-col items-center justify-center gap-3 rounded-2xl border border-border bg-card py-20 text-center">
         <ShieldOff className="size-10 text-muted-foreground/50" />
-        <p className="text-lg font-semibold text-foreground">
+        <p className="text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
           {lang === "ar" ? "قسم التحليلات معطّل" : "Analytics is disabled"}
         </p>
         <p className="max-w-md text-sm text-muted-foreground">
@@ -23,7 +23,7 @@ export default function AdminAnalyticsPage() {
             ? "إحصائيات الزوار غير متاحة حاليًا. يمكنك تفعيلها من إدارة الصفحات."
             : "Visitor analytics is currently unavailable. You can enable it from Pages management."}
         </p>
-        <Link href="/admin/pages" className="text-sm font-medium text-[#FBBF24] hover:underline">
+        <Link href="/admin/pages" className="text-sm font-medium text-[var(--apple-blue)] hover:underline">
           {lang === "ar" ? "إدارة الصفحات" : "Pages management"}
         </Link>
       </div>
@@ -33,11 +33,11 @@ export default function AdminAnalyticsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <div className="flex size-10 items-center justify-center rounded-xl bg-[#FBBF24]/10">
-          <BarChart3 className="size-5 text-[#FBBF24]" />
+        <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+          <BarChart3 className="size-5 text-[var(--apple-blue)]" />
         </div>
         <div>
-          <h1 className="text-2xl font-bold text-foreground">
+          <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
             {lang === "ar" ? "التحليلات" : "Analytics"}
           </h1>
           <p className="text-sm text-muted-foreground">

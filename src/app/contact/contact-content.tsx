@@ -133,19 +133,19 @@ export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) 
   return (
     <div className="min-h-screen">
       <section className="relative overflow-hidden px-4 py-24 sm:px-6 lg:px-8">
-        <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,rgba(251,191,36,0.08),transparent_60%)]" />
+        <div className="pointer-events-none absolute inset-0 hidden" />
         <div className="relative mx-auto max-w-3xl text-center">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.6 }}
           >
-            <span className="mb-4 inline-block rounded-full border border-gold/20 bg-gold/10 px-4 py-1.5 text-sm font-medium text-gold">
+            <span className="type-kicker mb-4 block">
               {(lang === "ar" ? "تواصل معنا" : "Contact Us")}
             </span>
-            <h1 className="mt-6 text-4xl font-bold tracking-tight text-foreground sm:text-5xl">
+            <h1 className="mt-6 text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
               {get("heroTitle", lang)}{" "}
-              <span className="bg-gradient-to-l from-gold to-gold-dark bg-clip-text text-transparent">
+              <span className="text-foreground">
                 {get("heroHighlight", lang)}
               </span>
             </h1>
@@ -174,17 +174,17 @@ export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) 
                 >
                   <CardWrapper
                     {...cardProps}
-                    className="glass group block rounded-2xl border border-border/50 p-5 text-center transition-all duration-300 hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5"
+                    className="bg-card group block rounded-2xl border border-border p-5 text-center transition-all duration-300 hover:border-[var(--apple-blue)]/30 "
                   >
-                    <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-xl bg-gold/10 text-gold transition-colors group-hover:bg-gold/20">
+                    <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-full bg-secondary text-[var(--apple-blue)] transition-colors group-hover:bg-secondary">
                       <card.icon className="h-5 w-5" />
                     </div>
                     <h3 className="text-sm font-semibold text-foreground">
                       {card.title}
                     </h3>
-                    <p className="mt-1 text-sm font-medium text-gold">
+                    <p className="mt-1 text-sm font-medium text-[var(--apple-blue)]">
                       {card.value}
-                      {card.href && <ExternalLink className="mr-1 inline h-3 w-3" />}
+                      {card.href && <ExternalLink className="ms-1 inline h-3 w-3" />}
                     </p>
                     <p className="mt-0.5 text-xs text-muted-foreground">
                       {card.description}
@@ -204,14 +204,14 @@ export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) 
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.6 }}
-            className="glass overflow-hidden rounded-2xl border border-border/50 p-6 sm:p-8"
+            className="bg-card overflow-hidden rounded-2xl border border-border p-6 sm:p-8"
           >
             {submitted ? (
               <div className="py-12 text-center">
-                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-gold/10 text-gold">
+                <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-secondary text-[var(--apple-blue)]">
                   <Send className="h-6 w-6" />
                 </div>
-                <h3 className="text-xl font-bold text-foreground">
+                <h3 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
                   {get("successTitle", lang)}
                 </h3>
                 <p className="mt-2 text-muted-foreground">
@@ -229,7 +229,7 @@ export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) 
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={get("namePlaceholder", lang)}
-                    className="h-10 bg-background/50"
+                    className="h-10 bg-background"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -241,7 +241,7 @@ export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) 
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
                     placeholder={get("subjectPlaceholder", lang)}
-                    className="h-10 bg-background/50"
+                    className="h-10 bg-background"
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -254,7 +254,7 @@ export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) 
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
                     placeholder={get("messagePlaceholder", lang)}
-                    className="w-full rounded-lg border border-input bg-background/50 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-input/30"
+                    className="w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-input/30"
                   />
                 </div>
                 {turnstileConfigured && (
@@ -267,12 +267,12 @@ export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) 
                 <Button
                   type="submit"
                   disabled={submitting}
-                  className="w-full bg-gold text-black hover:bg-gold-dark sm:w-auto"
+                  className="w-full bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] sm:w-auto"
                 >
                   {submitting ? (
-                    <Loader2 className="ml-2 h-4 w-4 animate-spin" />
+                    <Loader2 className="ms-2 h-4 w-4 animate-spin" />
                   ) : (
-                    <Send className="ml-2 h-4 w-4" />
+                    <Send className="ms-2 h-4 w-4" />
                   )}
                   {get("submit", lang)}
                 </Button>

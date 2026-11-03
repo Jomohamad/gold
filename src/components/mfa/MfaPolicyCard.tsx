@@ -34,7 +34,7 @@ function PolicyToggle({
       disabled={disabled}
       className={
         "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 " +
-        (enabled ? "bg-emerald-500" : "bg-muted border border-border/50") +
+        (enabled ? "bg-emerald-500" : "bg-muted border border-border") +
         (disabled ? " cursor-not-allowed opacity-40" : "")
       }
     >
@@ -84,10 +84,10 @@ export function MfaPolicyCard() {
   };
 
   return (
-    <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+    <Card className="border-border bg-card backdrop-blur-sm">
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-sm">
-          <ShieldCheck className="size-4 text-[#FBBF24]" />
+          <ShieldCheck className="size-4 text-[var(--apple-blue)]" />
           {isAr ? "سياسة التحقق بخطوتين" : "Two-factor policy"}
         </CardTitle>
       </CardHeader>

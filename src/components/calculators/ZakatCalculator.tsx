@@ -160,7 +160,7 @@ export default function ZakatCalculator({ prices }: Props) {
           {items.map((item, index) => (
             <div
               key={item.key}
-              className="grid gap-2 rounded-lg border border-border/60 bg-muted/20 p-3 sm:grid-cols-[1.4fr_0.7fr_1fr_auto]"
+              className="grid gap-2 rounded-lg border border-border bg-muted/20 p-3 sm:grid-cols-[1.4fr_0.7fr_1fr_auto]"
             >
               <label className="flex flex-col gap-1">
                 <span className="text-[11px] text-muted-foreground">
@@ -251,13 +251,13 @@ export default function ZakatCalculator({ prices }: Props) {
             </Button>
           )}
           {user && (portfolio.data?.holdings.length ?? 0) === 0 && (
-            <Link href="/portfolio" className="text-xs text-gold hover:underline">
+            <Link href="/portfolio" className="text-xs text-[var(--apple-blue)] hover:underline">
               {isAr ? "أضف مقتنيات إلى محفظتك أولًا" : "Add holdings to your portfolio first"}
             </Link>
           )}
         </div>
 
-        <div className="grid gap-3 rounded-lg border border-border/60 bg-muted/20 p-3 sm:grid-cols-3">
+        <div className="grid gap-3 rounded-lg border border-border bg-muted/20 p-3 sm:grid-cols-3">
           <label className="flex flex-col gap-1">
             <span className="text-[11px] text-muted-foreground">
               {isAr ? "أساس التقييم" : "Valuation basis"}
@@ -319,7 +319,7 @@ export default function ZakatCalculator({ prices }: Props) {
       </form>
 
       {result && (
-        <div className="space-y-4 rounded-lg border border-gold/30 bg-gold/5 p-4">
+        <div className="space-y-4 rounded-lg border border-[var(--apple-blue)]/30 bg-[var(--apple-paper-frost)] p-4">
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <ResultCell
               label={isAr ? "الوزن الإجمالي" : "Total weight"}
@@ -462,7 +462,7 @@ function ResultCell({
   return (
     <div>
       <p className="text-[11px] text-muted-foreground">{label}</p>
-      <p className={strong ? "text-xl font-bold text-gold" : "font-semibold text-foreground"} dir="ltr">
+      <p className={strong ? "text-[21px] leading-snug font-semibold tracking-[-0.02em] text-[var(--apple-blue)]" : "font-semibold text-foreground"} dir="ltr">
         {value}
       </p>
     </div>

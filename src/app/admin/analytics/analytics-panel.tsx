@@ -82,16 +82,16 @@ function StatCard({
       animate={{ opacity: 1, y: 0 }}
       transition={{ delay, duration: 0.4 }}
     >
-      <Card className="glass overflow-hidden border-border/50 transition-all hover:border-[#FBBF24]/30">
+      <Card className="bg-card overflow-hidden border-border transition-all hover:border-border">
         <CardContent className="flex items-start justify-between p-4">
           <div className="space-y-1">
             <p className="text-xs font-medium text-muted-foreground">{label}</p>
-            <p className="font-mono text-2xl font-bold text-foreground">
+            <p className="font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
               {value.toLocaleString("en-US")}
             </p>
           </div>
           <div
-            className="flex size-9 shrink-0 items-center justify-center rounded-xl"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full"
             style={{ backgroundColor: `${color}1f` }}
           >
             <Icon className="size-4" style={{ color }} />
@@ -116,7 +116,7 @@ function BreakdownList({
   const total = rows.reduce((sum, r) => sum + r.c, 0);
 
   return (
-    <Card className="glass border-border/50">
+    <Card className="bg-card border-border">
       <CardHeader className="pb-2">
         <CardTitle className="text-sm font-semibold">{title}</CardTitle>
       </CardHeader>
@@ -138,7 +138,7 @@ function BreakdownList({
                 </div>
                 <div className="h-1.5 overflow-hidden rounded-full bg-muted">
                   <div
-                    className="h-full rounded-full bg-[#FBBF24] transition-all"
+                    className="h-full rounded-full bg-[var(--apple-pricing-blue)] transition-all"
                     style={{ width: `${Math.max(pct, 2)}%` }}
                   />
                 </div>
@@ -165,7 +165,7 @@ export default function AdminAnalyticsPanel() {
 
   if (isError) {
     return (
-      <Card className="glass border-destructive/40">
+      <Card className="bg-card border-destructive/40">
         <CardContent className="space-y-1 py-8 text-center text-sm text-destructive">
           <p>{lang === "ar" ? "تعذر تحميل التحليلات." : "Failed to load analytics."}</p>
           <p className="text-xs text-muted-foreground">
@@ -180,7 +180,7 @@ export default function AdminAnalyticsPanel() {
   if (isLoading && !data) {
     return (
       <div className="flex min-h-[40vh] items-center justify-center">
-        <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[#FBBF24]" />
+        <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[var(--apple-pricing-blue)]" />
       </div>
     );
   }
@@ -189,7 +189,7 @@ export default function AdminAnalyticsPanel() {
   // failure, so say so instead of showing an error card.
   if (data && data.hasData === false) {
     return (
-      <Card className="glass border-border/50">
+      <Card className="bg-card border-border">
         <CardContent className="flex flex-col items-center gap-2 py-12 text-center">
           <EyeOff className="size-6 text-muted-foreground" />
           <p className="text-sm font-medium text-foreground">{empty}</p>
@@ -238,19 +238,19 @@ export default function AdminAnalyticsPanel() {
           label={lang === "ar" ? "زوار فريدون (7 أيام)" : "Visitors (7d)"}
           value={period?.visitors ?? 0}
           icon={Globe}
-          color="#F59E0B"
+          color="#34c759"
           delay={0.2}
         />
         <StatCard
           label={lang === "ar" ? "أحداث (7 أيام)" : "Events (7d)"}
           value={period?.events ?? 0}
           icon={BarChart3}
-          color="#FBBF24"
+          color="#0071e3"
           delay={0.25}
         />
       </div>
 
-      <Card className="glass border-border/50">
+      <Card className="bg-card border-border">
         <CardHeader className="pb-3">
           <CardTitle className="text-sm font-semibold">
             {lang === "ar" ? "ملخص حسب الفترة" : "Period summary"}
@@ -260,7 +260,7 @@ export default function AdminAnalyticsPanel() {
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border/30">
+                <tr className="border-b border-border">
                   <th className="px-3 py-2 text-start text-xs font-medium text-muted-foreground">
                     {lang === "ar" ? "الفترة" : "Period"}
                   </th>
@@ -282,7 +282,7 @@ export default function AdminAnalyticsPanel() {
                 {PERIODS.map((p) => {
                   const row = data?.overviewByPeriod?.[p.key];
                   return (
-                    <tr key={p.key} className="border-b border-border/20 last:border-0">
+                    <tr key={p.key} className="border-b border-border last:border-0">
                       <td className="px-3 py-2 font-medium text-foreground">
                         {lang === "ar" ? p.label.ar : p.label.en}
                       </td>
@@ -308,7 +308,7 @@ export default function AdminAnalyticsPanel() {
       </Card>
 
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card className="glass border-border/50">
+        <Card className="bg-card border-border">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-semibold">
               {lang === "ar" ? "أكثر المسارات زيارة" : "Top paths (7d)"}

@@ -14,6 +14,10 @@ const socialLinks = [
   { platform: "X", href: "https://x.com/abdalrahmanelge", icon: X },
 ]
 
+/**
+ * Footer on the reference's Studio Mist surface. Legal, quick links and the
+ * cookie control are all preserved; only the visual treatment changes.
+ */
 export function Footer() {
   const { t } = useLanguage()
   const { data } = useGoldPrices()
@@ -44,29 +48,23 @@ export function Footer() {
   ]
 
   return (
-    <footer className="relative border-t border-border bg-card">
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-l from-transparent via-gold/50 to-transparent" />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-x-0 top-0 h-40 bg-[radial-gradient(40rem_12rem_at_50%_-20%,color-mix(in_oklch,var(--color-gold)_10%,transparent),transparent_70%)]"
-      />
-
-      <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+    <footer className="apple-footer">
+      <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
+        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
           <div className="space-y-4">
-            <Link href="/" className="flex items-center gap-2.5">
-              <BrandLogo className="h-12 p-1.5" alt="" />
-              <span className="text-gradient-gold text-lg font-extrabold">
+            <Link href="/" className="flex items-center gap-2.5" aria-label={t("footer.brand")}>
+              <BrandLogo className="h-11 p-1" alt="" />
+              <span className="text-[15px] font-semibold tracking-[-0.02em] text-foreground">
                 {t("footer.brand")}
               </span>
             </Link>
-            <p className="text-sm leading-relaxed text-muted-foreground">
+            <p className="max-w-xs text-[14px] leading-relaxed text-muted-foreground">
               {t("footer.brandDesc")}
             </p>
           </div>
 
           <div>
-            <h3 className="mb-4 text-sm font-semibold text-foreground">
+            <h3 className="mb-4 text-[12px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
               {t("footer.quickLinks")}
             </h3>
             <ul className="space-y-2.5">
@@ -74,7 +72,7 @@ export function Footer() {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-sm text-muted-foreground transition-colors hover:text-gold"
+                    className="text-[14px] text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
                   >
                     {link.label}
                   </Link>
@@ -84,7 +82,7 @@ export function Footer() {
           </div>
 
           <div>
-            <h3 className="mb-4 text-sm font-semibold text-foreground">
+            <h3 className="mb-4 text-[12px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
               {t("footer.legal")}
             </h3>
             <ul className="space-y-2.5">
@@ -92,7 +90,7 @@ export function Footer() {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-sm text-muted-foreground transition-colors hover:text-gold"
+                    className="text-[14px] text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
                   >
                     {link.label}
                   </Link>
@@ -102,7 +100,7 @@ export function Footer() {
                 <button
                   type="button"
                   onClick={() => window.dispatchEvent(new Event(OPEN_CONSENT_SETTINGS_EVENT))}
-                  className="text-start text-sm text-muted-foreground transition-colors hover:text-gold"
+                  className="text-start text-[14px] text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
                 >
                   {t("footer.cookieSettings")}
                 </button>
@@ -110,7 +108,7 @@ export function Footer() {
               <li>
                 <Link
                   href="/faq"
-                  className="text-sm text-muted-foreground transition-colors hover:text-gold"
+                  className="text-[14px] text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
                 >
                   {t("nav.faq")}
                 </Link>
@@ -119,7 +117,7 @@ export function Footer() {
           </div>
 
           <div>
-            <h3 className="mb-4 text-sm font-semibold text-foreground">
+            <h3 className="mb-4 text-[12px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
               {t("footer.followUs")}
             </h3>
             <ul className="space-y-3">
@@ -131,25 +129,24 @@ export function Footer() {
                       href={social.href}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="flex items-center gap-2.5 text-sm text-muted-foreground transition-colors hover:text-gold"
+                      className="flex items-center gap-2.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
                     >
-                      <Icon className="size-4 shrink-0 text-gold" />
+                      <Icon className="size-4 shrink-0" />
                       <span>{social.platform}</span>
                     </a>
                   </li>
                 )
               })}
             </ul>
-
           </div>
         </div>
 
-        <div className="mt-10 border-t border-border pt-6">
+        <div className="mt-12 border-t border-[var(--apple-hairline-silver)] pt-6">
           <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
-            <p className="text-xs text-muted-foreground">
+            <p className="text-[12px] text-muted-foreground">
               © {new Date().getFullYear()} {t("footer.brand")} {t("footer.copyright")}
             </p>
-            <p className="text-xs text-muted-foreground/60">
+            <p className="text-[12px] text-muted-foreground/70">
               {t("footer.disclaimer")}
             </p>
           </div>

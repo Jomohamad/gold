@@ -154,7 +154,7 @@ export function Advertisements() {
       <div
         ref={viewportRef}
         dir="ltr"
-        className="group scrollbar-none relative snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl border border-border/40 bg-gold/5"
+        className="group scrollbar-none relative snap-x snap-mandatory overflow-x-auto overscroll-x-contain rounded-2xl border border-border bg-[var(--apple-paper-frost)]"
         onScroll={handleScroll}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
@@ -177,7 +177,7 @@ export function Advertisements() {
                 scrollToIndex(indexRef.current - 1, true);
                 restartTimer();
               }}
-              className="absolute start-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border/50 bg-black/40 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
+              className="absolute start-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border bg-black/40 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
             >
               <ChevronLeft className="size-4 rtl:rotate-180" />
             </button>
@@ -188,7 +188,7 @@ export function Advertisements() {
                 scrollToIndex(indexRef.current + 1, true);
                 restartTimer();
               }}
-              className="absolute end-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border/50 bg-black/40 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
+              className="absolute end-2 top-1/2 z-10 -translate-y-1/2 rounded-full border border-border bg-black/40 p-1.5 text-white opacity-0 backdrop-blur-sm transition-opacity group-hover:opacity-100 focus-visible:opacity-100 max-md:opacity-100"
             >
               <ChevronRight className="size-4 rtl:rotate-180" />
             </button>
@@ -210,7 +210,7 @@ export function Advertisements() {
               }}
               className={cn(
                 "h-1.5 rounded-full transition-all",
-                i === safeIndex ? "w-5 bg-gold" : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50"
+                i === safeIndex ? "w-5 bg-[var(--apple-blue)]" : "w-1.5 bg-muted-foreground/30 hover:bg-muted-foreground/50"
               )}
             />
           ))}
@@ -223,13 +223,13 @@ export function Advertisements() {
     <section aria-label={t("advertisements.title")} className="space-y-3">
       <div className="flex items-center justify-between gap-3">
         <span className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
-          <Megaphone className="size-4 text-gold" />
+          <Megaphone className="size-4 text-[var(--apple-blue)]" />
           {t("advertisements.title")}
         </span>
         {count > 1 && (
           <Link
             href="/advertisements"
-            className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-gold transition-colors hover:bg-gold/10"
+            className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-[var(--apple-blue)] transition-colors hover:bg-secondary"
           >
             {t("advertisements.viewMore")}
             <ArrowRight className="size-3.5 rtl:rotate-180" />

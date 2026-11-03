@@ -162,7 +162,7 @@ function StoreProducts({ id }: { id: number }) {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -175,14 +175,14 @@ function StoreProducts({ id }: { id: number }) {
         <div className="flex flex-col gap-1">
           <Link
             href="/admin/stores"
-            className="flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-gold"
+            className="flex w-fit items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-[var(--apple-blue)]"
           >
             <ArrowIcon className="size-3.5" />
             {t("admin.stores.backToStores")}
           </Link>
           <div className="flex items-center gap-2">
-            <Store className="size-5 text-[#FBBF24]" />
-            <h1 className="text-xl font-bold text-foreground">{storeName}</h1>
+            <Store className="size-5 text-[var(--apple-blue)]" />
+            <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{storeName}</h1>
             {store && (
               <Badge
                 variant={store.is_active ? "default" : "secondary"}
@@ -197,7 +197,7 @@ function StoreProducts({ id }: { id: number }) {
         <Button
           size="sm"
           onClick={openAdd}
-          className="gap-1.5 bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+          className="gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
         >
           <Plus className="size-3.5" />
           {t("admin.stores.addProduct")}
@@ -217,16 +217,16 @@ function StoreProducts({ id }: { id: number }) {
                 exit={{ opacity: 0, scale: 0.95 }}
                 layout
               >
-                <Card className="border-border/50 bg-card/50 backdrop-blur-sm transition-colors hover:border-border">
+                <Card className="border-border bg-card backdrop-blur-sm transition-colors hover:border-border">
                   <CardHeader>
                     <div className="flex items-start justify-between gap-2">
                       <div className="flex items-center gap-3">
-                        <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border/40 bg-muted">
+                        <div className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-border bg-muted">
                           {p.image_url ? (
                             // eslint-disable-next-line @next/next/no-img-element
                             <img src={p.image_url} alt="" className="h-full w-full object-contain" />
                           ) : (
-                            <Package className="size-5 text-gold" />
+                            <Package className="size-5 text-[var(--apple-blue)]" />
                           )}
                         </div>
                         <CardTitle className="text-sm">{p.name_en || p.name_ar}</CardTitle>
@@ -261,7 +261,7 @@ function StoreProducts({ id }: { id: number }) {
                           : ""}
                       </p>
                     ) : null}
-                    <p className="font-mono text-lg font-bold text-[#FBBF24]">
+                    <p className="font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] text-[var(--apple-blue)]">
                       {price !== null ? (
                         <>
                           {formatPrice(price)}
@@ -362,7 +362,7 @@ function StoreProducts({ id }: { id: number }) {
               </div>
             </div>
 
-            <div className="rounded-lg border border-border/40 bg-muted/20 p-3">
+            <div className="rounded-lg border border-border bg-muted/20 p-3">
               <div className="grid grid-cols-2 gap-3">
                 <div className="flex flex-col gap-1.5">
                   <label className="text-xs font-medium text-muted-foreground">{t("admin.stores.priceType")}</label>
@@ -433,7 +433,7 @@ function StoreProducts({ id }: { id: number }) {
                     <Coins className="size-3 shrink-0" />
                     {t("admin.stores.goldPriceHint")}
                     {previewPrice(form) !== null && (
-                      <span className="font-semibold text-gold">
+                      <span className="font-semibold text-[var(--apple-blue)]">
                         {formatPrice(previewPrice(form) as number)} EGP
                       </span>
                     )}
@@ -477,7 +477,7 @@ function StoreProducts({ id }: { id: number }) {
                 (!form.name_ar.trim() && !form.name_en.trim()) ||
                 (form.price_type === "gold" && !form.gold_amount)
               }
-              className="bg-[#FBBF24] text-black hover:bg-[#F59E0B] font-semibold"
+              className="bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
             >
               {createProduct.isPending || updateProduct.isPending ? (
                 <Loader2 className="size-4 animate-spin" />

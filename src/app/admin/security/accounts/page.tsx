@@ -84,11 +84,11 @@ export default function AdminModeratorsPage() {
     <div className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-[#FBBF24]/10">
-            <UserCog className="size-5 text-[#FBBF24]" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <UserCog className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-foreground">{t("admin.nav.adminAccounts")}</h1>
+            <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("admin.nav.adminAccounts")}</h1>
             <p className="text-sm text-muted-foreground">{t("admin.moderators.subtitle")}</p>
           </div>
         </div>
@@ -113,7 +113,7 @@ export default function AdminModeratorsPage() {
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
         </div>
       ) : moderators.length === 0 ? (
-        <Card className="border-border/50">
+        <Card className="border-border">
           <CardContent className="flex flex-col items-center gap-2 p-8 text-center">
             <ShieldCheck className="size-8 text-muted-foreground/50" />
             <p className="text-sm text-muted-foreground">{t("admin.moderators.empty")}</p>
@@ -165,7 +165,7 @@ function CreateModeratorCard({
   };
 
   return (
-    <Card className="border-border/50">
+    <Card className="border-border">
       <CardHeader className="pb-3">
         <CardTitle className="text-sm font-semibold">{t("admin.moderators.createTitle")}</CardTitle>
       </CardHeader>
@@ -286,7 +286,7 @@ function PermissionEditor({
       <div className="flex items-center justify-between">
         <label className="text-sm font-medium text-foreground">{t("admin.moderators.permissions")}</label>
         <div className="flex gap-2 text-xs">
-          <button type="button" onClick={onAll} className="text-[#FBBF24] hover:underline">
+          <button type="button" onClick={onAll} className="text-[var(--apple-blue)] hover:underline">
             {t("admin.moderators.all")}
           </button>
           <button type="button" onClick={onNone} className="text-muted-foreground hover:underline">
@@ -298,7 +298,7 @@ function PermissionEditor({
         {ALL_ADMIN_PERMISSIONS.map((permission) => (
           <label
             key={permission}
-            className="flex cursor-pointer items-center gap-2 rounded-lg border border-border/60 px-2 py-1.5 text-xs"
+            className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-2 py-1.5 text-xs"
           >
             <input
               type="checkbox"
@@ -310,7 +310,7 @@ function PermissionEditor({
                     : [...permissions, permission]
                 )
               }
-              className="accent-[#FBBF24]"
+              className="accent-[var(--apple-pricing-blue)]"
             />
             <span className="text-foreground">
               {PERMISSION_LABELS[permission]?.[lang === "ar" ? "ar" : "en"] ?? permission}
@@ -404,7 +404,7 @@ function ModeratorCard({
   };
 
   return (
-    <Card className="border-border/50">
+    <Card className="border-border">
       <CardContent className="p-4">
         {!editing ? (
           <div className="flex flex-wrap items-start justify-between gap-3">
@@ -502,7 +502,7 @@ function ModeratorCard({
               )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 border-t border-border/60 pt-3">
+            <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
               <Button type="submit" disabled={saving} className="gap-1.5">
                 {saving ? <Loader2 className="size-4 animate-spin" /> : <Pencil className="size-4" />}
                 {t("admin.moderators.save")}

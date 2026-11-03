@@ -21,7 +21,8 @@ export function PriceTicker() {
   const [scrolled, setScrolled] = useState(false)
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10)
+    const onScroll = () => setScrolled(window.scrollY > 8)
+    onScroll()
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
@@ -69,7 +70,7 @@ export function PriceTicker() {
         <div
           key={`${group}-${item.id}`}
           dir={itemDirection}
-          className="flex items-center gap-2 px-5 text-xs"
+          className="flex items-center gap-2 px-4 text-[11px] sm:px-5"
         >
           <span className="font-medium text-muted-foreground">{item.text}</span>
           {item.price !== undefined && item.change !== undefined && (
@@ -101,13 +102,12 @@ export function PriceTicker() {
   return (
     <div
       className={cn(
-        "relative w-full overflow-hidden border-b border-border py-1.5 motion-reduce:overflow-x-auto",
-        scrolled ? "glass" : "bg-card/50"
+        "relative w-full overflow-hidden border-b border-border py-2 motion-reduce:overflow-x-auto",
+        scrolled
+          ? "bg-[color-mix(in_srgb,var(--apple-studio-mist)_88%,transparent)] backdrop-blur-md"
+          : "bg-[var(--apple-studio-mist)]"
       )}
     >
-      <div className="pointer-events-none absolute inset-y-0 left-0 z-10 w-16 bg-gradient-to-r from-background to-transparent motion-reduce:hidden" />
-      <div className="pointer-events-none absolute inset-y-0 right-0 z-10 w-16 bg-gradient-to-l from-background to-transparent motion-reduce:hidden" />
-
       {/* Exactly two identical groups, no outer gap. Translating by 50% lands
           the second group exactly where the first started, so there is no gap
           or jump at the loop point in either language. */}

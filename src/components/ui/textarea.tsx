@@ -2,19 +2,18 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Multiline text input used by the forum comment forms.
- *
- * Styled from the same tokens as the existing `Input` component so the comment
- * boxes match the current theme instead of the browser default.
+ * Multiline text input used by the forum, suggestions and admin forms.
+ * Shares the reference tokens with `Input` but uses a 20px corner so wrapped
+ * text keeps a comfortable measure.
  */
 const Textarea = React.forwardRef<HTMLTextAreaElement, React.ComponentProps<"textarea">>(
   ({ className, ...props }, ref) => (
     <textarea
       ref={ref}
       className={cn(
-        "flex min-h-[80px] w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground shadow-sm transition-colors",
-        "placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring",
-        "disabled:cursor-not-allowed disabled:opacity-50",
+        "flex min-h-[96px] w-full rounded-[20px] border border-[var(--apple-steel)] bg-card px-4 py-3 text-[15px] leading-relaxed text-foreground transition-colors",
+        "placeholder:text-[var(--apple-steel)] focus-visible:border-[var(--apple-pricing-blue)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--apple-pricing-blue)]/25",
+        "disabled:cursor-not-allowed disabled:bg-[var(--apple-control-gray)] disabled:opacity-60",
         className
       )}
       {...props}

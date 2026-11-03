@@ -69,7 +69,7 @@ function AnimatedNumber({ value, prefix = "", suffix = "" }: { value: number | n
       key={value}
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
-      className="font-mono text-2xl font-bold text-foreground"
+      className="font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground"
     >
       {prefix}
       {value.toLocaleString("ar-EG")}
@@ -78,7 +78,7 @@ function AnimatedNumber({ value, prefix = "", suffix = "" }: { value: number | n
   );
 }
 
-function MiniSparkline({ data, color = "#FBBF24" }: { data: number[]; color?: string }) {
+function MiniSparkline({ data, color = "#0071e3" }: { data: number[]; color?: string }) {
   if (!data || data.length < 2) return null;
   const max = Math.max(...data);
   const min = Math.min(...data);
@@ -207,7 +207,7 @@ export default function AnalyticsContent() {
           prefix: "",
           suffix: " ج.م",
           icon: TrendingUp,
-          color: "#FBBF24",
+          color: "#0071e3",
           sparkData: stats.sparkData,
           trend: "up" as const,
         },
@@ -262,7 +262,7 @@ export default function AnalyticsContent() {
           prefix: "±",
           suffix: " ج.م",
           icon: Target,
-          color: "#F59E0B",
+          color: "#34c759",
           sparkData: stats.monthlySparkData,
           trend: "up" as const,
         },
@@ -270,7 +270,7 @@ export default function AnalyticsContent() {
     : [];
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -278,11 +278,11 @@ export default function AnalyticsContent() {
         className="space-y-8"
       >
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-            <BarChart3 className="size-5 text-gold" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <BarChart3 className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">{t("analytics.title")}</h1>
+            <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{t("analytics.title")}</h1>
             <p className="text-sm text-muted-foreground">
               {t("analytics.subtitle")}
             </p>
@@ -299,7 +299,7 @@ export default function AnalyticsContent() {
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: i * 0.1, duration: 0.5 }}
               >
-                <Card className="glass group overflow-hidden border-border/50 transition-all hover:border-gold/30 hover:shadow-lg hover:shadow-gold/5">
+                <Card className="bg-card group overflow-hidden border-border transition-all hover:border-[var(--apple-blue)]/30 ">
                   <CardContent className="space-y-4">
                     <div className="flex items-start justify-between">
                       <div className="space-y-2">
@@ -313,13 +313,13 @@ export default function AnalyticsContent() {
                         />
                       </div>
                       <div
-                        className="flex size-10 shrink-0 items-center justify-center rounded-xl transition-colors"
+                        className="flex size-10 shrink-0 items-center justify-center rounded-full transition-colors"
                         style={{ backgroundColor: `${card.color}15` }}
                       >
                         <Icon className="size-5" style={{ color: card.color }} />
                       </div>
                     </div>
-                    <div className="flex items-center justify-between border-t border-border/30 pt-3">
+                    <div className="flex items-center justify-between border-t border-border pt-3">
                       <MiniSparkline data={card.sparkData} color={card.color} />
                       {card.value === null ? (
                         <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">

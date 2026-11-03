@@ -50,7 +50,7 @@ export function AccountMenu({ user }: { user: AccountUser | null }) {
       <Button
         variant="outline"
         size="sm"
-        className="gap-1.5 border-gold/40 text-gold hover:bg-gold/10"
+        className="gap-1.5 border-[var(--apple-blue)]/40 text-[var(--apple-blue)] hover:bg-secondary"
         aria-label={isAr ? "إنشاء حساب" : "Create account"}
         render={<Link href="/register" />}
       >
@@ -67,13 +67,13 @@ export function AccountMenu({ user }: { user: AccountUser | null }) {
           <Button
             variant="ghost"
             size="sm"
-            className="gap-1.5 px-1.5 text-muted-foreground hover:text-gold"
+            className="gap-1.5 px-1.5 text-muted-foreground hover:text-[var(--apple-blue)]"
             aria-label={isAr ? "قائمة الحساب" : "Account menu"}
             title={isAr ? "قائمة الحساب" : "Account menu"}
           />
         }
       >
-        <ProfileAvatar name={user.name} src={user.avatar_url} className="size-7 rounded-lg text-xs" />
+        <ProfileAvatar name={user.name} src={user.avatar_url} className="size-7 rounded-full text-xs" />
         <span className="hidden max-w-28 truncate md:inline">{user.name}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
@@ -87,7 +87,7 @@ export function AccountMenu({ user }: { user: AccountUser | null }) {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={go("/account")} className="cursor-pointer gap-2 py-2">
-          <LayoutDashboard className="size-4 text-gold" />
+          <LayoutDashboard className="size-4 text-[var(--apple-blue)]" />
           {isAr ? "لوحة حسابي" : "Account dashboard"}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={go("/account/profile")} className="cursor-pointer gap-2 py-2">

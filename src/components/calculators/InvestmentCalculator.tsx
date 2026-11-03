@@ -96,30 +96,30 @@ export default function InvestmentCalculator() {
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-border/50 bg-muted/30 p-4 text-center">
+        <div className="rounded-xl border border-border bg-muted/30 p-4 text-center">
           <p className="text-xs text-muted-foreground">{t("invest.totalInvested")}</p>
-          <p className="mt-1 font-mono text-lg font-bold text-foreground">
+          <p className="mt-1 font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
             {totalInvested.toLocaleString(locale)} {t("common.currency")}
           </p>
         </div>
-        <div className="rounded-xl border border-gold/20 bg-gold/5 p-4 text-center">
+        <div className="rounded-xl border border-[var(--apple-blue)]/20 bg-[var(--apple-paper-frost)] p-4 text-center">
           <p className="text-xs text-muted-foreground">{t("invest.compound")}</p>
-          <p className="mt-1 font-mono text-lg font-bold text-gold">
+          <p className="mt-1 font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] text-[var(--apple-blue)]">
             {finalRow?.compoundTotal.toLocaleString(locale)} {t("common.currency")}
           </p>
         </div>
-        <div className="rounded-xl border border-border/50 bg-muted/30 p-4 text-center">
+        <div className="rounded-xl border border-border bg-muted/30 p-4 text-center">
           <p className="text-xs text-muted-foreground">{t("invest.simple")}</p>
-          <p className="mt-1 font-mono text-lg font-bold text-foreground">
+          <p className="mt-1 font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
             {finalRow?.simpleTotal.toLocaleString(locale)} {t("common.currency")}
           </p>
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-border/50">
+      <div className="overflow-x-auto rounded-xl border border-border">
         <table className="w-full text-sm">
           <thead>
-            <tr className="border-b border-border/50 bg-muted/30">
+            <tr className="border-b border-border bg-muted/30">
               <th className="px-4 py-3 text-start font-medium text-muted-foreground">
                 {t("invest.tableYear")}
               </th>
@@ -145,12 +145,12 @@ export default function InvestmentCalculator() {
                   initial={{ opacity: 0, x: -10 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: i * 0.05 }}
-                  className="border-b border-border/30 last:border-b-0 hover:bg-muted/20"
+                  className="border-b border-border last:border-b-0 hover:bg-muted/20"
                 >
                   <td className="px-4 py-3 font-medium text-foreground">
                     {row.year}
                   </td>
-                  <td className="px-4 py-3 font-mono text-gold">
+                  <td className="px-4 py-3 font-mono text-[var(--apple-blue)]">
                     {row.compoundTotal.toLocaleString(locale)} {t("common.currency")}
                   </td>
                   <td className="px-4 py-3 font-mono text-emerald-400">
@@ -170,11 +170,11 @@ export default function InvestmentCalculator() {
       </div>
 
       {finalRow && (
-        <div className="rounded-xl border border-gold/20 bg-gold/5 p-4 text-center">
+        <div className="rounded-xl border border-[var(--apple-blue)]/20 bg-[var(--apple-paper-frost)] p-4 text-center">
           <p className="text-xs text-muted-foreground">
             {t("invest.diffTitle")} {duration} {t("invest.years")}
           </p>
-          <p className="mt-1 font-mono text-lg font-bold text-gold">
+          <p className="mt-1 font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] text-[var(--apple-blue)]">
             +{(finalRow.compoundTotal - finalRow.simpleTotal).toLocaleString(locale)}{" "}
             {t("common.currency")}
           </p>

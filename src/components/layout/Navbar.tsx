@@ -52,23 +52,30 @@ const navLinks = [
   { href: "/store", key: "nav.store", icon: Store, slug: "store" },
 ]
 
+/**
+ * Global store navigation, modelled on the reference: a quiet 56px white bar,
+ * compact 12px labels, no boxes and a hairline edge that appears on scroll.
+ */
 export function Navbar() {
   const pathname = usePathname()
   const [scrolled, setScrolled] = useState(false)
-  const [dark, setDark] = useState(true)
+  const [dark, setDark] = useState(false)
   const { lang, setLang, t } = useLanguage()
   const { data } = useGoldPrices()
   const { data: accountUser } = useCurrentUser()
   const logout = useLogout()
   const visibleNavLinks = navLinks.filter((link) => pageEnabled(data?.settings, link.slug))
+  // The reference theme is light. Dark remains an explicit visitor choice and
+  // an admin-configurable default, but light is the fallback for new visitors.
   const defaultTheme = useMemo(
-    () => data?.settings?.default_theme ?? "dark",
+    () => data?.settings?.default_theme ?? "light",
     [data?.settings?.default_theme]
   )
   const storedThemeRef = useRef<string | null>(null)
 
   useEffect(() => {
-    const onScroll = () => setScrolled(window.scrollY > 10)
+    const onScroll = () => setScrolled(window.scrollY > 8)
+    onScroll()
     window.addEventListener("scroll", onScroll, { passive: true })
     return () => window.removeEventListener("scroll", onScroll)
   }, [])
@@ -79,7 +86,10 @@ export function Navbar() {
     } catch {
       storedThemeRef.current = null
     }
-    if (storedThemeRef.current === "light") {
+    if (storedThemeRef.current === "dark") {
+      setDark(true)
+      document.documentElement.classList.add("dark")
+    } else if (storedThemeRef.current === "light") {
       setDark(false)
       document.documentElement.classList.remove("dark")
     }
@@ -87,7 +97,7 @@ export function Navbar() {
 
   useEffect(() => {
     if (storedThemeRef.current) return
-    const isDark = defaultTheme !== "light"
+    const isDark = defaultTheme === "dark"
     setDark(isDark)
     document.documentElement.classList.toggle("dark", isDark)
   }, [defaultTheme])
@@ -119,48 +129,48 @@ export function Navbar() {
 
   return (
     <motion.header
-      initial={{ y: -20, opacity: 0 }}
+      initial={{ y: -12, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
-      transition={{ duration: 0.5, ease: "easeOut" }}
+      transition={{ duration: 0.4, ease: "easeOut" }}
       className={cn(
-        "sticky top-0 z-50 w-full transition-all duration-300",
+        "sticky top-0 z-50 w-full border-b transition-colors duration-300",
         scrolled
-          ? "glass shadow-lg shadow-black/5 dark:shadow-black/20"
-          : "bg-background/80 backdrop-blur-sm"
+          ? "border-border bg-background/80 backdrop-blur-xl backdrop-saturate-150"
+          : "border-transparent bg-background"
       )}
     >
-      <nav className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-        <Link href="/" className="group flex items-center gap-2.5">
+      <nav className="mx-auto flex h-14 max-w-7xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+        <Link href="/" className="group flex shrink-0 items-center gap-2.5" aria-label={t("nav.brand")}>
           <BrandLogo
-            className="h-10 p-1 transition-shadow duration-300 group-hover:ring-gold/40 sm:h-11"
+            className="h-8 p-0.5 sm:h-9"
+            imageClassName="transition-transform duration-300 group-hover:scale-[1.03]"
             priority
           />
-          <span className="hidden text-gradient-gold text-lg font-extrabold tracking-tight sm:inline">
+          <span className="hidden text-[15px] font-semibold tracking-[-0.02em] text-foreground sm:inline">
             {t("nav.brand")}
           </span>
         </Link>
 
-        <div className="hidden items-center gap-0.5 lg:flex xl:gap-1">
+        <div className="hidden items-center gap-0.5 lg:flex">
           {visibleNavLinks.map((link) => {
-            const Icon = link.icon
             const isActive = pathname === link.href
             return (
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={isActive ? "page" : undefined}
                 className={cn(
-                  "relative flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium transition-colors xl:px-3",
+                  "relative rounded-[10px] px-2.5 py-2 text-[12px] font-medium tracking-[-0.01em] transition-colors",
                   isActive
-                    ? "text-gold"
+                    ? "text-foreground"
                     : "text-muted-foreground hover:text-foreground"
                 )}
               >
-                <Icon className="hidden size-4 xl:block" />
                 {t(link.key)}
                 {isActive && (
-                  <motion.div
+                  <motion.span
                     layoutId="nav-indicator"
-                    className="absolute inset-x-0 -bottom-0.5 h-0.5 rounded-full bg-gold"
+                    className="absolute inset-x-2.5 -bottom-[9px] h-[2px] rounded-full bg-[var(--apple-blue)]"
                     transition={{ type: "spring", stiffness: 350, damping: 30 }}
                   />
                 )}
@@ -169,7 +179,7 @@ export function Navbar() {
           })}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5">
           <SiteSearch />
 
           {/* Accounts are optional: the control is only a shortcut to the member
@@ -183,7 +193,7 @@ export function Navbar() {
             size="icon-sm"
             onClick={toggleLang}
             aria-label={t("a11y.toggleLanguage")}
-            className="text-muted-foreground hover:text-gold"
+            className="text-muted-foreground"
           >
             <Globe className="size-4" />
           </Button>
@@ -193,7 +203,7 @@ export function Navbar() {
             size="icon-sm"
             onClick={toggleTheme}
             aria-label={t("a11y.toggleTheme")}
-            className="text-muted-foreground hover:text-gold"
+            className="text-muted-foreground"
           >
             {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
           </Button>
@@ -212,14 +222,14 @@ export function Navbar() {
               >
                 <Menu className="size-5" />
               </SheetTrigger>
-              <SheetContent side="right" className="w-72 glass">
+              <SheetContent side="right" className="w-72 bg-popover">
                 <SheetHeader>
-                  <SheetTitle className="flex items-center gap-2 text-gold">
-                    <BrandLogo className="h-9 p-1" alt="" />
+                  <SheetTitle className="flex items-center gap-2 text-foreground">
+                    <BrandLogo className="h-8 p-0.5" alt="" />
                     {t("nav.brand")}
                   </SheetTitle>
                 </SheetHeader>
-                <div className="flex flex-col gap-1 px-4">
+                <div className="flex flex-col gap-1 px-4 pb-6">
                   {visibleNavLinks.map((link) => {
                     const Icon = link.icon
                     const isActive = pathname === link.href
@@ -229,11 +239,12 @@ export function Navbar() {
                         render={
                           <Link
                             href={link.href}
+                            aria-current={isActive ? "page" : undefined}
                             className={cn(
-                              "flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium transition-colors",
+                              "flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-medium transition-colors",
                               isActive
-                                ? "bg-gold/10 text-gold"
-                                : "text-muted-foreground hover:bg-muted hover:text-foreground"
+                                ? "bg-secondary text-foreground"
+                                : "text-muted-foreground hover:bg-secondary hover:text-foreground"
                             )}
                           />
                         }
@@ -244,25 +255,25 @@ export function Navbar() {
                     )
                   })}
 
-                  <div className="mt-3 border-t border-border/40 pt-3">
+                  <div className="mt-3 border-t border-border pt-3">
                     {accountUser ? (
                       <>
                         <SheetClose
                           render={
                             <Link
                               href="/account"
-                              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                              className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-medium text-foreground transition-colors hover:bg-secondary"
                             />
                           }
                         >
-                          <User className="size-4 text-gold" />
+                          <User className="size-4" />
                           {accountUser.name}
                         </SheetClose>
                         <SheetClose
                           render={
                             <Link
                               href="/portfolio"
-                              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                              className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                             />
                           }
                         >
@@ -273,7 +284,7 @@ export function Navbar() {
                           render={
                             <Link
                               href="/account/profile"
-                              className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                              className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                             />
                           }
                         >
@@ -283,7 +294,7 @@ export function Navbar() {
                         <button
                           type="button"
                           onClick={() => logout.mutate()}
-                          className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                          className="flex w-full items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                         >
                           <LogOut className="size-4" />
                           {lang === "ar" ? "تسجيل الخروج" : "Sign out"}
@@ -294,11 +305,11 @@ export function Navbar() {
                         render={
                           <Link
                             href="/register"
-                            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+                            className="flex items-center gap-3 rounded-[10px] px-3 py-2.5 text-[14px] font-medium text-foreground transition-colors hover:bg-secondary"
                           />
                         }
                       >
-                        <User className="size-4 text-gold" />
+                        <User className="size-4" />
                         {lang === "ar" ? "إنشاء حساب" : "Create account"}
                       </SheetClose>
                     )}

@@ -64,7 +64,7 @@ export default function AdminMarketPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -73,8 +73,8 @@ export default function AdminMarketPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="flex items-center gap-2 text-xl font-bold text-foreground">
-            <LineChart className="size-5 text-[#FBBF24]" />
+          <h1 className="flex items-center gap-2 text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
+            <LineChart className="size-5 text-[var(--apple-blue)]" />
             {t("admin.market.title")}
           </h1>
           <p className="text-sm text-muted-foreground">{t("admin.market.subtitle")}</p>
@@ -84,7 +84,7 @@ export default function AdminMarketPage() {
             href="/admin/prices"
             className={cn(
               buttonVariants({ size: "sm" }),
-              "gap-1.5 bg-[#FBBF24] font-semibold text-black hover:bg-[#F59E0B]"
+              "gap-1.5 bg-[var(--apple-pricing-blue)] font-semibold text-black hover:bg-[#34c759]"
             )}
           >
             <Database className="size-4" />
@@ -110,11 +110,11 @@ export default function AdminMarketPage() {
               initial={{ opacity: 0, y: 8 }}
               animate={{ opacity: 1, y: 0 }}
             >
-              <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+              <Card className="border-border bg-card backdrop-blur-sm">
                 <CardContent className="flex flex-wrap items-center justify-between gap-4 p-4">
                   <div className="flex min-w-0 items-center gap-3">
-                    <div className="flex size-9 items-center justify-center rounded-lg bg-[#FBBF24]/10">
-                      <LineChart className="size-4 text-[#FBBF24]" />
+                    <div className="flex size-9 items-center justify-center rounded-full bg-secondary">
+                      <LineChart className="size-4 text-[var(--apple-blue)]" />
                     </div>
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
@@ -132,7 +132,7 @@ export default function AdminMarketPage() {
                         {def.dataHref && canOpen(def.dataHref) && (
                           <Link
                             href={def.dataHref}
-                            className="flex items-center gap-0.5 text-[11px] font-medium text-[#FBBF24] hover:underline"
+                            className="flex items-center gap-0.5 text-[11px] font-medium text-[var(--apple-blue)] hover:underline"
                           >
                             <ExternalLink className="size-3" />
                             {def.dataHref === "/admin/prices"

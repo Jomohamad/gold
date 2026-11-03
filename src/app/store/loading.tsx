@@ -1,6 +1,6 @@
 export default function StoreLoading() {
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="mb-8 flex items-center gap-3">
         <div className="size-10 animate-pulse rounded-xl bg-muted" />
         <div className="space-y-2">
@@ -13,7 +13,7 @@ export default function StoreLoading() {
         {Array.from({ length: 6 }).map((_, i) => (
           <div
             key={i}
-            className="glass flex flex-col gap-4 rounded-xl border border-border/40 p-5"
+            className="bg-card flex flex-col gap-4 rounded-xl border border-border p-5"
           >
             <div className="flex items-center gap-3">
               <div className="size-12 animate-pulse rounded-xl bg-muted" />

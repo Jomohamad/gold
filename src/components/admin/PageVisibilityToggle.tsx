@@ -22,7 +22,7 @@ export function PageVisibilityToggle({
       title={togglable ? undefined : (disabledTitle ?? "Always visible")}
       className={
         "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-200 " +
-        (enabled ? "bg-emerald-500" : "bg-muted border border-border/50") +
+        (enabled ? "bg-emerald-500" : "bg-muted border border-border") +
         (togglable ? "" : " cursor-not-allowed opacity-40")
       }
     >

@@ -30,11 +30,11 @@ export default function NewsError({
 
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-2xl flex-col items-center justify-center px-4 py-16 text-center">
-      <div className="mb-6 flex size-20 items-center justify-center rounded-2xl bg-destructive/10 text-destructive">
+      <div className="mb-6 flex size-20 items-center justify-center rounded-full bg-destructive/10 text-destructive">
         <AlertTriangle className="size-10" />
       </div>
 
-      <h1 className="mb-2 text-2xl font-bold text-foreground">
+      <h1 className="mb-2 text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
         {isAr ? "تعذّر تحميل صفحة الأخبار" : "The news page could not load"}
       </h1>
       <p className="mb-8 max-w-md text-sm leading-relaxed text-muted-foreground">

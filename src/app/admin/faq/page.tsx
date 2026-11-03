@@ -41,7 +41,7 @@ const EMPTY: FaqEntryInput = {
 };
 
 const TEXTAREA =
-  "w-full rounded-lg border border-input bg-background/50 px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-input/30";
+  "w-full rounded-lg border border-input bg-background px-3 py-2.5 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none dark:bg-input/30";
 
 /** Reads the safe, specific message the API returns, or falls back. */
 function apiMessage(error: unknown, fallback: string): string {
@@ -186,7 +186,7 @@ export default function AdminFaqPage() {
   if (isLoading) {
     return (
       <div className="flex items-center justify-center py-20">
-        <Loader2 className="size-6 animate-spin text-[#FBBF24]" />
+        <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
       </div>
     );
   }
@@ -214,11 +214,11 @@ export default function AdminFaqPage() {
     <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="flex flex-col gap-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-[#FBBF24]/10">
-            <HelpCircle className="size-5 text-[#FBBF24]" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <HelpCircle className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-foreground">{isAr ? "الأسئلة الشائعة" : "FAQ"}</h1>
+            <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{isAr ? "الأسئلة الشائعة" : "FAQ"}</h1>
             <p className="text-sm text-muted-foreground">
               {isAr
                 ? "الأسئلة التي تظهر في صفحة الأسئلة الشائعة للزوار."
@@ -258,7 +258,7 @@ export default function AdminFaqPage() {
       </div>
 
       {items.length === 0 ? (
-        <Card className="border-border/50">
+        <Card className="border-border">
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <HelpCircle className="mb-3 size-8 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">
@@ -273,9 +273,9 @@ export default function AdminFaqPage() {
       ) : (
         <div className="flex flex-col gap-5">
           {grouped.map((group) => (
-            <Card key={group.category} className="border-border/50">
+            <Card key={group.category} className="border-border">
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-semibold text-[#FBBF24]">
+                <CardTitle className="text-sm font-semibold text-[var(--apple-blue)]">
                   {faqCategoryLabel(group.category, isAr ? "ar" : "en")}
                 </CardTitle>
               </CardHeader>
@@ -284,8 +284,8 @@ export default function AdminFaqPage() {
                   <div
                     key={item.id}
                     className={
-                      "flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border/40 px-3 py-2.5 " +
-                      (item.is_active === 1 ? "bg-card/30" : "bg-muted/20 opacity-70")
+                      "flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border px-3 py-2.5 " +
+                      (item.is_active === 1 ? "bg-card" : "bg-muted/20 opacity-70")
                     }
                   >
                     <div className="min-w-0 flex-1">
@@ -417,7 +417,7 @@ export default function AdminFaqPage() {
                 <select
                   value={form.category}
                   onChange={(e) => setForm((f) => ({ ...f, category: e.target.value }))}
-                  className="flex h-10 w-full rounded-lg border border-input bg-background/50 px-2.5 text-sm text-foreground outline-none focus-visible:border-ring dark:bg-input/30"
+                  className="flex h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring dark:bg-input/30"
                 >
                   {FAQ_CATEGORY_META.map((c) => (
                     <option key={c.key} value={c.key}>
@@ -433,7 +433,7 @@ export default function AdminFaqPage() {
                 <select
                   value={form.audience ?? "public"}
                   onChange={(e) => setForm((f) => ({ ...f, audience: e.target.value }))}
-                  className="flex h-10 w-full rounded-lg border border-input bg-background/50 px-2.5 text-sm text-foreground outline-none focus-visible:border-ring dark:bg-input/30"
+                  className="flex h-10 w-full rounded-lg border border-input bg-background px-2.5 text-sm text-foreground outline-none focus-visible:border-ring dark:bg-input/30"
                 >
                   {FAQ_AUDIENCE_META.map((a) => (
                     <option key={a.key} value={a.key}>
@@ -510,7 +510,7 @@ export default function AdminFaqPage() {
                 type="checkbox"
                 checked={form.is_active === 1}
                 onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked ? 1 : 0 }))}
-                className="size-4 accent-[#FBBF24]"
+                className="size-4 accent-[var(--apple-pricing-blue)]"
               />
               {isAr ? "ظاهر للزوار (للأسئلة العامة)" : "Visible to visitors (public entries)"}
             </label>

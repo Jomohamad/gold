@@ -18,8 +18,8 @@ export default function AdminZakatPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="flex items-center gap-2 text-2xl font-bold text-foreground">
-          <Scale className="size-6 text-gold" />
+        <h1 className="flex items-center gap-2 text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
+          <Scale className="size-6 text-[var(--apple-blue)]" />
           {isAr ? "إعدادات الزكاة" : "Zakat settings"}
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted-foreground">
@@ -31,7 +31,7 @@ export default function AdminZakatPage() {
 
       {query.isLoading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="size-6 animate-spin text-gold" />
+          <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
         </div>
       ) : query.isError || !query.data ? (
         <Card>
@@ -54,7 +54,7 @@ export default function AdminZakatPage() {
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
-                <ShieldCheck className="size-4 text-gold" />
+                <ShieldCheck className="size-4 text-[var(--apple-blue)]" />
                 {isAr ? "سجل التغييرات" : "Change history"}
               </CardTitle>
             </CardHeader>

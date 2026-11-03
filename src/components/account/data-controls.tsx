@@ -109,10 +109,10 @@ export function DataControls() {
 
   return (
     <div className="grid gap-4">
-      <Card className="border-border/50 bg-card/50 backdrop-blur-sm">
+      <Card className="border-border bg-card backdrop-blur-sm">
         <CardContent className="p-6">
           <h3 className="flex items-center gap-2 text-sm font-semibold text-foreground">
-            <Download className="size-4 text-gold" />
+            <Download className="size-4 text-[var(--apple-blue)]" />
             {isAr ? "تصدير بياناتي" : "Export my data"}
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
@@ -163,7 +163,7 @@ export function DataControls() {
               {isAr ? "أريد حذف حسابي" : "I want to delete my account"}
             </Button>
           ) : (
-            <div className="mt-3 flex flex-col gap-3 rounded-lg border border-red-500/30 bg-background/60 p-3">
+            <div className="mt-3 flex flex-col gap-3 rounded-lg border border-red-500/30 bg-background p-3">
               <label className="flex flex-col gap-1.5">
                 <span className="text-xs font-medium text-foreground">
                   {isAr ? "كلمة المرور الحالية" : "Current password"}

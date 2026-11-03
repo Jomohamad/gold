@@ -3,9 +3,8 @@ import type { LucideIcon } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Consistent section header: a gold icon tile, a gradient headline and an
- * optional subtitle/action. Used across public pages and admin screens so the
- * typography and spacing stay uniform.
+ * Consistent section header: a quiet mist icon tile, an Ink display heading
+ * and an optional subtitle/action. Shared by public pages and admin screens.
  */
 export function SectionHeading({
   icon: Icon,
@@ -25,21 +24,28 @@ export function SectionHeading({
   return (
     <div
       className={cn(
-        "flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between",
+        "flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between",
         className
       )}
     >
       <div className="flex items-center gap-3">
         {Icon && (
-          <div className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-gold/10">
-            <Icon className="size-5 text-gold" />
+          <div className="flex size-10 shrink-0 items-center justify-center rounded-full bg-secondary">
+            <Icon className="size-5 text-foreground" />
           </div>
         )}
         <div>
-          <h2 id={id} className="text-xl font-bold tracking-tight text-foreground">
+          <h2
+            id={id}
+            className="text-[24px] leading-[1.17] font-semibold tracking-[-0.02em] text-foreground"
+          >
             {title}
           </h2>
-          {subtitle && <p className="text-sm text-muted-foreground">{subtitle}</p>}
+          {subtitle && (
+            <p className="mt-1 text-[14px] leading-[1.29] text-muted-foreground">
+              {subtitle}
+            </p>
+          )}
         </div>
       </div>
       {action}

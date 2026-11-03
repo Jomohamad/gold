@@ -47,7 +47,7 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
           <label className="text-sm font-medium text-foreground">
             {t("goldCalc.weight")}
           </label>
-          <span className="font-mono text-sm text-gold">{weight} {t("common.gram")}</span>
+          <span className="font-mono text-sm text-[var(--apple-blue)]">{weight} {t("common.gram")}</span>
         </div>
         <div className="flex items-center gap-3">
           <input
@@ -57,7 +57,7 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
             step="0.1"
             value={weight}
             onChange={handleSliderChange}
-            className="flex-1 accent-gold"
+            className="flex-1 accent-[var(--apple-pricing-blue)]"
           />
           <input
             type="number"
@@ -67,7 +67,7 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
             value={weight}
             onChange={handleInputChange}
             onBlur={handleInputBlur}
-            className="w-24 rounded-lg border border-input bg-background/50 px-2 py-1.5 text-center text-sm font-mono text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+            className="w-24 rounded-lg border border-input bg-background px-2 py-1.5 text-center text-sm font-mono text-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
           />
         </div>
         <div className="flex justify-between text-xs text-muted-foreground">
@@ -86,8 +86,8 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
                 onClick={() => setKaratValue(k.karat)}
                 className={`rounded-lg border px-3 py-2 text-sm font-medium transition-all ${
                   karatValue === k.karat
-                    ? "border-gold/60 bg-gold/15 text-gold"
-                    : "border-border/50 bg-transparent text-muted-foreground hover:border-border hover:text-foreground"
+                    ? "border-[var(--apple-blue)]/60 bg-secondary text-[var(--apple-blue)]"
+                    : "border-border bg-transparent text-muted-foreground hover:border-border hover:text-foreground"
                 }`}
               >
                 {k.karat}
@@ -97,7 +97,7 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
         </div>
       </div>
 
-      <div className="rounded-xl border border-border/50 bg-muted/30 p-4">
+      <div className="rounded-xl border border-border bg-muted/30 p-4">
         <div className="flex items-center justify-between">
           <span className="text-sm text-muted-foreground">{t("common.purity")}</span>
           <span className="text-sm font-semibold text-foreground">
@@ -106,7 +106,7 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
         </div>
         <div className="mt-2 h-2 overflow-hidden rounded-full bg-muted">
           <motion.div
-            className="h-full rounded-full bg-gradient-to-r from-gold-dark to-gold"
+            className="h-full rounded-full bg-[var(--apple-pricing-blue)]"
             initial={{ width: 0 }}
             animate={{ width: `${selectedKarat.purity}%` }}
             transition={{ duration: 0.5, ease: "easeOut" }}
@@ -114,7 +114,7 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
         </div>
       </div>
 
-      <div className="space-y-2 rounded-xl border border-border/50 bg-muted/30 p-4">
+      <div className="space-y-2 rounded-xl border border-border bg-muted/30 p-4">
         <div className="flex items-center justify-between text-sm">
           <span className="text-muted-foreground">{t("goldCalc.pricePerGram")}</span>
           <span className="text-foreground">
@@ -129,7 +129,7 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
           <span className="text-muted-foreground">{t("common.purity")}</span>
           <span className="text-foreground">{selectedKarat.purity}%</span>
         </div>
-        <div className="my-2 border-t border-border/50" />
+        <div className="my-2 border-t border-border" />
         <div className="flex items-center justify-between">
           <span className="text-sm font-medium text-foreground">{t("goldCalc.total")}</span>
           <AnimatePresence mode="wait">
@@ -138,7 +138,7 @@ export default function GoldCalculator({ sellPrice }: GoldCalculatorProps) {
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 10 }}
-              className="font-mono text-lg font-bold text-gold"
+              className="font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em] text-[var(--apple-blue)]"
             >
               {total.toLocaleString(locale, {
                 minimumFractionDigits: 2,

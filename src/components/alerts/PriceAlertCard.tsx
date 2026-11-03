@@ -60,14 +60,14 @@ export function PriceAlertCard({ defaultKarat }: { defaultKarat?: string }) {
   }
 
   return (
-    <Card className="glass">
+    <Card className="bg-card">
       <CardContent className="p-5">
         <div className="flex items-center gap-2 mb-4">
-          <div className="flex size-8 items-center justify-center rounded-lg bg-gold/10">
-            <BellRing className="size-4 text-gold" />
+          <div className="flex size-8 items-center justify-center rounded-full bg-secondary">
+            <BellRing className="size-4 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h3 className="text-sm font-bold text-foreground">{t("alert.title")}</h3>
+            <h3 className="text-sm font-semibold text-foreground">{t("alert.title")}</h3>
             <p className="text-xs text-muted-foreground">{t("alert.desc")}</p>
           </div>
         </div>
@@ -147,14 +147,14 @@ export function PriceAlertCard({ defaultKarat }: { defaultKarat?: string }) {
         <p className="mt-3 text-[11px] text-muted-foreground/70">{t("alert.hint")}</p>
 
         {alerts.length > 0 && (
-          <div className="mt-5 space-y-2 border-t border-border/50 pt-4">
+          <div className="mt-5 space-y-2 border-t border-border pt-4">
             <p className="text-xs font-semibold text-muted-foreground">{t("alert.yourAlerts")}</p>
             {alerts.map((a) => (
               <motion.div
                 key={a.id}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/50 bg-muted/20 px-3 py-2"
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2"
               >
                 <div className="flex min-w-0 items-center gap-2">
                   {a.direction === "above" ? (
@@ -165,7 +165,7 @@ export function PriceAlertCard({ defaultKarat }: { defaultKarat?: string }) {
                   <span className="truncate text-xs font-medium text-foreground">
                     {nameFor(a.karat)}
                   </span>
-                  <span className="font-mono text-xs font-bold text-gold">
+                  <span className="font-mono text-xs font-semibold text-[var(--apple-blue)]">
                     {a.target.toLocaleString(locale)}
                   </span>
                 </div>

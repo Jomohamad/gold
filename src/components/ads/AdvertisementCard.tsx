@@ -47,7 +47,7 @@ export function SponsoredLabel({ className }: { className?: string }) {
         className
       )}
     >
-      <span className="size-1.5 rounded-full bg-gold/60" />
+      <span className="size-1.5 rounded-full bg-[var(--apple-blue)]/60" />
       {t("advertisements.sponsored")}
     </span>
   );
@@ -67,7 +67,7 @@ export function AdvertisementCard({
   const hasImage = Boolean(ann.image_url && ann.image_url.trim());
 
   const panel = (
-    <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-border/40 bg-card/40 transition-colors">
+    <div className="flex h-full w-full flex-col overflow-hidden rounded-2xl border border-border bg-card transition-colors">
       {hasImage ? (
         <div className="relative aspect-[16/5] w-full overflow-hidden bg-muted">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -78,11 +78,11 @@ export function AdvertisementCard({
           />
         </div>
       ) : (
-        <div className="flex aspect-[16/5] w-full items-center justify-center bg-gold/10">
-          <Megaphone className="size-6 text-gold" />
+        <div className="flex aspect-[16/5] w-full items-center justify-center bg-secondary">
+          <Megaphone className="size-6 text-[var(--apple-blue)]" />
         </div>
       )}
-      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border/40 bg-card/60 px-4 py-2">
+      <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border bg-card px-4 py-2">
         <SponsoredLabel />
       </div>
     </div>

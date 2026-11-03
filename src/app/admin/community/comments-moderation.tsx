@@ -74,7 +74,7 @@ export function CommentsModeration() {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="flex items-center gap-2 text-base font-semibold text-foreground">
-            <MessageSquare className="size-4 text-[#FBBF24]" />
+            <MessageSquare className="size-4 text-[var(--apple-blue)]" />
             {lang === "ar" ? "تعليقات المنتدى" : "Forum comments"}
           </h2>
           <p className="text-xs text-muted-foreground">
@@ -94,7 +94,7 @@ export function CommentsModeration() {
               className={
                 "rounded-lg px-3 py-1.5 text-xs font-medium transition-colors " +
                 (filter === f.value
-                  ? "bg-[#FBBF24] text-black"
+                  ? "bg-[var(--apple-pricing-blue)] text-white"
                   : "bg-muted text-muted-foreground hover:text-foreground")
               }
             >
@@ -106,10 +106,10 @@ export function CommentsModeration() {
 
       {isLoading ? (
         <div className="flex items-center justify-center py-10">
-          <Loader2 className="size-5 animate-spin text-[#FBBF24]" />
+          <Loader2 className="size-5 animate-spin text-[var(--apple-blue)]" />
         </div>
       ) : comments.length === 0 ? (
-        <Card className="glass">
+        <Card className="bg-card">
           <CardContent className="py-10 text-center text-sm text-muted-foreground">
             {lang === "ar" ? "لا توجد تعليقات" : "No comments"}
           </CardContent>
@@ -117,7 +117,7 @@ export function CommentsModeration() {
       ) : (
         <div className="flex flex-col gap-3">
           {comments.map((comment) => (
-            <Card key={comment.id} className="glass border-border/50 bg-card/50">
+            <Card key={comment.id} className="bg-card border-border bg-card">
               <CardContent className="flex flex-col gap-3 p-4">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">

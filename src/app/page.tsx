@@ -66,265 +66,337 @@ export default function Home() {
   }
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
-        className="space-y-8"
-      >
-        {showAds && <Advertisements />}
+    <div className="flex flex-col">
+      {/* Gallery hero: generous white space, a single editorial claim and quiet
+          pill controls. The product (the live price board) carries the page. */}
+      <section className="border-b border-border bg-background">
+        <div className="mx-auto flex max-w-4xl flex-col items-center px-4 py-16 text-center sm:px-6 sm:py-20 lg:py-24">
+          <motion.p
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4 }}
+            className="type-kicker mb-5"
+          >
+            {lang === "ar" ? "أسعار لحظية من السوق المصري" : "Live prices from the Egyptian market"}
+          </motion.p>
+          <motion.h1
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.05 }}
+            className="type-hero max-w-3xl text-foreground"
+          >
+            {t("home.title")}
+          </motion.h1>
+          <motion.p
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.1 }}
+            className="mt-5 max-w-xl text-[19px] leading-[1.42] tracking-[-0.02em] text-muted-foreground"
+          >
+            {t("home.subtitle")}
+          </motion.p>
 
-        {showPrices && (
-          <>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10 shadow-[0_0_24px_-8px_var(--color-gold)]">
-                <Coins className="size-5 text-gold" />
-              </div>
-              <div>
-                <h1 className="text-gradient-gold text-2xl font-extrabold tracking-tight">{t("home.title")}</h1>
-                <p className="text-sm text-muted-foreground">
-                  {t("home.subtitle")}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <SharePriceImage prices={prices} lastUpdate={data?.lastUpdate} stale={data?.stale} history={data?.priceHistory} />
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => handleRefresh()}
-              >
-                <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
-                {t("common.refresh")}
-              </Button>
-            </div>
-          </div>
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.5, delay: 0.15 }}
+            className="mt-8 flex flex-wrap items-center justify-center gap-3"
+          >
+            <SharePriceImage
+              prices={prices}
+              lastUpdate={data?.lastUpdate}
+              stale={data?.stale}
+              history={data?.priceHistory}
+            />
+            <Button variant="outline" size="sm" onClick={() => handleRefresh()}>
+              <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
+              {t("common.refresh")}
+            </Button>
+          </motion.div>
 
-        {error && !data ? (
-          <Card className="glass">
-            <CardContent className="flex flex-col items-center justify-center py-16">
-              <AlertTriangle className="size-12 text-red-400 mb-4" />
-              <p className="text-red-400 font-medium mb-2">{t("home.loadError")}</p>
-              <p className="text-sm text-muted-foreground text-center max-w-md">
-                {t("home.loadErrorDesc")}
-              </p>
-              <Button variant="outline" size="sm" className="mt-4" onClick={() => handleRefresh()}>
-                <RefreshCw className="size-4" />
-                {t("common.retry")}
-              </Button>
-            </CardContent>
-          </Card>
-        ) : isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <Card key={i} className="glass">
-                <CardContent className="p-6">
-                  <div className="space-y-3 animate-pulse">
-                    <div className="h-4 w-24 rounded bg-muted" />
-                    <div className="h-8 w-32 rounded bg-muted" />
-                    <div className="flex gap-4">
-                      <div className="h-4 w-20 rounded bg-muted" />
-                      <div className="h-4 w-20 rounded bg-muted" />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : prices.length === 0 ? (
-          <Card className="glass">
-            <CardContent className="flex flex-col items-center justify-center py-16">
-              <Coins className="size-12 text-muted-foreground/40 mb-4" />
-              <p className="text-muted-foreground">{t("home.noPrices")}</p>
-              <Button variant="outline" size="sm" className="mt-4" onClick={() => handleRefresh()}>
-                <RefreshCw className="size-4" />
-                {t("common.refresh")}
-              </Button>
-            </CardContent>
-          </Card>
-        ) : (
-          <>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {orderedPrices.map((price, i) => {
-                const karatInfo = KARATS.find((k) => k.karat === price.karat)
-                const change = price.sell_price - price.buy_price
-                const changePercent = price.sell_price > 0 ? ((change / price.sell_price) * 100) : 0
-                const savedNameAr = karatInfo?.name_ar ?? price.name_ar
-                const savedNameEn = karatInfo?.name_en ?? price.name_en
-                return (
-                  <motion.div
-                    key={price.karat}
-                    className="relative"
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    transition={{ delay: i * 0.05 }}
+          {showPrices && data?.lastUpdate && (
+            <p className="mt-6 flex items-center justify-center gap-2 text-[12px] font-medium text-muted-foreground">
+              <span
+                aria-hidden
+                className={`size-1.5 rounded-full ${
+                  isFetching ? "animate-pulse bg-[var(--apple-pricing-blue)]" : "bg-emerald-500"
+                }`}
+              />
+              {isFetching ? t("home.updating") : t("home.liveUpdated")}
+              {!isFetching && `: ${new Date(data.lastUpdate).toLocaleString(locale)}`}
+            </p>
+          )}
+        </div>
+      </section>
+
+      <div className="mx-auto w-full max-w-7xl px-4 py-12 sm:px-6 sm:py-16 lg:px-8">
+        <motion.div
+          initial={{ opacity: 0, y: 16 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.5 }}
+          className="space-y-16"
+        >
+          {showAds && <Advertisements />}
+
+          {showPrices && (
+            <section aria-labelledby="live-prices-heading" className="space-y-6">
+              <div className="flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2
+                    id="live-prices-heading"
+                    className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground"
                   >
-                    <Link href={`/item/${price.karat}`} className="block" aria-label={lang === "ar" ? savedNameAr : savedNameEn}>
-                      <Card className="surface-premium elevate elevate-gold overflow-hidden">
-                      <CardContent className="p-5">
-                        <div className="flex items-center justify-between mb-3">
-                          <div className="flex items-center gap-2">
-                            <div className="flex size-8 items-center justify-center rounded-lg bg-gold/10">
-                              <Coins className="size-4 text-gold" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-semibold text-foreground">
-                                {lang === "ar" ? (karatInfo?.name_ar ?? price.name_ar) : (karatInfo?.name_en ?? price.name_en)}
-                              </p>
-                              <p className="text-xs text-muted-foreground">
-                                {karatInfo
-                                  ? `${price.karat} • ${karatInfo.purity}% ${t("common.purity")}`
-                                  : price.karat}
-                              </p>
-                            </div>
-                          </div>
-                        </div>
+                    {lang === "ar" ? "أسعار الذهب الآن" : "Gold prices right now"}
+                  </h2>
+                  <p className="mt-1 text-[14px] text-muted-foreground">
+                    {lang === "ar"
+                      ? "شراء وبيع الجرام بالجنيه المصري"
+                      : "Buy and sell per gram in Egyptian pounds"}
+                  </p>
+                </div>
+              </div>
 
-                        <div className="space-y-2">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs text-muted-foreground">{t("home.buyPrice")}</span>
-                            <span className="font-mono text-lg font-bold text-foreground">
-                              <PriceDisplay value={price.buy_price} locale={locale} baseClass="text-foreground" />
-                              <span className="text-xs font-normal text-muted-foreground mr-1">{t("common.currency")}</span>
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs text-muted-foreground">{t("home.sellPrice")}</span>
-                            <span className="font-mono text-lg font-bold">
-                              <PriceDisplay value={price.sell_price} locale={locale} baseClass="text-gold" />
-                              <span className="text-xs font-normal text-muted-foreground mr-1">{t("common.currency")}</span>
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="mt-3 space-y-1 border-t border-border/50 pt-3">
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs text-muted-foreground">{t("home.priceDifference")}</span>
-                            <div className="flex items-center gap-1">
-                              {change >= 0 ? (
-                                <TrendingUp className="size-3 text-emerald-500" />
-                              ) : (
-                                <TrendingDown className="size-3 text-red-500" />
-                              )}
-                              <span
-                                className={`font-mono text-xs font-semibold ${
-                                  change >= 0 ? "text-emerald-500" : "text-red-500"
-                                }`}
-                              >
-                                {change >= 0 ? "+" : ""}
-                                {change.toFixed(2)}
-                              </span>
-                            </div>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-xs text-muted-foreground">{t("home.percentageDifference")}</span>
-                            <div className="flex items-center gap-1">
-                              {change >= 0 ? (
-                                <TrendingUp className="size-3 text-emerald-500" />
-                              ) : (
-                                <TrendingDown className="size-3 text-red-500" />
-                              )}
-                              <span
-                                className={`font-mono text-xs font-semibold ${
-                                  change >= 0 ? "text-emerald-500" : "text-red-500"
-                                }`}
-                              >
-                                {change >= 0 ? "+" : ""}
-                                {changePercent.toFixed(2)}%
-                              </span>
-                            </div>
+              {error && !data ? (
+                <Card className="bg-card">
+                  <CardContent className="flex flex-col items-center justify-center py-16">
+                    <AlertTriangle className="mb-4 size-10 text-[var(--apple-launch-orange)]" />
+                    <p className="mb-2 font-medium text-foreground">{t("home.loadError")}</p>
+                    <p className="max-w-md text-center text-[14px] text-muted-foreground">
+                      {t("home.loadErrorDesc")}
+                    </p>
+                    <Button variant="outline" size="sm" className="mt-4" onClick={() => handleRefresh()}>
+                      <RefreshCw className="size-4" />
+                      {t("common.retry")}
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : isLoading ? (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {Array.from({ length: 6 }).map((_, i) => (
+                    <Card key={i} className="bg-card">
+                      <CardContent>
+                        <div className="animate-pulse space-y-3">
+                          <div className="h-4 w-24 rounded-full bg-secondary" />
+                          <div className="h-8 w-32 rounded-full bg-secondary" />
+                          <div className="flex gap-4">
+                            <div className="h-4 w-20 rounded-full bg-secondary" />
+                            <div className="h-4 w-20 rounded-full bg-secondary" />
                           </div>
                         </div>
                       </CardContent>
-                      </Card>
-                    </Link>
-                    <HomePriceSaveControls
-                      item={{
-                        item_type: price.unit === "coin" ? "coin" : "karat",
-                        item_key: price.karat,
-                        label_ar: savedNameAr,
-                        label_en: savedNameEn,
-                        href: `/item/${price.karat}`,
-                      }}
-                    />
-                  </motion.div>
-                )
-              })}
-            </div>
-
-            <Card className="glass overflow-hidden">
-              <CardContent className="p-0">
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <caption className="sr-only">
-                      {t("home.title")} — {t("home.tableCaption")}
-                    </caption>
-                    <thead>
-                      <tr className="border-b border-border/50 bg-muted/30">
-                        <th className="px-4 py-3 text-start font-medium text-muted-foreground">{t("home.karat")}</th>
-                        <th className="px-4 py-3 text-start font-medium text-muted-foreground">{t("common.purity")}</th>
-                        <th className="px-4 py-3 text-start font-medium text-muted-foreground">{t("home.priceBuyEgp")}</th>
-                        <th className="px-4 py-3 text-start font-medium text-muted-foreground">{t("home.priceSellEgp")}</th>
-                        <th className="px-4 py-3 text-start font-medium text-muted-foreground">{t("home.spread")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {orderedPrices.map((price) => {
-                        const karatInfo = KARATS.find((k) => k.karat === price.karat)
-                        const spread = price.sell_price - price.buy_price
-                        return (
-                          <tr
-                            key={price.karat}
-                            className="border-b border-border/30 last:border-b-0 hover:bg-muted/20 transition-colors"
-                          >
-                            <td className="px-4 py-3 font-medium text-foreground">
-                              {lang === "ar" ? price.name_ar : price.name_en}
-                              <span className="text-xs text-muted-foreground mr-2">({price.karat})</span>
-                            </td>
-                            <td className="px-4 py-3 text-muted-foreground">
-                              {karatInfo ? `${karatInfo.purity}%` : t("common.notAvailable")}
-                            </td>
-                            <td className="px-4 py-3 font-mono font-semibold text-foreground">
-                              {price.buy_price.toLocaleString(locale)}
-                            </td>
-                            <td className="px-4 py-3 font-mono font-semibold text-gold">
-                              {price.sell_price.toLocaleString(locale)}
-                            </td>
-                            <td className="px-4 py-3 font-mono text-muted-foreground">
-                              {spread.toLocaleString(locale)}
-                            </td>
-                          </tr>
-                        )
-                      })}
-                    </tbody>
-                  </table>
+                    </Card>
+                  ))}
                 </div>
-              </CardContent>
-            </Card>
-          </>
-        )}
-          </>
-        )}
+              ) : prices.length === 0 ? (
+                <Card className="bg-card">
+                  <CardContent className="flex flex-col items-center justify-center py-16">
+                    <Coins className="mb-4 size-10 text-muted-foreground/40" />
+                    <p className="text-muted-foreground">{t("home.noPrices")}</p>
+                    <Button variant="outline" size="sm" className="mt-4" onClick={() => handleRefresh()}>
+                      <RefreshCw className="size-4" />
+                      {t("common.refresh")}
+                    </Button>
+                  </CardContent>
+                </Card>
+              ) : (
+                <>
+                  <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {orderedPrices.map((price, i) => {
+                      const karatInfo = KARATS.find((k) => k.karat === price.karat)
+                      const change = price.sell_price - price.buy_price
+                      const changePercent =
+                        price.sell_price > 0 ? (change / price.sell_price) * 100 : 0
+                      const savedNameAr = karatInfo?.name_ar ?? price.name_ar
+                      const savedNameEn = karatInfo?.name_en ?? price.name_en
+                      return (
+                        <motion.div
+                          key={price.karat}
+                          className="relative"
+                          initial={{ opacity: 0, y: 16 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          transition={{ delay: i * 0.04 }}
+                        >
+                          <Link
+                            href={`/item/${price.karat}`}
+                            className="block"
+                            aria-label={lang === "ar" ? savedNameAr : savedNameEn}
+                          >
+                            <Card className="h-full bg-card ring-1 ring-border transition-colors hover:ring-[var(--apple-steel)]">
+                              <CardContent className="flex h-full flex-col">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="flex items-center gap-3">
+                                    <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+                                      <Coins className="size-4 text-[var(--apple-blue)]" />
+                                    </div>
+                                    <div>
+                                      <p className="text-[17px] leading-tight font-semibold tracking-[-0.02em] text-foreground">
+                                        {lang === "ar"
+                                          ? karatInfo?.name_ar ?? price.name_ar
+                                          : karatInfo?.name_en ?? price.name_en}
+                                      </p>
+                                      <p className="mt-0.5 text-[12px] text-muted-foreground">
+                                        {karatInfo
+                                          ? `${price.karat} · ${karatInfo.purity}% ${t("common.purity")}`
+                                          : price.karat}
+                                      </p>
+                                    </div>
+                                  </div>
+                                </div>
 
-        {showQuickTools && <HomeQuickTools />}
+                                <div className="mt-6 space-y-3">
+                                  <div className="flex items-end justify-between gap-3">
+                                    <span className="text-[13px] text-muted-foreground">
+                                      {t("home.buyPrice")}
+                                    </span>
+                                    <span className="font-mono text-[21px] leading-none font-semibold tabular-nums text-foreground">
+                                      <PriceDisplay
+                                        value={price.buy_price}
+                                        locale={locale}
+                                        baseClass="text-foreground"
+                                      />
+                                    </span>
+                                  </div>
+                                  <div className="flex items-end justify-between gap-3">
+                                    <span className="text-[13px] text-muted-foreground">
+                                      {t("home.sellPrice")}
+                                    </span>
+                                    <span className="font-mono text-[21px] leading-none font-semibold tabular-nums">
+                                      <PriceDisplay
+                                        value={price.sell_price}
+                                        locale={locale}
+                                        baseClass="text-[var(--apple-blue)]"
+                                      />
+                                    </span>
+                                  </div>
+                                </div>
 
-        {showInfoSections && <HomeInfoSections />}
+                                <div className="mt-auto space-y-2 border-t border-border pt-4">
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[12px] text-muted-foreground">
+                                      {t("home.priceDifference")}
+                                    </span>
+                                    <div className="flex items-center gap-1">
+                                      {change >= 0 ? (
+                                        <TrendingUp className="size-3 text-emerald-600" />
+                                      ) : (
+                                        <TrendingDown className="size-3 text-red-600" />
+                                      )}
+                                      <span
+                                        className={`font-mono text-[12px] font-semibold tabular-nums ${
+                                          change >= 0 ? "text-emerald-600" : "text-red-600"
+                                        }`}
+                                      >
+                                        {change >= 0 ? "+" : ""}
+                                        {change.toFixed(2)}
+                                      </span>
+                                    </div>
+                                  </div>
+                                  <div className="flex items-center justify-between">
+                                    <span className="text-[12px] text-muted-foreground">
+                                      {t("home.percentageDifference")}
+                                    </span>
+                                    <span
+                                      className={`font-mono text-[12px] font-semibold tabular-nums ${
+                                        change >= 0 ? "text-emerald-600" : "text-red-600"
+                                      }`}
+                                    >
+                                      {change >= 0 ? "+" : ""}
+                                      {changePercent.toFixed(2)}%
+                                    </span>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          </Link>
+                          <HomePriceSaveControls
+                            item={{
+                              item_type: price.unit === "coin" ? "coin" : "karat",
+                              item_key: price.karat,
+                              label_ar: savedNameAr,
+                              label_en: savedNameEn,
+                              href: `/item/${price.karat}`,
+                            }}
+                          />
+                        </motion.div>
+                      )
+                    })}
+                  </div>
 
-        {showPrices && data?.lastUpdate && (
-          <p className="flex items-center justify-center gap-2 text-center text-xs font-medium text-muted-foreground">
-            <span
-              aria-hidden
-              className={`size-2 rounded-full ${
-                isFetching ? "animate-pulse bg-gold" : "bg-emerald-500"
-              }`}
-            />
-            {isFetching ? t("home.updating") : t("home.liveUpdated")}
-            {!isFetching && `: ${new Date(data.lastUpdate).toLocaleString(locale)}`}
-          </p>
-        )}
-      </motion.div>
+                  {/* The table repeats the cards for scanning and printing; it
+                      sits on the Studio Mist band like a reference feature row. */}
+                  <div className="rounded-[28px] bg-[var(--apple-studio-mist)] p-4 sm:p-6">
+                    <Card className="overflow-hidden bg-card">
+                      <CardContent className="p-0">
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <caption className="sr-only">
+                              {t("home.title")} — {t("home.tableCaption")}
+                            </caption>
+                            <thead>
+                              <tr className="border-b border-border">
+                                <th className="px-5 py-3.5 text-start text-[12px] font-medium text-muted-foreground">
+                                  {t("home.karat")}
+                                </th>
+                                <th className="px-5 py-3.5 text-start text-[12px] font-medium text-muted-foreground">
+                                  {t("common.purity")}
+                                </th>
+                                <th className="px-5 py-3.5 text-start text-[12px] font-medium text-muted-foreground">
+                                  {t("home.priceBuyEgp")}
+                                </th>
+                                <th className="px-5 py-3.5 text-start text-[12px] font-medium text-muted-foreground">
+                                  {t("home.priceSellEgp")}
+                                </th>
+                                <th className="px-5 py-3.5 text-start text-[12px] font-medium text-muted-foreground">
+                                  {t("home.spread")}
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {orderedPrices.map((price) => {
+                                const karatInfo = KARATS.find((k) => k.karat === price.karat)
+                                const spread = price.sell_price - price.buy_price
+                                return (
+                                  <tr
+                                    key={price.karat}
+                                    className="border-b border-border transition-colors last:border-b-0 hover:bg-secondary/60"
+                                  >
+                                    <td className="px-5 py-3.5 font-medium text-foreground">
+                                      {lang === "ar" ? price.name_ar : price.name_en}
+                                      <span className="ms-2 text-[12px] text-muted-foreground">
+                                        ({price.karat})
+                                      </span>
+                                    </td>
+                                    <td className="px-5 py-3.5 text-muted-foreground">
+                                      {karatInfo ? `${karatInfo.purity}%` : t("common.notAvailable")}
+                                    </td>
+                                    <td className="px-5 py-3.5 font-mono font-semibold tabular-nums text-foreground">
+                                      {price.buy_price.toLocaleString(locale)}
+                                    </td>
+                                    <td className="px-5 py-3.5 font-mono font-semibold tabular-nums text-[var(--apple-blue)]">
+                                      {price.sell_price.toLocaleString(locale)}
+                                    </td>
+                                    <td className="px-5 py-3.5 font-mono tabular-nums text-muted-foreground">
+                                      {spread.toLocaleString(locale)}
+                                    </td>
+                                  </tr>
+                                )
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </div>
+                </>
+              )}
+            </section>
+          )}
+
+          {showQuickTools && <HomeQuickTools />}
+
+          {showInfoSections && <HomeInfoSections />}
+        </motion.div>
+      </div>
     </div>
   )
 }

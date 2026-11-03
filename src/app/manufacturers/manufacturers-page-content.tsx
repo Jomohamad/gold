@@ -146,14 +146,14 @@ export default function ManufacturersPageContent() {
   );
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-            <Factory className="size-5 text-gold" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <Factory className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-2xl font-bold text-foreground">
+            <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">
               {isAr ? "مقارنة مصنّعي الذهب" : "Gold manufacturer comparison"}
             </h1>
             <p className="text-sm text-muted-foreground">
@@ -169,7 +169,7 @@ export default function ManufacturersPageContent() {
         </Button>
       </div>
 
-      <div className="mt-4 rounded-lg border border-border/60 bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
+      <div className="mt-4 rounded-lg border border-border bg-muted/20 p-3 text-xs leading-relaxed text-muted-foreground">
         {isAr
           ? "كل رقم معروض هو ما صرّح به المصنّع أو ما وثّقه فريق الموقع من مصدره، ولا نجمع المصنعية مع الاسترداد في رقم واحد لأن لكل منها معنًى مختلفًا. «—» تعني أن المصنّع لم ينشر هذا الرقم. القيم المسبوقة بـ«≈» تقديرية (سعر بيع محسوب من سعر الذهب + المصنعية) وليست سعرًا منشورًا."
           : "Every figure is either stated by the manufacturer or recorded by the site team from its source. We never combine making charges and cashback into one number because they mean different things. “—” means the manufacturer did not publish that figure. Values marked “≈” are estimates (retail built from gold value + making charge), not published prices."}
@@ -207,7 +207,7 @@ export default function ManufacturersPageContent() {
                 ? manufacturer.description_ar || manufacturer.description_en
                 : manufacturer.description_en || manufacturer.description_ar;
               return (
-                <Card key={manufacturer.id} className="border-border/60 bg-card/40">
+                <Card key={manufacturer.id} className="border-border bg-card">
                   <CardContent className="space-y-2 p-4">
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-sm font-semibold text-foreground">{name}</p>
@@ -229,7 +229,7 @@ export default function ManufacturersPageContent() {
                           href={manufacturer.website_url}
                           target="_blank"
                           rel="noopener noreferrer nofollow"
-                          className="inline-flex items-center gap-1 text-gold hover:underline"
+                          className="inline-flex items-center gap-1 text-[var(--apple-blue)] hover:underline"
                           dir="ltr"
                         >
                           <ExternalLink className="size-3" />
@@ -328,7 +328,7 @@ export default function ManufacturersPageContent() {
 
       {isLoading ? (
         <div className="flex justify-center py-16">
-          <Loader2 className="size-6 animate-spin text-gold" />
+          <Loader2 className="size-6 animate-spin text-[var(--apple-blue)]" />
         </div>
       ) : isError ? (
         <Card className="mt-6 border-destructive/30">
@@ -385,7 +385,7 @@ export default function ManufacturersPageContent() {
         </Card>
       ) : (
         <>
-          <div className="mt-6 hidden overflow-x-auto rounded-xl border border-border/60 md:block">
+          <div className="mt-6 hidden overflow-x-auto rounded-xl border border-border md:block">
             <table className="w-full min-w-[900px] text-sm">
               <thead className="bg-muted/40 text-xs text-muted-foreground">
                 <tr>
@@ -496,13 +496,13 @@ export default function ManufacturersPageContent() {
 
           <div className="mt-6 grid gap-3 md:hidden">
             {rows.map((row) => (
-              <Card key={row.product.id} id={`product-${row.product.id}`} className="scroll-mt-24 border-border/60">
+              <Card key={row.product.id} id={`product-${row.product.id}`} className="scroll-mt-24 border-border">
                 <CardContent className="space-y-3 p-4">
                   <div className="flex items-start justify-between gap-3">
                     <ProductName row={row} isAr={isAr} />
                     <span className="shrink-0 text-xs text-muted-foreground" dir="ltr">
                       {formatNumber(row.product.weight_grams, lang)}g · {row.product.karat}K
-                      <span className="mt-0.5 block text-right text-[10px] text-muted-foreground/80">
+                      <span className="mt-0.5 block text-end text-[10px] text-muted-foreground/80">
                         {formatNumber(row.product.metrics.pureGrams, lang)}g {isAr ? "ذهب خالص" : "fine gold"}
                       </span>
                     </span>
@@ -579,7 +579,7 @@ export default function ManufacturersPageContent() {
       </p>
       <p className="mt-2 text-xs text-muted-foreground">
         {isAr ? "هل لديك بيانات موثّقة لمصنّع؟ " : "Have verified manufacturer data? "}
-        <Link href="/contact" className="text-gold hover:underline">
+        <Link href="/contact" className="text-[var(--apple-blue)] hover:underline">
           {isAr ? "راسلنا مع المصدر" : "Send us the source"}
         </Link>
       </p>
@@ -694,7 +694,7 @@ function SourceCell({ row, isAr }: { row: Row; isAr: boolean }) {
           href={row.product.source_url}
           target="_blank"
           rel="noopener noreferrer nofollow"
-          className="inline-flex items-center gap-1 text-xs text-gold hover:underline"
+          className="inline-flex items-center gap-1 text-xs text-[var(--apple-blue)] hover:underline"
         >
           <ExternalLink className="size-3" />
           {isAr ? "المصدر" : "Source"}
@@ -712,7 +712,7 @@ function SourceCell({ row, isAr }: { row: Row; isAr: boolean }) {
           href={row.manufacturer.website_url}
           target="_blank"
           rel="noopener noreferrer nofollow"
-          className="mt-0.5 block truncate text-[10px] text-muted-foreground hover:text-gold"
+          className="mt-0.5 block truncate text-[10px] text-muted-foreground hover:text-[var(--apple-blue)]"
           dir="ltr"
         >
           {row.manufacturer.website_url.replace(/^https?:\/\//, "")}

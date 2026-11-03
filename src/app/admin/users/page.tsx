@@ -102,11 +102,11 @@ export default function AdminUsersPage() {
     <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-xl bg-[#FBBF24]/10">
-            <Users className="size-5 text-[#FBBF24]" />
+          <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+            <Users className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-xl font-bold text-foreground">{t("admin.nav.usersTitle")}</h1>
+            <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("admin.nav.usersTitle")}</h1>
             <p className="text-sm text-muted-foreground">{t("admin.users.subtitle")}</p>
           </div>
         </div>
@@ -116,7 +116,7 @@ export default function AdminUsersPage() {
         </Button>
       </div>
 
-      <Card className="border-border/50">
+      <Card className="border-border">
         <CardContent className="flex flex-wrap items-center gap-2 p-3">
           <div className="relative min-w-48 flex-1">
             <Search className="absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -147,18 +147,18 @@ export default function AdminUsersPage() {
           <Loader2 className="size-6 animate-spin text-muted-foreground" />
         </div>
       ) : users.length === 0 ? (
-        <Card className="border-border/50">
+        <Card className="border-border">
           <CardContent className="flex flex-col items-center gap-2 p-10 text-center">
             <Users className="size-8 text-muted-foreground/50" />
             <p className="text-sm text-muted-foreground">{t("admin.users.empty")}</p>
           </CardContent>
         </Card>
       ) : (
-        <Card className="border-border/50 overflow-hidden">
+        <Card className="border-border overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="border-b border-border/60 text-start text-xs uppercase tracking-wider text-muted-foreground">
+                <tr className="border-b border-border text-start text-xs uppercase tracking-wider text-muted-foreground">
                   <th className="p-3 text-start font-semibold">{t("admin.users.thUser")}</th>
                   <th className="p-3 text-start font-semibold">{t("admin.users.thStatus")}</th>
                   <th className="p-3 text-start font-semibold">{t("admin.users.thActivity")}</th>
@@ -224,7 +224,7 @@ function UserRow({
   const canActivate = user.status !== "active";
 
   return (
-    <tr className="border-b border-border/40 last:border-0">
+    <tr className="border-b border-border last:border-0">
       <td className="p-3">
         <div className="flex flex-col">
           <span className="font-medium text-foreground">{user.name}</span>

@@ -240,7 +240,7 @@ export default function ChartsPageClient() {
   const loadError = error || (source === "currency" && currencyQuery.error);
 
   return (
-    <div className="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -249,11 +249,11 @@ export default function ChartsPageClient() {
       >
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3">
-            <div className="flex size-10 items-center justify-center rounded-xl bg-gold/10">
-              <TrendingUp className="size-5 text-gold" />
+            <div className="flex size-10 items-center justify-center rounded-full bg-secondary">
+              <TrendingUp className="size-5 text-[var(--apple-blue)]" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold text-foreground">{t("charts.title")}</h1>
+              <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{t("charts.title")}</h1>
               <p className="text-sm text-muted-foreground">{t("charts.subtitle")}</p>
             </div>
           </div>
@@ -274,7 +274,7 @@ export default function ChartsPageClient() {
         </div>
 
         <div
-          className="inline-flex rounded-xl border border-border/60 bg-card/40 p-1"
+          className="inline-flex rounded-xl border border-border bg-card p-1"
           role="tablist"
           aria-label={lang === "ar" ? "نوع البيانات" : "Data type"}
         >
@@ -298,9 +298,9 @@ export default function ChartsPageClient() {
                 });
               }}
               className={cn(
-                "flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+                "flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                 source === value
-                  ? "bg-gold text-background shadow-lg shadow-gold/20"
+                  ? "bg-[var(--apple-pricing-blue)] text-white "
                   : "text-muted-foreground hover:text-foreground"
               )}
             >
@@ -323,10 +323,10 @@ export default function ChartsPageClient() {
                     aria-pressed={active}
                     onClick={() => toggleKarat(price.karat)}
                     className={cn(
-                      "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+                      "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                       active
-                        ? "border-gold/50 bg-gold/10 text-gold"
-                        : "border-border/60 text-muted-foreground hover:text-foreground"
+                        ? "border-[var(--apple-blue)]/50 bg-secondary text-[var(--apple-blue)]"
+                        : "border-border text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {name}
@@ -342,10 +342,10 @@ export default function ChartsPageClient() {
                     aria-pressed={active}
                     onClick={() => toggleCurrency(currency.code)}
                     className={cn(
-                      "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/60",
+                      "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
                       active
-                        ? "border-gold/50 bg-gold/10 text-gold"
-                        : "border-border/60 text-muted-foreground hover:text-foreground"
+                        ? "border-[var(--apple-blue)]/50 bg-secondary text-[var(--apple-blue)]"
+                        : "border-border text-muted-foreground hover:text-foreground"
                     )}
                   >
                     {lang === "ar" ? currency.name_ar : currency.name_en}
@@ -358,7 +358,7 @@ export default function ChartsPageClient() {
         </div>
 
         {loadError ? (
-          <Card className="glass">
+          <Card className="bg-card">
             <CardContent>
               <PriceHistoryChart
                 items={[]}
@@ -372,7 +372,7 @@ export default function ChartsPageClient() {
           </Card>
         ) : (
           <>
-            <Card ref={chartRef} className="glass overflow-hidden">
+            <Card ref={chartRef} className="bg-card overflow-hidden">
               <CardContent>
                 <PriceHistoryChart
                   items={chartItems}
@@ -433,7 +433,7 @@ export default function ChartsPageClient() {
                       animate={{ opacity: 1, y: 0 }}
                       transition={{ delay: i * 0.1 }}
                     >
-                      <Card className="glass">
+                      <Card className="bg-card">
                         <CardHeader>
                           <CardTitle className="text-sm text-muted-foreground">
                             {lang === "ar" ? price.name_ar : price.name_en}
@@ -449,7 +449,7 @@ export default function ChartsPageClient() {
                             </div>
                             <div className="flex justify-between text-sm">
                               <span className="text-muted-foreground">{t("charts.sell")}</span>
-                              <span className="font-mono font-semibold text-gold">
+                              <span className="font-mono font-semibold text-[var(--apple-blue)]">
                                 {price.sell_price.toLocaleString(locale)} {t("common.currency")}
                               </span>
                             </div>
