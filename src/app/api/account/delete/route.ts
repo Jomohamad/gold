@@ -72,6 +72,7 @@ export async function POST(request: NextRequest) {
         { sql: "DELETE FROM mfa_recovery_codes WHERE account_type = 'user' AND account_email = ?", args: [user.email] },
         { sql: "DELETE FROM mfa_challenges WHERE account_type = 'user' AND account_email = ?", args: [user.email] },
         { sql: "DELETE FROM user_preferences WHERE user_id = ?", args: [user.id] },
+        { sql: "DELETE FROM user_avatars WHERE user_id = ?", args: [user.id] },
         { sql: "DELETE FROM user_saved_items WHERE user_id = ?", args: [user.id] },
         { sql: "DELETE FROM user_notifications WHERE user_id = ?", args: [user.id] },
         { sql: "DELETE FROM push_subscriptions WHERE user_id = ?", args: [user.id] },

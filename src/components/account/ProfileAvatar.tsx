@@ -32,7 +32,7 @@ export function ProfileAvatar({
           className
         )}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- the avatar is a small local data URL, not a remote asset */}
+        {/* eslint-disable-next-line @next/next/no-img-element -- avatars are same-origin upload paths or small legacy data URLs, never remote assets */}
         <img src={src} alt="" className="size-full object-cover" />
       </span>
     );

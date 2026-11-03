@@ -22,29 +22,21 @@ export const dynamic = "force-dynamic";
 
 const WINDOW_MS = 15 * 60 * 1000;
 
-/** ~300 KB of base64 text, which is roughly a 220 KB image. */
-const AVATAR_MAX_LENGTH = 300_000;
-const AVATAR_DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
-
 /**
- * Accepts only a small raster image data URL produced by the client resizer.
- * SVG is deliberately excluded: it can carry script and would run from a data
- * URL. An empty string is valid and means "fall back to the initials avatar".
+ * The profile endpoint can only CLEAR the avatar. Changing it requires
+ * uploading real bytes to `/api/account/avatar`, which validates the image
+ * content server-side and stores it persistently. Accepting a data URL here
+ * would let a caller bypass that validation and store bytes inline again.
  */
-function validateAvatar(
+function validateAvatarClear(
   input: unknown
 ): { ok: true; value: string } | { ok: false; error: string } {
   if (input === null || input === undefined) return { ok: true, value: "" };
-  if (typeof input !== "string") return { ok: false, error: "Invalid avatar" };
-  const value = input.trim();
-  if (!value) return { ok: true, value: "" };
-  if (value.length > AVATAR_MAX_LENGTH) {
-    return { ok: false, error: "Avatar is too large (maximum 300 KB)." };
-  }
-  if (!AVATAR_DATA_URL_RE.test(value)) {
-    return { ok: false, error: "Avatar must be a PNG, JPEG or WebP image." };
-  }
-  return { ok: true, value };
+  if (typeof input === "string" && input.trim() === "") return { ok: true, value: "" };
+  return {
+    ok: false,
+    error: "Use the profile picture uploader to change your photo.",
+  };
 }
 
 /** Returns the signed-in member's own profile. No hash, ever. */
@@ -102,7 +94,7 @@ export async function PATCH(request: NextRequest) {
 
   let nextAvatar = user.avatar_url;
   if (body.avatar_url !== undefined) {
-    const avatar = validateAvatar(body.avatar_url);
+    const avatar = validateAvatarClear(body.avatar_url);
     if (!avatar.ok) {
       return NextResponse.json({ error: avatar.error }, { status: 400 });
     }

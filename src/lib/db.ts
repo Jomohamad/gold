@@ -704,9 +704,26 @@ export async function initDb(): Promise<void> {
   // database keeps every row it already has. No column is dropped or renamed.
   // ---------------------------------------------------------------------
 
-  // Optional avatar stored as a small resized data URL. The profile API caps
-  // its size and validates the MIME type; an empty string means "use initials".
+  // Optional avatar. The column stores either a legacy data URL (written before
+  // the dedicated upload endpoint existed) or a same-origin `/api/avatar/<token>`
+  // path. An empty string means "use initials".
   await ensureColumn(db, "users", "avatar_url", "avatar_url TEXT NOT NULL DEFAULT ''");
+
+  // Uploaded avatar bytes live in the database, not on the serverless
+  // filesystem. That keeps the image available across deployments and instances
+  // on Vercel, and it is the only persistent store this project already has.
+  // `token` is random and unguessable; the public URL is `/api/avatar/<token>`.
+  // One row per account, so replacing an avatar cannot accumulate orphaned data.
+  await db.execute(`CREATE TABLE IF NOT EXISTS user_avatars (
+    user_id INTEGER PRIMARY KEY,
+    token TEXT NOT NULL,
+    mime TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_user_avatars_token ON user_avatars(token)"
+  );
 
   await db.execute(`CREATE TABLE IF NOT EXISTS user_preferences (
     user_id INTEGER PRIMARY KEY,

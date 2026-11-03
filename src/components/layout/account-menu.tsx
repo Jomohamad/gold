@@ -15,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -76,12 +77,14 @@ export function AccountMenu({ user }: { user: AccountUser | null }) {
         <span className="hidden max-w-28 truncate md:inline">{user.name}</span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-56">
-        <DropdownMenuLabel className="flex flex-col gap-0.5 py-1.5">
-          <span className="truncate text-sm font-semibold text-foreground">{user.name}</span>
-          <span className="truncate text-[11px] font-normal text-muted-foreground" dir="ltr">
-            {user.email}
-          </span>
-        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="flex flex-col gap-0.5 py-1.5">
+            <span className="truncate text-sm font-semibold text-foreground">{user.name}</span>
+            <span className="truncate text-[11px] font-normal text-muted-foreground" dir="ltr">
+              {user.email}
+            </span>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={go("/account")} className="cursor-pointer gap-2 py-2">
           <LayoutDashboard className="size-4 text-gold" />

@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 
 import {
   buildDailyReportData,
@@ -42,6 +44,11 @@ import {
   permissionForSettingKey,
   resolveAdminPathAccess,
 } from "../src/lib/admin-permissions.ts";
+import {
+  AVATAR_MAX_BYTES,
+  detectAvatarMime,
+  validateAvatarUpload,
+} from "../src/lib/avatar-image.ts";
 
 const DAY = 86_400_000;
 
@@ -577,4 +584,67 @@ test("resolveAdminPathAccess never grants beyond the server-side role", () => {
 
   // Array and Set grants behave the same.
   assert.equal(resolveAdminPathAccess("moderator", ["market"], "/admin/market").allowed, true);
+});
+
+/* -------------------------------------------------------------------------- */
+/* Avatar upload validation                                                   */
+/* -------------------------------------------------------------------------- */
+
+const JPEG_BYTES = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x10]);
+const PNG_BYTES = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]);
+const WEBP_BYTES = new Uint8Array([
+  0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x45, 0x42, 0x50,
+]);
+
+test("avatar detection uses the real bytes, not the declared MIME type", () => {
+  assert.equal(detectAvatarMime(JPEG_BYTES), "image/jpeg");
+  assert.equal(detectAvatarMime(PNG_BYTES), "image/png");
+  assert.equal(detectAvatarMime(WEBP_BYTES), "image/webp");
+  assert.equal(detectAvatarMime(new Uint8Array([1, 2, 3, 4])), null);
+  // An SVG (or HTML) payload is not a raster image and must never pass.
+  assert.equal(
+    detectAvatarMime(new TextEncoder().encode("<svg xmlns=\"http://www.w3.org/2000/svg\"></svg>")),
+    null
+  );
+
+  assert.deepEqual(validateAvatarUpload(JPEG_BYTES, "image/jpeg"), {
+    ok: true,
+    mime: "image/jpeg",
+  });
+  assert.deepEqual(validateAvatarUpload(PNG_BYTES, "image/png"), {
+    ok: true,
+    mime: "image/png",
+  });
+  assert.deepEqual(validateAvatarUpload(WEBP_BYTES, "image/webp"), {
+    ok: true,
+    mime: "image/webp",
+  });
+});
+
+test("avatar uploads reject mismatched types, empty files and oversized files", () => {
+  // A PNG announced as a JPEG is a mismatch.
+  assert.equal(validateAvatarUpload(PNG_BYTES, "image/jpeg").ok, false);
+  // SVG is not an allowed delivered type even if it somehow has valid bytes.
+  assert.equal(validateAvatarUpload(JPEG_BYTES, "image/svg+xml").ok, false);
+  assert.equal(validateAvatarUpload(new Uint8Array(), "image/jpeg").ok, false);
+  assert.equal(validateAvatarUpload(new Uint8Array(AVATAR_MAX_BYTES + 1), "image/jpeg").ok, false);
+});
+
+test("the public comparison page no longer renders the admin manage shortcut", () => {
+  const source = readFileSync(join(process.cwd(), "src/app/compare/page.tsx"), "utf8");
+  assert.equal(source.includes("AdminManageLink"), false);
+});
+
+test("the account menu label is rendered inside a menu group", () => {
+  // Base UI's GroupLabel throws without a Menu.Group context, which crashed the
+  // whole signed-in header. Keep the label nested even if the menu is restyled.
+  const source = readFileSync(
+    join(process.cwd(), "src/components/layout/account-menu.tsx"),
+    "utf8"
+  );
+  const groupStart = source.indexOf("<DropdownMenuGroup>");
+  const groupEnd = source.indexOf("</DropdownMenuGroup>");
+  const label = source.indexOf("<DropdownMenuLabel");
+  assert.ok(groupStart > -1 && groupEnd > groupStart, "account label has a menu group");
+  assert.ok(label > groupStart && label < groupEnd, "account label sits inside the menu group");
 });

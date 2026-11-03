@@ -224,6 +224,59 @@ export function useUpdateProfile() {
   });
 }
 
+/**
+ * Uploads a prepared image blob to the dedicated avatar endpoint. The server
+ * validates the real bytes, stores them persistently and returns the updated
+ * member, so every `ProfileAvatar` that reads `["user", "me"]` refreshes.
+ */
+export function useUploadAvatar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { file: Blob; successMessage?: string }) => {
+      const form = new FormData();
+      form.append("avatar", input.file, "avatar.jpg");
+      const response = await fetch("/api/account/avatar", {
+        method: "POST",
+        body: form,
+      });
+      return (await jsonOrThrow(response)) as { user: AccountUser };
+    },
+    onSuccess: (data, variables) => {
+      if (data.user) queryClient.setQueryData(["user", "me"], data.user);
+      void queryClient.invalidateQueries({ queryKey: ["user"] });
+      void queryClient.invalidateQueries({ queryKey: ["account"] });
+      toast.success(
+        variables.successMessage ??
+          (typeof window !== "undefined" && localStorage.getItem("lang") === "en"
+            ? "Photo updated"
+            : "تم تحديث الصورة")
+      );
+    },
+  });
+}
+
+/** Removes the stored avatar and restores the initials fallback. */
+export function useRemoveAvatar() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (_input: { successMessage?: string } = {}) => {
+      const response = await fetch("/api/account/avatar", { method: "DELETE" });
+      return (await jsonOrThrow(response)) as { user: AccountUser };
+    },
+    onSuccess: (data, variables) => {
+      if (data.user) queryClient.setQueryData(["user", "me"], data.user);
+      void queryClient.invalidateQueries({ queryKey: ["user"] });
+      void queryClient.invalidateQueries({ queryKey: ["account"] });
+      toast.success(
+        variables?.successMessage ??
+          (typeof window !== "undefined" && localStorage.getItem("lang") === "en"
+            ? "Photo removed"
+            : "تمت إزالة الصورة")
+      );
+    },
+  });
+}
+
 export function errorMessage(error: unknown, arabic: string): string {
   if (error instanceof Error && error.message) {
     // Server messages are already user-facing English; show them either way
