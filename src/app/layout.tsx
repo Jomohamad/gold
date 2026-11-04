@@ -2,7 +2,15 @@ import type { Metadata } from "next"
 import localFont from "next/font/local"
 import { Providers } from "@/components/providers"
 import { SiteShell } from "@/components/layout/SiteShell"
+import { initialPublicTokens } from "@/lib/url-obfuscation-server"
 import "./globals.css"
+
+/**
+ * Tokens for the main navigation/footer, baked at build time and handed to the
+ * client rewriter so those links are opaque in the server HTML as well. Tokens
+ * are deterministic for a given secret, so browser and server agree.
+ */
+const INITIAL_PUBLIC_TOKENS = initialPublicTokens()
 
 // Arabic UI Display Black is the single typeface for the whole site.
 // next/font/local self-hosts the supplied OTF, fingerprints the URL and
@@ -124,7 +132,7 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen bg-background font-sans antialiased">
-        <Providers>
+        <Providers initialTokens={INITIAL_PUBLIC_TOKENS}>
           <SiteShell>{children}</SiteShell>
         </Providers>
       </body>

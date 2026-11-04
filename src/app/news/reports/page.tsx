@@ -5,6 +5,7 @@ import { allItemMeta } from "@/lib/item-reports";
 import { emptyItemReport, type PersistentItemReport } from "@/lib/persistent-report-core";
 import { listPersistentItemReports } from "@/lib/persistent-item-reports";
 import ReportsContent from "./reports-content";
+import { toPublicHref } from "@/lib/url-obfuscation";
 
 export const dynamic = "force-dynamic";
 
@@ -13,7 +14,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t("seo.newsReports.title"),
     description: t("seo.newsReports.description"),
-    alternates: { canonical: "/news/reports" },
+    alternates: { canonical: toPublicHref("/news/reports") },
     openGraph: {
       title: t("seo.newsReports.title"),
       description: t("seo.newsReports.description"),

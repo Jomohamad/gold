@@ -3,6 +3,7 @@ import { ensureInitialized, getDb } from "@/lib/db";
 import { parseTimestamp } from "@/lib/daily-report-core";
 import { allItemMeta } from "@/lib/item-reports";
 import { persistentItemReportPath } from "@/lib/persistent-report-core";
+import { toPublicHref } from "@/lib/url-obfuscation";
 
 const BASE_URL = "https://egoldlive.com";
 const CURRENCY_CODES = ["EGP", "USD", "SAR", "AED", "EUR"];
@@ -66,7 +67,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const goldItems = allItemMeta("gold");
   const currencyItems = allItemMeta("currency");
 
-  return [
+  const entries: MetadataRoute.Sitemap = [
     {
       url: BASE_URL,
       lastModified,
@@ -190,4 +191,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.2,
     },
   ];
+
+  // Every public address is rewritten to its opaque form. The homepage is the
+  // only URL that stays readable, and `toPublicHref` returns it unchanged.
+  return entries.map((entry) => {
+    if (entry.url !== BASE_URL && !entry.url.startsWith(`${BASE_URL}/`)) {
+      return entry;
+    }
+    const path = entry.url === BASE_URL ? "/" : entry.url.slice(BASE_URL.length);
+    return { ...entry, url: `${BASE_URL}${toPublicHref(path)}` };
+  });
 }

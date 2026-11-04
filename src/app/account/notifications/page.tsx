@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/language-context";
 import { useCurrentUser } from "@/hooks/use-user";
+import { navigateToPublicHref } from "@/lib/url-obfuscation-client";
 import { cn } from "@/lib/utils";
 
 interface NotificationItem {
@@ -95,7 +96,7 @@ export default function AccountNotificationsPage() {
         // Navigation still works; the next visit can retry the read marker.
       }
     }
-    if (item.url) router.push(item.url);
+    if (item.url) void navigateToPublicHref(router, item.url);
   };
 
   const markAll = async () => {

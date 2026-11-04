@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/language-context";
 import { parseTimestamp } from "@/lib/daily-report-core";
+import { navigateToPublicHref } from "@/lib/url-obfuscation-client";
 import { cn } from "@/lib/utils";
 import api from "@/lib/api";
 
@@ -189,7 +190,7 @@ export function NotificationBell() {
     }
     if (item.url && item.url !== "/") {
       setOpen(false);
-      router.push(item.url);
+      void navigateToPublicHref(router, item.url);
     }
   };
 

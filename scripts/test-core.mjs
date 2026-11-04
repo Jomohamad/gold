@@ -72,6 +72,24 @@ import {
   itemReportsEquivalent,
   persistentItemReportPath,
 } from "../src/lib/persistent-report-core.ts";
+import {
+  isObfuscationExcluded,
+  isOpaqueTokenPath,
+  isPublicObfuscatablePath,
+  looksLikeObfuscatedTokenSegment,
+  normalizeInternalPath,
+  splitInternalHref,
+} from "../src/lib/url-obfuscation-shared.ts";
+import {
+  decodePublicToken,
+  encodePublicPath,
+  toPublicHref,
+} from "../src/lib/url-obfuscation.ts";
+
+// The obfuscation key is read lazily on the first encode/decode call.
+process.env.URL_OBFUSCATION_SECRET =
+  process.env.URL_OBFUSCATION_SECRET ??
+  "test-only-url-obfuscation-secret-0123456789abcdef";
 
 const DAY = 86_400_000;
 
@@ -933,3 +951,82 @@ test("the scheduled report job updates in place instead of creating daily report
   const scheduledBranch = source.slice(source.indexOf("if (dateParam)"));
   assert.ok(scheduledBranch.indexOf("generateDailyMarketReport") < scheduledBranch.indexOf("syncPersistentItemReports"));
 });
+
+test("URL obfuscation leaves the homepage and operational paths readable", () => {
+  for (const path of [
+    "/",
+    "/admin",
+    "/admin/prices",
+    "/api",
+    "/api/news",
+    "/account",
+    "/login",
+    "/register",
+    "/out",
+    "/og/item/gold/21K/2026-01-01",
+    "/_next/static/chunk.js",
+    "/fonts/ArabicUIDisplayBlack.otf",
+    "/robots.txt",
+    "/sitemap.xml",
+  ]) {
+    assert.equal(isObfuscationExcluded(path), true, path);
+    assert.equal(isPublicObfuscatablePath(path), false, path);
+  }
+  for (const path of ["/news", "/item/21", "/community/12", "/news/gold/21K"]) {
+    assert.equal(isObfuscationExcluded(path), false, path);
+    assert.equal(isPublicObfuscatablePath(path), true, path);
+  }
+});
+
+test("URL obfuscation rejects traversal and protocol-relative paths", () => {
+  assert.equal(normalizeInternalPath("/news/../admin"), null);
+  assert.equal(normalizeInternalPath("/news/%2e%2e/admin"), null);
+  assert.equal(normalizeInternalPath("//evil.example/news"), null);
+  assert.equal(normalizeInternalPath("news"), null);
+  assert.equal(splitInternalHref("https://example.com/news"), null);
+  assert.equal(splitInternalHref("mailto:owner@example.com"), null);
+});
+
+test("internal href splitting preserves query strings and fragments", () => {
+  assert.deepEqual(splitInternalHref("/search?q=gold#top"), {
+    path: "/search",
+    suffix: "?q=gold#top",
+  });
+  assert.deepEqual(splitInternalHref("/news/"), {
+    path: "/news",
+    suffix: "",
+  });
+});
+
+test("tokens are deterministic, opaque and authenticated", () => {
+  const first = encodePublicPath("/news/gold/21K");
+  const second = encodePublicPath("/news/gold/21K");
+  assert.equal(first, second);
+  assert.ok(first.startsWith("~"));
+  assert.equal(decodePublicToken(first), "/news/gold/21K");
+  assert.notEqual(first, encodePublicPath("/news/gold/24K"));
+
+  // Changing one ciphertext byte must fail the GCM tag check.
+  const body = first.slice(1);
+  const tampered = `~${body[0] === "A" ? "B" : "A"}${body.slice(1)}`;
+  assert.equal(decodePublicToken(tampered), null);
+  assert.equal(decodePublicToken("~short"), null);
+  assert.equal(decodePublicToken(body), null);
+});
+
+test("toPublicHref tokenizes public links but keeps external and excluded ones", () => {
+  const tokenized = toPublicHref("/search?q=gold#results");
+  assert.ok(tokenized.startsWith("/~"));
+  assert.ok(tokenized.endsWith("?q=gold#results"));
+  assert.equal(toPublicHref("/"), "/");
+  assert.equal(toPublicHref("/admin"), "/admin");
+  assert.equal(toPublicHref("/api/news"), "/api/news");
+  assert.equal(toPublicHref("https://example.com/news"), "https://example.com/news");
+
+  const segment = tokenized.slice(1, tokenized.indexOf("?"));
+  assert.equal(looksLikeObfuscatedTokenSegment(segment), true);
+  assert.equal(isOpaqueTokenPath(`/${segment}`), true);
+  // A token is never wrapped in another token.
+  assert.equal(toPublicHref(`/${segment}`), `/${segment}`);
+});
+

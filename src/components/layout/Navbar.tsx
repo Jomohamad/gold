@@ -2,7 +2,6 @@
 
 import { useState, useEffect, useRef, useMemo } from "react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
 import { motion } from "framer-motion"
 import {
   Home,
@@ -40,6 +39,7 @@ import { THEME_EVENT, THEME_KEY, type ThemeName } from "@/lib/theme"
 import { useLanguage } from "@/contexts/language-context"
 import { useGoldPrices } from "@/hooks/use-gold"
 import { useCurrentUser, useLogout } from "@/hooks/use-user"
+import { useInternalPathname } from "@/components/url-obfuscation-provider"
 
 const navLinks = [
   { href: "/", key: "nav.home", icon: Home, slug: "home" },
@@ -57,7 +57,7 @@ const navLinks = [
  * compact 12px labels, no boxes and a hairline edge that appears on scroll.
  */
 export function Navbar() {
-  const pathname = usePathname()
+  const pathname = useInternalPathname()
   const [scrolled, setScrolled] = useState(false)
   const [dark, setDark] = useState(false)
   const { lang, setLang, t } = useLanguage()

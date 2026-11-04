@@ -33,6 +33,7 @@ import { sanitizeUrl } from "@/lib/news-content";
 import { POST_TITLE_MAX, AUTHOR_NAME_MAX, POST_CONTENT_MAX } from "@/lib/community";
 import api from "@/lib/api";
 import toast from "react-hot-toast";
+import { navigateToPublicHref } from "@/lib/url-obfuscation-client";
 
 const IMAGE_MAX_SIZE = 1_000_000;
 const CHARACTERS_PER_WORD_AR = 3.2;
@@ -329,7 +330,7 @@ export default function NewCommunityPostPage() {
       } else {
         toast.success(t("community.postedPublished"));
         if (postId) {
-          router.push(`/community/${postId}`);
+          void navigateToPublicHref(router, `/community/${postId}`);
           return;
         }
         setDone(true);

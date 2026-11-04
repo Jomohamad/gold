@@ -4,6 +4,15 @@ import { authenticateToken } from "@/lib/admin-auth";
 import { ADMIN_COOKIE_NAME } from "@/lib/admin-cookie";
 import { resolveAdminPathAccess } from "@/lib/admin-permissions";
 import { isMaintenanceActive } from "@/lib/settings-utils";
+import {
+  INTERNAL_PATH_HEADER,
+  decodeTokenPathname,
+  encodePublicPath,
+} from "@/lib/url-obfuscation";
+import {
+  isPublicObfuscatablePath,
+  looksLikeObfuscatedTokenSegment,
+} from "@/lib/url-obfuscation-shared";
 
 /**
  * Real 404 status for pages the owner switched off.
@@ -185,6 +194,9 @@ const MAINTENANCE_EXEMPT_PREFIXES = [
   "/api/cron",
   "/api/avatar",
   "/api/health",
+  // Token issuance/resolution is stateless and only reveals paths the client
+  // already links to. It must keep working so the public site can render.
+  "/api/url",
 ] as const;
 
 const MAINTENANCE_EXEMPT_PATHS = new Set(["/login", "/register"]);
@@ -520,6 +532,41 @@ async function guardAdminPage(
   });
 }
 
+/**
+ * True for a request that will render a document in the browser, as opposed to
+ * an RSC payload or a prefetch. Only document requests are redirected from a
+ * readable URL to its opaque form: rewriting an RSC/prefetch request keeps the
+ * router payload valid when a link has not been rewritten yet.
+ */
+function isDocumentNavigation(request: NextRequest): boolean {
+  if (request.method !== "GET" && request.method !== "HEAD") return false;
+  if (request.headers.get("rsc") === "1") return false;
+  if (request.headers.get("next-router-prefetch") !== null) return false;
+  if ((request.headers.get("purpose") ?? "").toLowerCase().includes("prefetch")) {
+    return false;
+  }
+  if ((request.headers.get("sec-purpose") ?? "").toLowerCase().includes("prefetch")) {
+    return false;
+  }
+
+  const destination = request.headers.get("sec-fetch-dest");
+  if (destination) return destination === "document" || destination === "iframe";
+
+  return (request.headers.get("accept") ?? "").includes("text/html");
+}
+
+/** Token path for a readable public path, or null when obfuscation is unavailable. */
+function publicTokenPath(pathname: string): string | null {
+  try {
+    return `/${encodePublicPath(pathname)}`;
+  } catch (error) {
+    // Never take the site down because the obfuscation secret is missing.
+    // Readable URLs keep working; only the opaque form is skipped.
+    console.error("[proxy] could not encode public path:", error);
+    return null;
+  }
+}
+
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
 
@@ -527,57 +574,103 @@ export async function proxy(request: NextRequest) {
     return guardAdminPage(request, pathname);
   }
 
+  // A token path is one opaque segment that decrypts to the real internal path.
+  // Readable paths decode to null and are handled by the redirect below.
+  const decoded = decodeTokenPathname(pathname);
+  const effectivePathname = decoded ?? pathname;
+
+  // A single token-shaped segment that failed authentication is not a public
+  // page. Let the router produce a 404 instead of wrapping it in another token.
+  const firstSegment = pathname.split("/").filter(Boolean)[0] ?? "";
+  const invalidToken =
+    !decoded &&
+    pathname !== "/" &&
+    !pathname.slice(1).includes("/") &&
+    looksLikeObfuscatedTokenSegment(firstSegment);
+
   // Authentication, cron, health and admin APIs must stay reachable while the
   // public site is under maintenance; everything else goes through the guard.
-  if (!isMaintenanceExempt(pathname)) {
-    const maintenance = await guardMaintenance(request, pathname);
+  // The guard always uses the decoded path, never the opaque token.
+  if (!isMaintenanceExempt(effectivePathname)) {
+    const maintenance = await guardMaintenance(request, effectivePathname);
     if (maintenance) return maintenance;
   }
 
   // Match on the first segment so detail routes such as /news/12, /store/3,
   // /community/7 and /currency/usd follow their parent page's switch.
-  const top = `/${pathname.split("/").filter(Boolean)[0] ?? ""}`;
+  const top = `/${effectivePathname.split("/").filter(Boolean)[0] ?? ""}`;
   const slugs = new Set<string>();
   if (GUARDED_PATHS[top]) slugs.add(GUARDED_PATHS[top]);
   // Analytics now lives under News, so its own visibility switch still applies
   // to `/news/analytics` in addition to the News switch.
-  if (pathname === "/news/analytics") slugs.add("analytics");
-  if (slugs.size === 0) return NextResponse.next();
+  if (effectivePathname === "/news/analytics") slugs.add("analytics");
 
-  let blocked = false;
-  for (const slug of slugs) {
-    let enabled = true;
-    try {
-      const value = await getSetting(`page_${slug}_enabled`);
-      // An unset flag means enabled, so a partial database never hides a page.
-      enabled = value === null || value === undefined ? true : value !== "0";
-    } catch (error) {
-      // A transient database problem must not take the whole site down.
-      console.error(`[proxy] failed to read page_${slug}_enabled; defaulting to enabled`, error);
-      return NextResponse.next();
+  if (slugs.size > 0) {
+    let blocked = false;
+    for (const slug of slugs) {
+      let enabled = true;
+      try {
+        const value = await getSetting(`page_${slug}_enabled`);
+        // An unset flag means enabled, so a partial database never hides a page.
+        enabled = value === null || value === undefined ? true : value !== "0";
+      } catch (error) {
+        // A transient database problem must not take the whole site down.
+        console.error(`[proxy] failed to read page_${slug}_enabled; defaulting to enabled`, error);
+        return NextResponse.next();
+      }
+      if (!enabled) {
+        blocked = true;
+        break;
+      }
     }
-    if (!enabled) {
-      blocked = true;
-      break;
+
+    if (blocked) {
+      // Next.js strips the RSC and prefetch headers before proxy runs, so this
+      // response also answers client-side navigations to a switched-off page.
+      // The App Router turns a 404 into a hard navigation to the same URL, so
+      // the visitor lands on this page instead of a blank router state. Menu
+      // links to disabled pages are removed separately in the navbar/footer.
+      return new NextResponse(DISABLED_PAGE_HTML, {
+        status: 404,
+        headers: {
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store, max-age=0, must-revalidate",
+          "X-Robots-Tag": "noindex, nofollow",
+        },
+      });
     }
   }
 
-  if (!blocked) return NextResponse.next();
+  if (decoded) {
+    // Render the real App Router route while the address bar keeps the token.
+    // The internal path is also forwarded as a header for server code that
+    // needs the page name (analytics, active navigation), never the token.
+    const destination = request.nextUrl.clone();
+    destination.pathname = effectivePathname;
+    const headers = new Headers(request.headers);
+    headers.set(INTERNAL_PATH_HEADER, effectivePathname);
+    return NextResponse.rewrite(destination, { request: { headers } });
+  }
 
-  // Next.js strips the RSC and prefetch headers before proxy runs, so this
-  // response also answers client-side navigations to a switched-off page. The
-  // App Router turns a 404 into a hard navigation to the same URL, so the
-  // visitor lands on this page instead of a blank router state. Menu links to
-  // disabled pages are removed separately in the navbar and footer.
-  return new NextResponse(DISABLED_PAGE_HTML, {
-    status: 404,
-    headers: {
-      "Content-Type": "text/html; charset=utf-8",
-      "Cache-Control": "no-store, max-age=0, must-revalidate",
-      "X-Robots-Tag": "noindex, nofollow",
-    },
-  });
+  // Completed readable public URLs move permanently to their opaque form so
+  // search engines never index two addresses for one page. RSC/prefetch and
+  // non-document requests are left alone; the client rewriter handles links.
+  if (
+    !invalidToken &&
+    isPublicObfuscatablePath(pathname) &&
+    isDocumentNavigation(request)
+  ) {
+    const tokenPath = publicTokenPath(pathname);
+    if (tokenPath) {
+      const destination = request.nextUrl.clone();
+      destination.pathname = tokenPath;
+      return NextResponse.redirect(destination, 308);
+    }
+  }
+
+  return NextResponse.next();
 }
+
 
 export const config = {
   /**

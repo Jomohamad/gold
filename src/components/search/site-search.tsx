@@ -8,6 +8,7 @@ import { useLanguage } from "@/contexts/language-context";
 import { Button } from "@/components/ui/button";
 import { useSavedItems } from "@/hooks/use-personalization";
 import { pinQueryParam } from "@/lib/search-pins";
+import { navigateToPublicHref } from "@/lib/url-obfuscation-client";
 import { cn } from "@/lib/utils";
 
 interface SearchItem {
@@ -255,7 +256,7 @@ export function SiteSearch() {
     (item: SearchItem) => {
       close();
       setQuery("");
-      router.push(item.href);
+      void navigateToPublicHref(router, item.href);
     },
     [close, router]
   );
@@ -275,7 +276,10 @@ export function SiteSearch() {
         goTo(flatItems[activeIndex]);
       } else if (query.trim()) {
         close();
-        router.push(`/search?q=${encodeURIComponent(query.trim())}`);
+        void navigateToPublicHref(
+          router,
+          `/search?q=${encodeURIComponent(query.trim())}`
+        );
       }
     }
   };

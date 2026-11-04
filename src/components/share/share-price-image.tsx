@@ -23,6 +23,7 @@ import { Input } from "@/components/ui/input";
 import { useLanguage } from "@/contexts/language-context";
 import { useHydrated } from "@/hooks/use-hydration";
 import { trackEvent } from "@/lib/analytics";
+import { getPublicShareUrl } from "@/lib/url-obfuscation-client";
 import { parseTimestamp } from "@/lib/daily-report-core";
 import { priceDirection, signedNumber } from "@/lib/price-direction";
 import { cn } from "@/lib/utils";
@@ -108,12 +109,14 @@ function formatNum(value: number, isAr: boolean, digits = 0) {
  * Never copies a URL with tracking query parameters or a hash. `NEXT_PUBLIC_SITE_URL`
  * can pin the public domain; otherwise the current origin is used.
  */
-function canonicalUrl(href: string): string {
+async function canonicalUrl(href: string): Promise<string> {
   if (typeof window === "undefined") return "";
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "");
   const origin = configured || window.location.origin;
   const clean = href.split(/[?#]/)[0] || "/";
-  return `${origin}${clean.startsWith("/") ? clean : `/${clean}`}`;
+  // Copy the opaque address, never the readable one, so a shared link does not
+  // reveal the internal path.
+  return getPublicShareUrl(clean, origin);
 }
 
 /**
@@ -251,6 +254,7 @@ export function SharePriceImage({
   const [generating, setGenerating] = useState<"download" | "share" | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyFailed, setCopyFailed] = useState(false);
+  const [linkPreview, setLinkPreview] = useState("");
   // The capture surface shows the live "last update" timestamp, which can be
   // newer on the client than in the server HTML. Rendering it only after mount
   // keeps hydration deterministic without hiding any data from the actual image.
@@ -362,8 +366,9 @@ export function SharePriceImage({
 
   const copyLink = async () => {
     if (!selected) return;
-    const url = canonicalUrl(selected.href);
+    const url = await canonicalUrl(selected.href);
     if (!url) return;
+    setLinkPreview(url);
     setCopyFailed(false);
     try {
       await navigator.clipboard.writeText(url);
@@ -402,7 +407,7 @@ export function SharePriceImage({
     setGenerating("share");
     trackEvent({ name: "share_price_image", path: selected.href, meta: { action: "share", target: selected.kind } });
     try {
-      const url = canonicalUrl(selected.href);
+      const url = await canonicalUrl(selected.href);
       const title = `${isAr ? selected.label_ar : selected.label_en} | egoldlive.com`;
       const text = isAr
         ? `${selected.label_ar} — بيانات محدثة من egoldlive.com`
@@ -543,7 +548,7 @@ export function SharePriceImage({
           {copyFailed && selected && (
             <Input
               readOnly
-              value={canonicalUrl(selected.href)}
+              value={linkPreview}
               onFocus={(event) => event.currentTarget.select()}
               aria-label={isAr ? "رابط الصفحة" : "Page link"}
               dir="ltr"

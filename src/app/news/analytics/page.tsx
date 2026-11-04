@@ -4,6 +4,7 @@ import { getServerTranslator } from "@/lib/server-language";
 import { AdminManageLink } from "@/components/admin/AdminManageLink";
 import { NewsTabs } from "@/components/news/news-tabs";
 import AnalyticsContent from "@/app/analytics/analytics-content";
+import { toPublicHref } from "@/lib/url-obfuscation";
 
 export const dynamic = "force-dynamic";
 
@@ -12,7 +13,7 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: t("seo.newsAnalytics.title"),
     description: t("seo.newsAnalytics.description"),
-    alternates: { canonical: "/news/analytics" },
+    alternates: { canonical: toPublicHref("/news/analytics") },
     openGraph: {
       title: t("seo.newsAnalytics.title"),
       description: t("seo.newsAnalytics.description"),

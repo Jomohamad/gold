@@ -10,6 +10,7 @@ import {
 import { loadPersistentItemReport } from "@/lib/persistent-item-reports";
 import { getServerTranslator } from "@/lib/server-language";
 import { getTranslation } from "@/lib/translations";
+import { toPublicHref } from "@/lib/url-obfuscation";
 
 const SITE_URL = "https://egoldlive.com";
 export const REPORT_TIMEZONE = "Africa/Cairo";
@@ -80,7 +81,7 @@ export async function buildPersistentItemReportMetadata(
   }
 
   const report = (await loadPersistentItemReport(kind, meta.key)) ?? emptyItemReport(meta);
-  const canonical = persistentItemReportPath(meta.kind, meta.key);
+  const canonical = toPublicHref(persistentItemReportPath(meta.kind, meta.key));
   const name = lang === "ar" ? meta.name_ar : meta.name_en;
   const nameEn = meta.name_en;
   const shortName = meta.kind === "currency" ? `${name} (${meta.key})` : name;
@@ -136,7 +137,9 @@ export async function buildPersistentItemReportMetadata(
 /** Structured data is emitted only from values the stored report contains. */
 export function persistentItemReportJsonLd(data: PersistentItemReportPageData) {
   const { report } = data;
-  const url = `${SITE_URL}${persistentItemReportPath(report.kind, report.key)}`;
+  const url = `${SITE_URL}${toPublicHref(
+    persistentItemReportPath(report.kind, report.key)
+  )}`;
   const modified = isoDate(report.source_updated_at ?? report.generated_at);
   const name = `تقرير سعر ${report.name_ar}`;
 
@@ -174,8 +177,8 @@ export function persistentItemReportJsonLd(data: PersistentItemReportPageData) {
         "@type": "BreadcrumbList",
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "الرئيسية", item: SITE_URL },
-          { "@type": "ListItem", position: 2, name: "الأخبار", item: `${SITE_URL}/news` },
-          { "@type": "ListItem", position: 3, name: "تقارير الأسعار", item: `${SITE_URL}/news/reports` },
+          { "@type": "ListItem", position: 2, name: "الأخبار", item: `${SITE_URL}${toPublicHref("/news")}` },
+          { "@type": "ListItem", position: 3, name: "تقارير الأسعار", item: `${SITE_URL}${toPublicHref("/news/reports")}` },
           { "@type": "ListItem", position: 4, name: report.name_ar, item: url },
         ],
       },

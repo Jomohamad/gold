@@ -16,7 +16,7 @@ import { isMaintenanceActive, durationUnitMs } from "@/lib/settings-utils"
 
 export function SiteShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const isAdmin = pathname.startsWith("/admin")
+  const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/")
 
   if (isAdmin) {
     return <div className="min-h-screen bg-background">{children}</div>;

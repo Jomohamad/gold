@@ -1,8 +1,12 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { usePathname, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { trackEvent, trackPageView } from "@/lib/analytics";
+import {
+  useInternalPathname,
+  useInternalPathResolved,
+} from "@/components/url-obfuscation-provider";
 
 /**
  * Real analytics instrumentation.
@@ -16,25 +20,28 @@ import { trackEvent, trackPageView } from "@/lib/analytics";
  * the analytics store.
  */
 export function AnalyticsTracker() {
-  const pathname = usePathname();
+  const pathname = useInternalPathname();
+  const resolved = useInternalPathResolved();
   const searchParams = useSearchParams();
   const startedRef = useRef(false);
 
   // session_start once per tab, on the first committed route.
   useEffect(() => {
+    if (!resolved) return;
     if (startedRef.current) return;
     startedRef.current = true;
     trackEvent({ name: "session_start", path: pathname || "/" });
-  }, [pathname]);
+  }, [pathname, resolved]);
 
-  // page_view on every route change.
+  // page_view on every route change. Wait until an opaque address has been
+  // resolved, so the token itself is never stored as a page path.
   useEffect(() => {
-    if (!pathname) return;
+    if (!resolved || !pathname) return;
     const timer = setTimeout(() => {
       trackPageView(pathname);
     }, 0);
     return () => clearTimeout(timer);
-  }, [pathname, searchParams]);
+  }, [pathname, searchParams, resolved]);
 
   return null;
 }

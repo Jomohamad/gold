@@ -9,6 +9,7 @@ import {
 } from "@/lib/item-reports";
 import { persistentItemReportPath } from "@/lib/persistent-report-core";
 import { getServerTranslator } from "@/lib/server-language";
+import { toPublicHref } from "@/lib/url-obfuscation";
 
 const SITE_URL = "https://egoldlive.com";
 export const REPORT_TIMEZONE = "Africa/Cairo";
@@ -85,7 +86,7 @@ export async function buildItemReportMetadata(
   const nameEn = report.name_en;
   // A dated report stays reachable for old links, but its canonical address is
   // the persistent per-item URL so updates never create duplicate pages.
-  const canonical = persistentItemReportPath(kind, key);
+  const canonical = toPublicHref(persistentItemReportPath(kind, key));
   const title = t("seo.report.dailyTitle")
     .replace("{name}", name)
     .replace("{date}", label);
@@ -166,7 +167,9 @@ export async function buildItemReportMetadata(
  */
 export function itemReportJsonLd(data: ItemReportPageData) {
   const { report } = data;
-  const url = `${SITE_URL}${persistentItemReportPath(report.kind, report.key)}`;
+  const url = `${SITE_URL}${toPublicHref(
+    persistentItemReportPath(report.kind, report.key)
+  )}`;
   const start = parseTimestamp(report.report.range?.start ?? "");
   const modified = parseTimestamp(report.report.generated_at ?? "");
   const label = dateLabel(report.report.report_date);
@@ -193,8 +196,8 @@ export function itemReportJsonLd(data: ItemReportPageData) {
         "@type": "BreadcrumbList",
         itemListElement: [
           { "@type": "ListItem", position: 1, name: "الرئيسية", item: SITE_URL },
-          { "@type": "ListItem", position: 2, name: "الأخبار", item: `${SITE_URL}/news` },
-          { "@type": "ListItem", position: 3, name: report.name_ar, item: `${SITE_URL}${report.href}` },
+          { "@type": "ListItem", position: 2, name: "الأخبار", item: `${SITE_URL}${toPublicHref("/news")}` },
+          { "@type": "ListItem", position: 3, name: report.name_ar, item: `${SITE_URL}${toPublicHref(report.href)}` },
           { "@type": "ListItem", position: 4, name: label, item: url },
         ],
       },

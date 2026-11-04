@@ -5,6 +5,7 @@ import { requirePageEnabled } from "@/lib/page-guard";
 import { getServerTranslator } from "@/lib/server-language";
 import { excerptFromContent, sanitizeUrl } from "@/lib/news-content";
 import { parseTimestamp, type DailyReportData } from "@/lib/daily-report-core";
+import { toPublicHref } from "@/lib/url-obfuscation";
 import NewsArticleClient from "./news-article-client";
 
 export const dynamic = "force-dynamic";
@@ -120,7 +121,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const article = await loadArticle(numericId);
   if (!article) return { title: t("seo.article.notFound") };
 
-  const canonical = `/news/${article.id}`;
+  const canonical = toPublicHref(`/news/${article.id}`);
   const title = articleTitle(article, lang);
   const description = articleDescription(article, lang);
   const image = sanitizeUrl(article.image_url ?? "", true);
@@ -172,19 +173,22 @@ export default async function NewsArticlePage({ params }: Props) {
   const published = isoDate(article.published_at);
   const modified = isoDate(article.updated_at) ?? published;
 
+  const articleUrl = `${SITE_URL}${toPublicHref(`/news/${article.id}`)}`;
+  const newsUrl = `${SITE_URL}${toPublicHref("/news")}`;
+
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
       {
         "@type": "NewsArticle",
-        "@id": `${SITE_URL}/news/${article.id}#article`,
+        "@id": `${articleUrl}#article`,
         headline: title,
         name: title,
         description,
-        url: `${SITE_URL}/news/${article.id}`,
+        url: articleUrl,
         mainEntityOfPage: {
           "@type": "WebPage",
-          "@id": `${SITE_URL}/news/${article.id}`,
+          "@id": articleUrl,
         },
         datePublished: published,
         dateModified: modified,
@@ -207,13 +211,13 @@ export default async function NewsArticlePage({ params }: Props) {
             "@type": "ListItem",
             position: 2,
             name: t("nav.news"),
-            item: `${SITE_URL}/news`,
+            item: newsUrl,
           },
           {
             "@type": "ListItem",
             position: 3,
             name: title,
-            item: `${SITE_URL}/news/${article.id}`,
+            item: articleUrl,
           },
         ],
       },
