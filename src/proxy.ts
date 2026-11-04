@@ -38,6 +38,15 @@ const GUARDED_PATHS: Record<string, string> = {
   "/terms": "terms",
 };
 
+const FONT_FACE_CSS = `
+@font-face {
+  font-family: "Arabic UI Display Black";
+  src: url("/fonts/ArabicUIDisplayBlack.otf") format("opentype");
+  font-style: normal;
+  font-weight: 900;
+  font-display: swap;
+}`;
+
 const DISABLED_PAGE_HTML = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -45,11 +54,11 @@ const DISABLED_PAGE_HTML = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" />
 <title>الصفحة غير متاحة</title>
-<style>
+<style>${FONT_FACE_CSS}
   :root { color-scheme: light; }
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
          background: #ffffff; color: #1d1d1f;
-         font-family: Cairo, "Noto Kufi Arabic", "Segoe UI", system-ui, sans-serif; padding: 24px; }
+         font-family: "Arabic UI Display Black", system-ui, sans-serif; padding: 24px; }
   main { text-align: center; }
   .code { font-size: 56px; font-weight: 600; color: #1d1d1f; line-height: 1; margin: 0 0 12px; }
   h1 { font-size: 20px; margin: 0 0 10px; }
@@ -76,11 +85,11 @@ const ADMIN_403_HTML = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
 <title>غير مصرح | Access denied</title>
-<style>
+<style>${FONT_FACE_CSS}
   :root { color-scheme: light; }
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
          background: #ffffff; color: #1d1d1f;
-         font-family: "Noto Sans Arabic", Inter, "Segoe UI", system-ui, sans-serif; padding: 24px; }
+         font-family: "Arabic UI Display Black", system-ui, sans-serif; padding: 24px; }
   main { text-align: center; max-width: 480px; }
   .code { font-size: 56px; font-weight: 600; color: #1d1d1f; line-height: 1; margin: 0 0 12px; }
   h1 { font-size: 20px; margin: 0 0 10px; }
@@ -109,11 +118,11 @@ const ADMIN_UNAVAILABLE_HTML = `<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex, nofollow" />
 <title>تعذر التحقق | Unable to verify</title>
-<style>
+<style>${FONT_FACE_CSS}
   :root { color-scheme: light; }
   body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
          background: #ffffff; color: #1d1d1f;
-         font-family: "Noto Sans Arabic", Inter, "Segoe UI", system-ui, sans-serif; padding: 24px; }
+         font-family: "Arabic UI Display Black", system-ui, sans-serif; padding: 24px; }
   main { text-align: center; max-width: 480px; }
   .code { font-size: 56px; font-weight: 600; color: #1d1d1f; line-height: 1; margin: 0 0 12px; }
   h1 { font-size: 20px; margin: 0 0 10px; }

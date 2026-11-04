@@ -1,25 +1,18 @@
 import type { Metadata } from "next"
-import { Inter, Noto_Sans_Arabic } from "next/font/google"
+import localFont from "next/font/local"
 import { Providers } from "@/components/providers"
 import { SiteShell } from "@/components/layout/SiteShell"
 import "./globals.css"
 
-// Apple's SF Pro and SF Arabic are proprietary: they may not be bundled,
-// self-hosted or redistributed. The site therefore pairs two web-licensed
-// faces chosen to mirror their role and proportions (both SIL OFL 1.1):
-//   - Inter        for Latin script (neo-grotesque, SF Pro-like metrics)
-//   - Noto Sans Arabic for Arabic script (neutral humanist, variable weight)
-// next/font self-hosts both woff2 files on the same origin and only the
-// `latin` / `arabic` subsets are loaded.
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
-  display: "swap",
-})
-
-const notoArabic = Noto_Sans_Arabic({
-  variable: "--font-noto-arabic",
-  subsets: ["arabic"],
+// Arabic UI Display Black is the single typeface for the whole site.
+// next/font/local self-hosts the supplied OTF, fingerprints the URL and
+// preloads it from the root layout, so no request reaches a font CDN and the
+// same file is reused instead of being loaded once per component.
+const arabicUI = localFont({
+  src: "../../public/fonts/ArabicUIDisplayBlack.otf",
+  weight: "900",
+  style: "normal",
+  variable: "--font-arabic-ui",
   display: "swap",
 })
 
@@ -88,7 +81,7 @@ export default function RootLayout({
   children: React.ReactNode
 }>) {
   return (
-    <html lang="ar" dir="rtl" className={`${inter.variable} ${notoArabic.variable}`} suppressHydrationWarning>
+    <html lang="ar" dir="rtl" className={arabicUI.variable} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

@@ -1,5 +1,16 @@
 ﻿import { createClient, type Client as LibsqlClient, type InArgs, type InStatement } from "@libsql/client";
 import { hasExpired } from "./settings-utils";
+import {
+  DEFAULT_FOOTER_LINKS,
+  FOOTER_SECTION_META,
+  normalizeFooterIcon,
+  normalizeFooterSectionKey,
+  type FooterLink,
+  type FooterLinkInput,
+  type FooterSection,
+  type FooterSectionInput,
+  type FooterSectionKey,
+} from "./footer";
 
 type AnyRecord = Record<string, unknown>;
 type RowData = Record<string, unknown>;
@@ -81,6 +92,36 @@ export async function initDb(): Promise<void> {
     value TEXT NOT NULL DEFAULT '',
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
+
+  // Dynamic footer. The three sections are fixed, but their titles, visibility,
+  // links, labels, icons and ordering are all owner-managed at runtime.
+  await db.execute(`CREATE TABLE IF NOT EXISTS footer_sections (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    key TEXT UNIQUE NOT NULL,
+    title_ar TEXT NOT NULL DEFAULT '',
+    title_en TEXT NOT NULL DEFAULT '',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS footer_links (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    section_key TEXT NOT NULL,
+    label_ar TEXT NOT NULL DEFAULT '',
+    label_en TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT '',
+    icon TEXT NOT NULL DEFAULT 'link',
+    sort_order INTEGER NOT NULL DEFAULT 0,
+    is_active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_footer_links_section_order ON footer_links (section_key, is_active, sort_order)`
+  );
 
   await db.execute(`CREATE TABLE IF NOT EXISTS gold_prices (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -811,6 +852,7 @@ export async function initDb(): Promise<void> {
     "CREATE INDEX IF NOT EXISTS idx_price_history_recorded ON price_history(recorded_at DESC)"
   );
 
+  await seedDefaultFooter(db);
   await seedVerifiedManufacturers(db);
 }
 
@@ -2115,5 +2157,217 @@ async function doFetchLivePrices(): Promise<boolean> {
   } catch (error) {
     console.error("[fetchLivePrices] Unexpected error:", (error as Error).message);
     return false;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Footer management                                                   */
+/* ------------------------------------------------------------------ */
+
+function rowToFooterSection(row: AnyRecord): FooterSection {
+  return {
+    id: Number(row.id),
+    key: normalizeFooterSectionKey(row.key) ?? "quick_links",
+    title_ar: String(row.title_ar ?? ""),
+    title_en: String(row.title_en ?? ""),
+    sort_order: Number(row.sort_order ?? 0),
+    is_active: Number(row.is_active ?? 1),
+    created_at: row.created_at as string | undefined,
+    updated_at: row.updated_at as string | undefined,
+  };
+}
+
+function rowToFooterLink(row: AnyRecord): FooterLink {
+  return {
+    id: Number(row.id),
+    section_key: normalizeFooterSectionKey(row.section_key) ?? "quick_links",
+    label_ar: String(row.label_ar ?? ""),
+    label_en: String(row.label_en ?? ""),
+    url: String(row.url ?? ""),
+    icon: normalizeFooterIcon(row.icon),
+    sort_order: Number(row.sort_order ?? 0),
+    is_active: Number(row.is_active ?? 1),
+    created_at: row.created_at as string | undefined,
+    updated_at: row.updated_at as string | undefined,
+  };
+}
+
+/**
+ * First-run seed only.
+ *
+ * The marker prevents deleted links from reappearing after a restart, and the
+ * count checks mean an existing installation is never overwritten. The seeded
+ * destinations are exactly the ones the footer rendered before this feature,
+ * plus the three section shells.
+ */
+export async function seedDefaultFooter(db: LibsqlClient): Promise<void> {
+  const marker = await db.execute("SELECT value FROM settings WHERE key = 'footer_seed_v1'");
+  if (marker.rows.length > 0) return;
+
+  const sectionCount = await db.execute("SELECT COUNT(*) AS c FROM footer_sections");
+  if (Number((sectionCount.rows[0] as AnyRecord | undefined)?.c ?? 0) === 0) {
+    let order = 0;
+    for (const meta of FOOTER_SECTION_META) {
+      await db.execute(
+        `INSERT INTO footer_sections (key, title_ar, title_en, sort_order, is_active)
+         VALUES (?, ?, ?, ?, 1)`,
+        [meta.key, meta.defaultTitleAr, meta.defaultTitleEn, order++]
+      );
+    }
+  }
+
+  const linkCount = await db.execute("SELECT COUNT(*) AS c FROM footer_links");
+  if (Number((linkCount.rows[0] as AnyRecord | undefined)?.c ?? 0) === 0) {
+    const nextOrder = new Map<string, number>();
+    for (const link of DEFAULT_FOOTER_LINKS) {
+      const order = nextOrder.get(link.section_key) ?? 0;
+      nextOrder.set(link.section_key, order + 1);
+      await db.execute(
+        `INSERT INTO footer_links
+           (section_key, label_ar, label_en, url, icon, sort_order, is_active)
+         VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        [
+          link.section_key,
+          link.label_ar,
+          link.label_en,
+          link.url,
+          normalizeFooterIcon(link.icon),
+          order,
+          link.is_active,
+        ]
+      );
+    }
+  }
+
+  await db.execute(
+    `INSERT INTO settings (key, value) VALUES ('footer_seed_v1', '1')
+     ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+  );
+}
+
+export async function listFooterSections(includeInactive = true): Promise<FooterSection[]> {
+  await ensureInitialized();
+  const db = getDb();
+  const where = includeInactive ? "" : "WHERE is_active = 1";
+  const result = await db.execute(
+    `SELECT * FROM footer_sections ${where} ORDER BY sort_order ASC, id ASC`
+  );
+  return result.rows.map(rowToFooterSection);
+}
+
+export async function listFooterLinks(includeInactive = true): Promise<FooterLink[]> {
+  await ensureInitialized();
+  const db = getDb();
+  const where = includeInactive ? "" : "WHERE is_active = 1";
+  const result = await db.execute(
+    `SELECT * FROM footer_links ${where} ORDER BY section_key ASC, sort_order ASC, id ASC`
+  );
+  return result.rows.map(rowToFooterLink);
+}
+
+/** Only enabled sections and enabled links in enabled sections leave the server. */
+export async function getPublicFooter(): Promise<{
+  sections: FooterSection[];
+  links: FooterLink[];
+}> {
+  await ensureInitialized();
+  const db = getDb();
+  const [sectionsResult, linksResult] = await Promise.all([
+    db.execute(
+      "SELECT * FROM footer_sections WHERE is_active = 1 ORDER BY sort_order ASC, id ASC"
+    ),
+    db.execute(
+      `SELECT l.* FROM footer_links l
+       INNER JOIN footer_sections s ON s.key = l.section_key
+       WHERE l.is_active = 1 AND s.is_active = 1
+       ORDER BY l.sort_order ASC, l.id ASC`
+    ),
+  ]);
+  return {
+    sections: sectionsResult.rows.map(rowToFooterSection),
+    links: linksResult.rows.map(rowToFooterLink),
+  };
+}
+
+export async function createFooterLink(input: FooterLinkInput): Promise<number> {
+  await ensureInitialized();
+  const db = getDb();
+  const sectionKey = normalizeFooterSectionKey(input.section_key) ?? "quick_links";
+  const max = await db.execute(
+    "SELECT COALESCE(MAX(sort_order), -1) AS m FROM footer_links WHERE section_key = ?",
+    [sectionKey]
+  );
+  const nextOrder = Number((max.rows[0] as AnyRecord | undefined)?.m ?? -1) + 1;
+  const result = await db.execute(
+    `INSERT INTO footer_links
+       (section_key, label_ar, label_en, url, icon, sort_order, is_active)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      sectionKey,
+      input.label_ar,
+      input.label_en,
+      input.url,
+      normalizeFooterIcon(input.icon),
+      nextOrder,
+      input.is_active,
+    ]
+  );
+  return Number(result.lastInsertRowid);
+}
+
+export async function updateFooterLink(id: number, input: FooterLinkInput): Promise<void> {
+  await ensureInitialized();
+  const db = getDb();
+  await db.execute(
+    `UPDATE footer_links SET
+       section_key = ?, label_ar = ?, label_en = ?, url = ?, icon = ?,
+       is_active = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+    [
+      normalizeFooterSectionKey(input.section_key) ?? "quick_links",
+      input.label_ar,
+      input.label_en,
+      input.url,
+      normalizeFooterIcon(input.icon),
+      input.is_active,
+      id,
+    ]
+  );
+}
+
+export async function deleteFooterLink(id: number): Promise<void> {
+  await ensureInitialized();
+  const db = getDb();
+  await db.execute("DELETE FROM footer_links WHERE id = ?", [id]);
+}
+
+export async function updateFooterSection(
+  id: number,
+  input: FooterSectionInput
+): Promise<void> {
+  await ensureInitialized();
+  const db = getDb();
+  await db.execute(
+    `UPDATE footer_sections SET
+       title_ar = ?, title_en = ?, is_active = ?, updated_at = datetime('now')
+     WHERE id = ?`,
+    [input.title_ar, input.title_en, input.is_active, id]
+  );
+}
+
+/** Persists one section's display order. Scoped by section_key on purpose. */
+export async function reorderFooterLinks(
+  sectionKey: FooterSectionKey,
+  orderedIds: number[]
+): Promise<void> {
+  await ensureInitialized();
+  const db = getDb();
+  let order = 0;
+  for (const id of orderedIds) {
+    await db.execute(
+      `UPDATE footer_links SET sort_order = ?, updated_at = datetime('now')
+       WHERE id = ? AND section_key = ?`,
+      [order++, id, sectionKey]
+    );
   }
 }

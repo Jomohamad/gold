@@ -84,7 +84,7 @@ export default function AdminMarketPage() {
             href="/admin/prices"
             className={cn(
               buttonVariants({ size: "sm" }),
-              "gap-1.5 bg-[var(--apple-pricing-blue)] font-semibold text-black hover:bg-[#34c759]"
+              "gap-1.5 bg-[var(--apple-pricing-blue)] font-semibold text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]"
             )}
           >
             <Database className="size-4" />

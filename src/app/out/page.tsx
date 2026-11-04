@@ -38,7 +38,7 @@ export default async function OutInterstitialPage({ searchParams }: Props) {
                 href={safe}
                 target="_blank"
                 rel="noopener noreferrer nofollow"
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#34c759]"
+                className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]"
               >
                 <ExternalLink className="size-4" />
                 متابعة إلى الموقع
@@ -54,7 +54,7 @@ export default async function OutInterstitialPage({ searchParams }: Props) {
             </p>
             <Link
               href="/"
-              className="mt-6 inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#34c759]"
+              className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]"
             >
               <Home className="size-4" />
               العودة إلى الرئيسية

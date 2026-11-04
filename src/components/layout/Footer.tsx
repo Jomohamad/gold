@@ -1,56 +1,122 @@
 "use client"
 
 import Link from "next/link"
-import { Globe } from "lucide-react"
-import { X } from "lucide-react"
 import { useLanguage } from "@/contexts/language-context"
 import { BrandLogo } from "@/components/layout/BrandLogo"
-import { useGoldPrices } from "@/hooks/use-gold"
-import { pageEnabled } from "@/lib/pages"
+import { FooterIcon } from "@/components/layout/footer-icons"
+import { useFooterConfig, useGoldPrices, type PublicFooterLink } from "@/hooks/use-gold"
+import { PUBLIC_PAGES, pageEnabled } from "@/lib/pages"
+import { isExternalFooterUrl, type FooterSectionKey } from "@/lib/footer"
 import { OPEN_CONSENT_SETTINGS_EVENT } from "@/lib/consent"
 
-const socialLinks = [
-  { platform: "Instagram", href: "https://www.instagram.com/im_notxyter?igsh=azJmZXN0cnZ1YWdz", icon: Globe },
-  { platform: "X", href: "https://x.com/abdalrahmanelge", icon: X },
-]
+const LINK_CLASS =
+  "text-[14px] text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
+
+const HREF_TO_SLUG = new Map<string, string>([
+  ["/", "home"],
+  ...PUBLIC_PAGES.map((page) => [page.href, page.slug] as const),
+])
+
+/** Quick links keep honouring the per-page visibility switch they always did. */
+function quickLinkPageVisible(url: string, settings: Record<string, string> | undefined): boolean {
+  if (!url.startsWith("/")) return true
+  const path = url.split("?")[0].split("#")[0].replace(/\/+$/, "") || "/"
+  const slug = HREF_TO_SLUG.get(path)
+  return slug ? pageEnabled(settings, slug) : true
+}
+
+function pickLabel(link: PublicFooterLink, lang: "ar" | "en"): string {
+  return lang === "ar"
+    ? link.label_ar || link.label_en
+    : link.label_en || link.label_ar
+}
+
+const GRID_BY_SECTION_COUNT: Record<number, string> = {
+  0: "lg:grid-cols-1",
+  1: "lg:grid-cols-2",
+  2: "lg:grid-cols-3",
+  3: "lg:grid-cols-4",
+}
 
 /**
- * Footer on the reference's Studio Mist surface. Legal, quick links and the
- * cookie control are all preserved; only the visual treatment changes.
+ * Public footer driven by the owner-managed configuration from /api/footer.
+ *
+ * Nothing is hardcoded here: disabled sections, disabled links and links to
+ * disabled pages are filtered out before render, and the endpoint is no-store so
+ * a hidden link cannot survive in a cache. The visual treatment is unchanged.
  */
 export function Footer() {
-  const { t } = useLanguage()
-  const { data } = useGoldPrices()
+  const { t, lang } = useLanguage()
+  const { data: priceData } = useGoldPrices()
+  const { data: footer } = useFooterConfig()
 
-  const quickLinkDefs = [
-    { href: "/", slug: "home" },
-    { href: "/charts", slug: "charts" },
-    { href: "/calculators", slug: "calculators" },
-    { href: "/manufacturers", slug: "manufacturers" },
-    { href: "/portfolio", slug: "portfolio" },
-    { href: "/news", slug: "news" },
-    { href: "/compare", slug: "compare" },
-    { href: "/currency", slug: "currency" },
-    { href: "/store", slug: "store" },
-    { href: "/community", slug: "community" },
-    { href: "/suggestions", slug: "suggestions" },
-  ]
+  const links = footer?.links ?? []
+  const sections = footer?.sections ?? []
 
-  const quickLinks = quickLinkDefs
-    .filter((def) => pageEnabled(data?.settings, def.slug))
-    .map((def) => ({ href: def.href, label: t(`nav.${def.slug}`) }))
+  const visibleSections = sections
+    .map((section) => {
+      const sectionLinks = links
+        .filter((link) => link.section_key === section.key)
+        .sort((a, b) => a.sort_order - b.sort_order || a.id - b.id)
+        .filter(
+          (link) =>
+            section.key !== "quick_links" || quickLinkPageVisible(link.url, priceData?.settings)
+        )
+      return { section, links: sectionLinks }
+    })
+    // Legal always keeps the built-in cookie control, so it is never empty while
+    // it is enabled. Every other section disappears when it has no links.
+    .filter(({ section, links: sectionLinks }) =>
+      section.key === "legal" ? true : sectionLinks.length > 0
+    )
 
-  const legalLinks = [
-    { href: "/about", label: t("nav.about") },
-    { href: "/contact", label: t("nav.contact") },
-    { href: "/privacy", label: t("nav.privacy") },
-    { href: "/terms", label: t("nav.terms") },
-  ]
+  const gridClass = GRID_BY_SECTION_COUNT[visibleSections.length] ?? "lg:grid-cols-1"
+
+  function renderLink(link: PublicFooterLink, withIcon: boolean) {
+    const isInternal = link.url.startsWith("/")
+    const label = pickLabel(link, lang)
+    const content = (
+      <>
+        {withIcon ? <FooterIcon name={link.icon} className="size-4 shrink-0" /> : null}
+        <span>{label}</span>
+      </>
+    )
+    const className = withIcon
+      ? "flex items-center gap-2.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
+      : LINK_CLASS
+
+    if (isInternal) {
+      return (
+        <Link href={link.url} className={className}>
+          {content}
+        </Link>
+      )
+    }
+
+    const external = isExternalFooterUrl(link.url)
+    return (
+      <a
+        href={link.url}
+        className={className}
+        {...(external ? { target: "_blank", rel: "noopener noreferrer" } : {})}
+      >
+        {content}
+      </a>
+    )
+  }
+
+  function sectionTitle(section: { key: FooterSectionKey; title_ar: string; title_en: string }) {
+    const custom = lang === "ar" ? section.title_ar || section.title_en : section.title_en || section.title_ar
+    if (custom) return custom
+    if (section.key === "quick_links") return t("footer.quickLinks")
+    if (section.key === "legal") return t("footer.legal")
+    return t("footer.followUs")
+  }
 
   return (
     <footer className="apple-footer">
       <div className="mx-auto max-w-7xl px-4 py-14 sm:px-6 lg:px-8">
-        <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-4">
+        <div className={`grid gap-10 sm:grid-cols-2 ${gridClass}`}>
           <div className="space-y-4">
             <Link href="/" className="flex items-center gap-2.5" aria-label={t("footer.brand")}>
               <BrandLogo className="h-11 p-1" alt="" />
@@ -63,82 +129,32 @@ export function Footer() {
             </p>
           </div>
 
-          <div>
-            <h3 className="mb-4 text-[12px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
-              {t("footer.quickLinks")}
-            </h3>
-            <ul className="space-y-2.5">
-              {quickLinks.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-[14px] text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="mb-4 text-[12px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
-              {t("footer.legal")}
-            </h3>
-            <ul className="space-y-2.5">
-              {legalLinks.map((link) => (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    className="text-[14px] text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              ))}
-              <li>
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new Event(OPEN_CONSENT_SETTINGS_EVENT))}
-                  className="text-start text-[14px] text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
-                >
-                  {t("footer.cookieSettings")}
-                </button>
-              </li>
-              <li>
-                <Link
-                  href="/faq"
-                  className="text-[14px] text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
-                >
-                  {t("nav.faq")}
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <h3 className="mb-4 text-[12px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
-              {t("footer.followUs")}
-            </h3>
-            <ul className="space-y-3">
-              {socialLinks.map((social) => {
-                const Icon = social.icon
-                return (
-                  <li key={social.platform}>
-                    <a
-                      href={social.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="flex items-center gap-2.5 text-[14px] text-muted-foreground transition-colors hover:text-foreground"
-                    >
-                      <Icon className="size-4 shrink-0" />
-                      <span>{social.platform}</span>
-                    </a>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
+          {visibleSections.map(({ section, links: sectionLinks }) => {
+            const withIcons = section.key === "connect"
+            return (
+              <div key={section.key}>
+                <h3 className="mb-4 text-[12px] font-semibold tracking-[0.04em] text-muted-foreground uppercase">
+                  {sectionTitle(section)}
+                </h3>
+                <ul className={withIcons ? "space-y-3" : "space-y-2.5"}>
+                  {sectionLinks.map((link) => (
+                    <li key={link.id}>{renderLink(link, withIcons)}</li>
+                  ))}
+                  {section.key === "legal" ? (
+                    <li>
+                      <button
+                        type="button"
+                        onClick={() => window.dispatchEvent(new Event(OPEN_CONSENT_SETTINGS_EVENT))}
+                        className="text-start text-[14px] text-muted-foreground transition-colors hover:text-foreground hover:underline hover:underline-offset-4"
+                      >
+                        {t("footer.cookieSettings")}
+                      </button>
+                    </li>
+                  ) : null}
+                </ul>
+              </div>
+            )
+          })}
         </div>
 
         <div className="mt-12 border-t border-[var(--apple-hairline-silver)] pt-6">

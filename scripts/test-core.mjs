@@ -49,6 +49,17 @@ import {
   detectAvatarMime,
   validateAvatarUpload,
 } from "../src/lib/avatar-image.ts";
+import {
+  DEFAULT_FOOTER_LINKS,
+  FOOTER_ICON_OPTIONS,
+  FOOTER_SECTION_KEYS,
+  FOOTER_SECTION_META,
+  isExternalFooterUrl,
+  normalizeFooterIcon,
+  normalizeFooterSectionKey,
+  normalizeFooterText,
+  normalizeFooterUrl,
+} from "../src/lib/footer.ts";
 
 const DAY = 86_400_000;
 
@@ -584,6 +595,108 @@ test("resolveAdminPathAccess never grants beyond the server-side role", () => {
 
   // Array and Set grants behave the same.
   assert.equal(resolveAdminPathAccess("moderator", ["market"], "/admin/market").allowed, true);
+});
+
+/* -------------------------------------------------------------------------- */
+/* Footer management                                                          */
+/* -------------------------------------------------------------------------- */
+
+test("footer URLs accept only safe destination types", () => {
+  for (const url of [
+    "/",
+    "/privacy",
+    "/news/1?x=2",
+    "https://example.com/a",
+    "http://example.com",
+    "mailto:hello@example.com",
+    "tel:+201234567890",
+  ]) {
+    assert.equal(normalizeFooterUrl(url), url, url);
+  }
+
+  for (const url of [
+    "javascript:alert(1)",
+    "data:text/html,<script>alert(1)</script>",
+    "vbscript:msgbox(1)",
+    "//evil.example.com",
+    "https://",
+    "/path with space",
+    "http://example.com/a b",
+    "\nhttps://example.com",
+    "",
+  ]) {
+    assert.equal(normalizeFooterUrl(url), null, JSON.stringify(url));
+  }
+
+  assert.equal(normalizeFooterUrl(42), null);
+});
+
+test("footer text and icon input are normalised", () => {
+  assert.equal(normalizeFooterText("  Privacy\n\tPolicy  "), "Privacy Policy");
+  assert.equal(normalizeFooterText(42), "");
+  assert.equal(normalizeFooterText("x".repeat(500)).length, 120);
+
+  assert.equal(normalizeFooterIcon("mail"), "mail");
+  assert.equal(normalizeFooterIcon("not-an-icon"), "link");
+  assert.equal(normalizeFooterIcon(null), "link");
+  assert.equal(normalizeFooterSectionKey("legal"), "legal");
+  assert.equal(normalizeFooterSectionKey("unknown"), null);
+});
+
+test("every footer icon option maps to a valid stable key", () => {
+  assert.ok(FOOTER_ICON_OPTIONS.length >= 7);
+  const keys = FOOTER_ICON_OPTIONS.map((option) => option.key);
+  assert.equal(new Set(keys).size, keys.length);
+  for (const key of keys) assert.equal(normalizeFooterIcon(key), key);
+});
+
+test("footer sections and defaults preserve the destinations that existed before", () => {
+  assert.deepEqual(
+    FOOTER_SECTION_META.map((meta) => meta.key),
+    [...FOOTER_SECTION_KEYS]
+  );
+
+  const bySection = (key) => DEFAULT_FOOTER_LINKS.filter((link) => link.section_key === key);
+  assert.equal(bySection("quick_links").length, 11);
+  assert.equal(bySection("legal").length, 5);
+  assert.equal(bySection("connect").length, 2);
+
+  for (const link of DEFAULT_FOOTER_LINKS) {
+    assert.equal(normalizeFooterSectionKey(link.section_key), link.section_key);
+    assert.ok(link.label_ar || link.label_en, link.url);
+    assert.equal(normalizeFooterUrl(link.url), link.url, link.url);
+    assert.equal(normalizeFooterIcon(link.icon), link.icon, link.icon);
+  }
+
+  const connectUrls = bySection("connect").map((link) => link.url);
+  assert.ok(connectUrls.includes("https://www.instagram.com/im_notxyter?igsh=azJmZXN0cnZ1YWdz"));
+  assert.ok(connectUrls.includes("https://x.com/abdalrahmanelge"));
+  assert.equal(isExternalFooterUrl("https://x.com/abdalrahmanelge"), true);
+  assert.equal(isExternalFooterUrl("/privacy"), false);
+  assert.equal(isExternalFooterUrl("mailto:hello@example.com"), false);
+});
+
+test("the footer admin page and API are owner-only", () => {
+  assert.equal(permissionForAdminPath("/admin/footer"), null);
+  assert.equal(resolveAdminPathAccess("owner", new Set(), "/admin/footer").allowed, true);
+  assert.equal(
+    resolveAdminPathAccess("moderator", new Set(ALL_ADMIN_PERMISSIONS), "/admin/footer").allowed,
+    false
+  );
+
+  const route = readFileSync(
+    join(process.cwd(), "src/app/api/admin/footer/route.ts"),
+    "utf8"
+  );
+  assert.equal((route.match(/export async function (GET|POST|PUT|DELETE)/g) ?? []).length, 4);
+  assert.equal((route.match(/requireOwner\(request\)/g) ?? []).length, 4);
+});
+
+test("the public footer reads the saved configuration instead of hardcoded destinations", () => {
+  const source = readFileSync(join(process.cwd(), "src/components/layout/Footer.tsx"), "utf8");
+  assert.equal(source.includes("instagram.com"), false);
+  assert.equal(source.includes("x.com/abdalrahmanelge"), false);
+  assert.equal(source.includes("useFooterConfig"), true);
 });
 
 /* -------------------------------------------------------------------------- */

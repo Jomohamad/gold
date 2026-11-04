@@ -41,7 +41,7 @@ export default async function CommunityPage() {
         </div>
         <Link
           href="/community/new"
-          className="inline-flex items-center justify-center gap-2 rounded-lg bg-[var(--apple-pricing-blue)] px-4 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#34c759]"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--apple-pricing-blue)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]"
         >
           <PenSquare className="size-4" />
           مشاركة جديدة

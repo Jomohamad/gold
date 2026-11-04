@@ -15,6 +15,12 @@ import type {
   Store,
   StoreProduct,
 } from "@/types";
+import type {
+  FooterIconKey,
+  FooterLink,
+  FooterSection,
+  FooterSectionKey,
+} from "@/lib/footer";
 
 interface PricesApiResponse {
   prices: GoldPrice[];
@@ -729,4 +735,121 @@ export function usePublicFaq() {
     },
     staleTime: 60_000,
   });
+}
+
+export interface PublicFooterSection {
+  key: FooterSectionKey;
+  title_ar: string;
+  title_en: string;
+  sort_order: number;
+}
+
+export interface PublicFooterLink {
+  id: number;
+  section_key: FooterSectionKey;
+  label_ar: string;
+  label_en: string;
+  url: string;
+  icon: FooterIconKey;
+  sort_order: number;
+}
+
+export interface PublicFooterConfig {
+  sections: PublicFooterSection[];
+  links: PublicFooterLink[];
+}
+
+/**
+ * Public footer configuration.
+ *
+ * `no-store` is set on the endpoint as well, but the query is also configured to
+ * always read the server on mount/focus so a link the owner just disabled can
+ * never be shown from a stale client cache.
+ */
+export function useFooterConfig() {
+  return useQuery({
+    queryKey: ["footer"],
+    queryFn: async () => {
+      const { data } = await api.get<PublicFooterConfig>("/footer", {
+        params: { t: Date.now() },
+      });
+      return data;
+    },
+    staleTime: 0,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: true,
+  });
+}
+
+export interface FooterLinkDraft {
+  section_key: FooterSectionKey;
+  label_ar: string;
+  label_en: string;
+  url: string;
+  icon: FooterIconKey;
+  is_active: number;
+}
+
+/**
+ * Admin -> Footer data.
+ *
+ * Writes go through /api/admin/footer (Owner only, enforced on the server) and
+ * invalidate both the admin list and the public footer query, so the preview and
+ * the live footer always reflect what was actually stored.
+ */
+export function useAdminFooter() {
+  const queryClient = useQueryClient();
+
+  const footer = useQuery({
+    queryKey: ["admin", "footer"],
+    queryFn: async () => {
+      const { data } = await api.get<{ sections: FooterSection[]; links: FooterLink[] }>(
+        "/admin/footer"
+      );
+      return data;
+    },
+  });
+
+  const invalidate = () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["admin", "footer"] }),
+      queryClient.invalidateQueries({ queryKey: ["footer"] }),
+    ]);
+
+  const saveLink = useMutation({
+    mutationFn: async ({ id, values }: { id?: number; values: FooterLinkDraft }) => {
+      const { data } =
+        id === undefined
+          ? await api.post("/admin/footer", values)
+          : await api.put("/admin/footer", { id, ...values });
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+
+  const deleteLink = useMutation({
+    mutationFn: async (id: number) => {
+      const { data } = await api.delete(`/admin/footer?id=${id}`);
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+
+  const saveSection = useMutation({
+    mutationFn: async (values: { id: number; title_ar: string; title_en: string; is_active: number }) => {
+      const { data } = await api.put("/admin/footer", { section: values });
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+
+  const reorderLinks = useMutation({
+    mutationFn: async ({ section_key, ids }: { section_key: FooterSectionKey; ids: number[] }) => {
+      const { data } = await api.put("/admin/footer", { section_key, order: ids });
+      return data;
+    },
+    onSuccess: invalidate,
+  });
+
+  return { ...footer, saveLink, deleteLink, saveSection, reorderLinks };
 }

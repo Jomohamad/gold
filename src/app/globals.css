@@ -104,16 +104,15 @@
 }
 
 :root {
-  /* Typography pairing, both web-licensed (SIL OFL 1.1):
-     Inter (Latin, SF Pro-like) + Noto Sans Arabic (Arabic, SF Arabic-like).
-     `next/font` self-hosts the woff2 files; no Apple font is bundled. */
-  --font-ui: var(--font-inter), var(--font-noto-arabic), -apple-system,
-    BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI",
-    "Helvetica Neue", Arial, "Noto Sans Arabic", "Noto Naskh Arabic", sans-serif;
-  --font-mono-ui: ui-monospace, "SFMono-Regular", "Cascadia Mono",
-    "Segoe UI Mono", Menlo, Consolas, monospace;
+  /* One supplied typeface for the entire site: Arabic UI Display Black is
+     self-hosted by next/font/local. Only generic system faces remain, and only
+     as a technical fallback if the font file cannot load. */
+  --font-ui: var(--font-arabic-ui), system-ui, sans-serif;
+  --font-mono-ui: var(--font-arabic-ui), system-ui, sans-serif;
   --font-sans: var(--font-ui);
   --font-mono: var(--font-mono-ui);
+  --default-font-family: var(--font-ui);
+  --default-mono-font-family: var(--font-mono-ui);
 
   /* Reference palette as raw values */
   --apple-gallery-white: #ffffff;

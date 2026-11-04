@@ -39,6 +39,7 @@ import {
   Search,
   Factory,
   Scale,
+  PanelBottom,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/layout/BrandLogo";
@@ -83,6 +84,7 @@ const NAV_GROUPS: { labelKey: string; items: AdminNavItem[] }[] = [
       { href: "/admin/blocks", labelKey: "admin.nav.blocks", icon: Puzzle, permission: "blocks" },
       { href: "/admin/pages", labelKey: "admin.nav.pages", icon: FileText, permission: "pages" },
       { href: "/admin/faq", labelKey: "admin.nav.faq", icon: HelpCircle, permission: "faq" },
+      { href: "/admin/footer", labelKey: "admin.nav.footer", icon: PanelBottom, ownerOnly: true },
     ],
   },
   {

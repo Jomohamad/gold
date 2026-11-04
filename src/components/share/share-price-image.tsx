@@ -565,8 +565,6 @@ export function SharePriceImage({
               background: "#0a0a0a",
               color: "#fff",
               padding: 32,
-              fontFamily:
-                "'Segoe UI', Tahoma, 'Noto Naskh Arabic', 'Noto Sans Arabic', Arial, sans-serif",
             }}
           >
             <div

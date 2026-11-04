@@ -73,7 +73,7 @@ export default function AdminAccessLogPage() {
               variant={filter === f.value ? "default" : "outline"}
               className={cn(
                 "h-8 text-xs",
-                filter === f.value && "bg-[var(--apple-pricing-blue)] text-white hover:bg-[#34c759]"
+                filter === f.value && "bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]"
               )}
               onClick={() => setFilter(f.value)}
             >

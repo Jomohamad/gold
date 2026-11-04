@@ -4,9 +4,8 @@ import type { NextConfig } from "next";
  * Content Security Policy.
  *
  * Built from the exact third-party origins this app uses: Google AdSense /
- * AdSense infrastructure for ads, Google Fonts and jsDelivr for the Cairo and
- * Cairo_Tajawal fonts, and Cloudflare Turnstile for the human-verification
- * widget. Everything else is denied.
+ * AdSense infrastructure and Cloudflare Turnstile for the human-verification
+ * widget. Fonts are self-hosted, so no font CDN is allowed.
  *
  * 'unsafe-inline'/'unsafe-eval' stay in style-src and script-src because Next
  * injects inline bootstrap scripts and the AdSense tag requires inline
@@ -16,8 +15,8 @@ const CSP = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline' https://pagead2.googlesyndication.com https://googleads.g.doubleclick.net https://challenges.cloudflare.com",
   // Google Tag / AdSense reads inline style attributes.
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdn.jsdelivr.net",
-  "font-src 'self' https://fonts.gstatic.com https://cdn.jsdelivr.net data:",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
   "img-src 'self' data: blob: https:",
   // The database is accessed from the server only; the browser must never open
   // a connection to the libSQL/Turso origin.

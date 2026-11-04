@@ -138,6 +138,7 @@ export function permissionForAdminPath(pathname: string): AdminPermission | null
 export const OWNER_ONLY_ADMIN_PATHS: readonly string[] = Object.freeze([
   "/admin/security/accounts",
   "/admin/security/password-requests",
+  "/admin/footer",
 ]);
 
 export function isOwnerOnlyAdminPath(pathname: string): boolean {

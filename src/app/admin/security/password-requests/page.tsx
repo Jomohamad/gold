@@ -62,7 +62,7 @@ export default function AdminPasswordRequestsPage() {
             variant={showHistory ? "default" : "outline"}
             className={cn(
               "h-8 text-xs",
-              showHistory && "bg-[var(--apple-pricing-blue)] text-white hover:bg-[#34c759]"
+              showHistory && "bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]"
             )}
             onClick={() => setShowHistory((v) => !v)}
           >

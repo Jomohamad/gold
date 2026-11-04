@@ -363,7 +363,7 @@ export default function NewCommunityPostPage() {
           <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">تم إرسال مشاركتك بنجاح</h1>
           <Link
             href="/community"
-            className="inline-flex items-center gap-2 rounded-lg bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-black transition-colors hover:bg-[#34c759]"
+            className="inline-flex items-center gap-2 rounded-full bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]"
           >
             <ArrowRight className="size-4" />
             العودة إلى المنتدى

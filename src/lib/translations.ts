@@ -574,6 +574,7 @@ const translations: TranslationDict = {
   "admin.nav.pages": { ar: "الصفحات", en: "Pages" },
   "admin.nav.market": { ar: "بيانات السوق", en: "Market data" },
   "admin.nav.faq": { ar: "الأسئلة الشائعة", en: "FAQ" },
+  "admin.nav.footer": { ar: "الفوتر", en: "Footer" },
   "admin.nav.calculators": { ar: "الحاسبات", en: "Calculators" },
   "admin.nav.manufacturers": { ar: "مصنّعو الذهب", en: "Gold Manufacturers" },
   "admin.nav.zakat": { ar: "إعدادات الزكاة", en: "Zakat Settings" },
