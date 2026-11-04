@@ -9,6 +9,7 @@ import { SaveItemButton } from "@/components/account/SaveItemButton";
 import { SharePriceImage } from "@/components/share/share-price-image";
 import { useLanguage } from "@/contexts/language-context";
 import { parseTimestamp } from "@/lib/daily-report-core";
+import { priceDirection } from "@/lib/price-direction";
 import type { CompareItem } from "@/lib/compare";
 import type { ItemReport } from "@/lib/item-reports";
 import { cn } from "@/lib/utils";
@@ -284,7 +285,15 @@ export function ItemDailyReport({
                   : "no previous observation"
                 : `${changePct > 0 ? "+" : ""}${formatNumber(changePct, locale, 2)}%`
             }
-            tone={change === null ? "muted" : change >= 0 ? "up" : "down"}
+            tone={
+              change === null
+                ? "muted"
+                : priceDirection(change) === "up"
+                  ? "up"
+                  : priceDirection(change) === "down"
+                    ? "down"
+                    : "muted"
+            }
           />
           {isGold ? (
             <>

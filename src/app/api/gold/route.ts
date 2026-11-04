@@ -1,5 +1,6 @@
 ﻿import { NextResponse } from "next/server";
-import { contentBlockHiddenSql, getDb, initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
+import { contentBlockHiddenSql, getDb, initDb, seedDefaultData } from "@/lib/db";
+import { fetchAndSyncPrices } from "@/lib/price-sync";
 import { getCache, setCache } from "@/lib/cache";
 
 export const dynamic = "force-dynamic";
@@ -26,7 +27,7 @@ export async function GET() {
       });
     }
 
-    await fetchLivePrices();
+    await fetchAndSyncPrices();
     const db = getDb();
     const nowIso = new Date().toISOString();
     const result = await db.execute(

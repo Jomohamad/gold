@@ -13,6 +13,7 @@ import {
 import { Card, CardContent } from "@/components/ui/card";
 import { usePrices } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+import { priceDirection } from "@/lib/price-direction";
 import type { GoldPrice, PriceHistory } from "@/types";
 
 /**
@@ -231,7 +232,7 @@ export default function AnalyticsContent() {
           icon: BarChart3,
           color: "#3B82F6",
           sparkData: stats.sparkData,
-          trend: (stats.weekChange ?? 0) >= 0 ? ("up" as const) : ("down" as const),
+          trend: priceDirection(stats.weekChange),
         },
         {
           title: t("analytics.monthlyAvg"),
@@ -248,12 +249,24 @@ export default function AnalyticsContent() {
           title: t("analytics.trend"),
           titleEn: "Market Trend",
           value: stats.weekChange === null ? null : Math.abs(Math.round(stats.weekChange * 10) / 10),
-          prefix: stats.weekChange !== null && stats.weekChange >= 0 ? "+" : "-",
+          prefix:
+            stats.weekChange === null
+              ? ""
+              : stats.weekChange > 0
+                ? "+"
+                : stats.weekChange < 0
+                  ? "-"
+                  : "",
           suffix: "%",
           icon: Zap,
-          color: (stats.weekChange ?? 0) >= 0 ? "#22C55E" : "#EF4444",
+          color:
+            priceDirection(stats.weekChange) === "up"
+              ? "#22C55E"
+              : priceDirection(stats.weekChange) === "down"
+                ? "#EF4444"
+                : "var(--muted-foreground)",
           sparkData: stats.sparkData,
-          trend: (stats.weekChange ?? 0) >= 0 ? ("up" as const) : ("down" as const),
+          trend: priceDirection(stats.weekChange),
         },
         {
           title: t("analytics.volatility"),
@@ -328,15 +341,25 @@ export default function AnalyticsContent() {
                       ) : (
                         <span
                           className={`flex items-center gap-1 text-xs font-medium ${
-                            card.trend === "up" ? "text-emerald-500" : "text-red-500"
+                            card.trend === "up"
+                              ? "text-emerald-500"
+                              : card.trend === "down"
+                                ? "text-red-500"
+                                : "text-muted-foreground"
                           }`}
                         >
                           {card.trend === "up" ? (
                             <TrendingUp className="size-3" />
-                          ) : (
+                          ) : card.trend === "down" ? (
                             <TrendingDown className="size-3" />
-                          )}
-                          {card.trend === "up" ? t("analytics.rising") : t("analytics.falling")}
+                          ) : null}
+                          {card.trend === "up"
+                            ? t("analytics.rising")
+                            : card.trend === "down"
+                              ? t("analytics.falling")
+                              : lang === "ar"
+                                ? "دون تغيير"
+                                : "Unchanged"}
                         </span>
                       )}
                     </div>

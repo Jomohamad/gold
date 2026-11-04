@@ -16,17 +16,16 @@ import { useGoldPrices } from "@/hooks/use-gold"
 import { useHydrated } from "@/hooks/use-hydration"
 import { useLanguage } from "@/contexts/language-context"
 import { parseTimestamp } from "@/lib/daily-report-core"
+import { priceDirection, signedNumber } from "@/lib/price-direction"
 import type { CompareItem } from "@/lib/compare"
 import { KARATS, COINS, type GoldPrice, type PriceHistory } from "@/types"
 
 export default function ItemDetailClient({
   slug,
   initialItem,
-  latestReportDate = null,
 }: {
   slug: string
   initialItem: GoldPrice | null
-  latestReportDate?: string | null
 }) {
   const { data, isLoading, error } = useGoldPrices()
   const { lang, t } = useLanguage()
@@ -96,6 +95,9 @@ export default function ItemDetailClient({
   const change = item ? item.sell_price - item.buy_price : 0
   const changePercent =
     item && item.sell_price > 0 ? (change / item.sell_price) * 100 : 0
+  const changeDir = priceDirection(change)
+  const changeClass =
+    changeDir === "up" ? "text-emerald-500" : changeDir === "down" ? "text-red-500" : "text-muted-foreground"
 
   if (!item && !isLoading && !error) {
     return (
@@ -203,15 +205,13 @@ export default function ItemDetailClient({
                       href: `/item/${slug}`,
                     }}
                   />
-                  {latestReportDate && (
-                    <Link
-                      href={`/news/gold/${encodeURIComponent(slug)}/${latestReportDate}`}
-                      className={buttonVariants({ variant: "outline", size: "sm" })}
-                    >
-                      <CalendarDays className="size-4" />
-                      {lang === "ar" ? "أحدث تقرير يومي" : "Latest daily report"}
-                    </Link>
-                  )}
+                  <Link
+                    href={`/news/gold/${encodeURIComponent(slug)}`}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    <CalendarDays className="size-4" />
+                    {lang === "ar" ? "تقرير السعر" : "Price report"}
+                  </Link>
                 </div>
                 {item && (
                   <p className="text-xs text-muted-foreground/70">
@@ -256,17 +256,15 @@ export default function ItemDetailClient({
                       {t("home.priceDifference")}
                     </p>
                     <div className="flex items-center gap-1.5">
-                      {change >= 0 ? (
+                      {changeDir === "up" ? (
                         <TrendingUp className="size-4 text-emerald-500" />
-                      ) : (
+                      ) : changeDir === "down" ? (
                         <TrendingDown className="size-4 text-red-500" />
-                      )}
+                      ) : null}
                       <span
-                        className={`font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] ${
-                          change >= 0 ? "text-emerald-500" : "text-red-500"
-                        }`}
+                        className={`font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] ${changeClass}`}
                       >
-                        {change >= 0 ? "+" : ""}
+                        {signedNumber(change)}
                         {change.toLocaleString(locale, {
                           minimumFractionDigits: 2,
                           maximumFractionDigits: 2,
@@ -282,17 +280,15 @@ export default function ItemDetailClient({
                       {t("home.percentageDifference")}
                     </p>
                     <div className="flex items-center gap-1.5">
-                      {change >= 0 ? (
+                      {changeDir === "up" ? (
                         <TrendingUp className="size-4 text-emerald-500" />
-                      ) : (
+                      ) : changeDir === "down" ? (
                         <TrendingDown className="size-4 text-red-500" />
-                      )}
+                      ) : null}
                       <span
-                        className={`font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] ${
-                          change >= 0 ? "text-emerald-500" : "text-red-500"
-                        }`}
+                        className={`font-mono text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] ${changeClass}`}
                       >
-                        {change >= 0 ? "+" : ""}
+                        {signedNumber(change)}
                         {changePercent.toFixed(2)}%
                       </span>
                     </div>

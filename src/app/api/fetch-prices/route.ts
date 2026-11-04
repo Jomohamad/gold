@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { initDb, seedDefaultData, fetchLivePrices } from "@/lib/db";
+import { initDb, seedDefaultData } from "@/lib/db";
+import { fetchAndSyncPrices } from "@/lib/price-sync";
 import { invalidateCache } from "@/lib/cache";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { verifyTurnstileToken } from "@/lib/turnstile";
@@ -76,10 +77,10 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const result = await fetchLivePrices();
+    const result = await fetchAndSyncPrices();
     invalidateCache();
 
-    if (!result) {
+    if (!result.fetched) {
       return NextResponse.json(
         {
           message: "Could not fetch live prices from external API. Using existing prices.",

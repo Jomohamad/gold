@@ -7,6 +7,7 @@ import { useGoldPrices } from "@/hooks/use-gold"
 import { useLanguage } from "@/contexts/language-context"
 import { PriceDisplay } from "@/components/price/PriceMovement"
 import { isTickerHidden } from "@/lib/settings-utils"
+import { priceDirection, signedNumber } from "@/lib/price-direction"
 
 interface TickerItem {
   id: string
@@ -81,15 +82,19 @@ export function PriceTicker() {
               <span
                 className={cn(
                   "flex items-center gap-0.5 font-medium",
-                  item.change >= 0 ? "text-emerald-500" : "text-red-500"
+                  priceDirection(item.change) === "up"
+                    ? "text-emerald-500"
+                    : priceDirection(item.change) === "down"
+                      ? "text-red-500"
+                      : "text-muted-foreground"
                 )}
               >
-                {item.change >= 0 ? (
+                {priceDirection(item.change) === "up" ? (
                   <TrendingUp className="size-3" />
-                ) : (
+                ) : priceDirection(item.change) === "down" ? (
                   <TrendingDown className="size-3" />
-                )}
-                {item.change >= 0 ? "+" : ""}
+                ) : null}
+                {signedNumber(item.change)}
                 {item.change.toFixed(2)}
               </span>
             </>

@@ -55,6 +55,18 @@ const nextConfig: NextConfig = {
     dangerouslyAllowSVG: false,
     contentSecurityPolicy: "default-src 'self'; script-src 'none'; sandbox;",
   },
+  async redirects() {
+    return [
+      {
+        // Analytics is part of the News section now. A config-level permanent
+        // redirect returns a real 308 (rather than a streamed client redirect)
+        // so old bookmarks, crawlers and RSC requests all land on the new URL.
+        source: "/analytics",
+        destination: "/news/analytics",
+        permanent: true,
+      },
+    ];
+  },
   async headers() {
     return [
       {

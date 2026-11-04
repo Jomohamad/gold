@@ -60,6 +60,18 @@ import {
   normalizeFooterText,
   normalizeFooterUrl,
 } from "../src/lib/footer.ts";
+import {
+  directionTextClass,
+  priceDirection,
+  signedNumber,
+} from "../src/lib/price-direction.ts";
+import {
+  buildItemReport,
+  emptyItemReport,
+  itemReportFreshness,
+  itemReportsEquivalent,
+  persistentItemReportPath,
+} from "../src/lib/persistent-report-core.ts";
 
 const DAY = 86_400_000;
 
@@ -760,4 +772,164 @@ test("the account menu label is rendered inside a menu group", () => {
   const label = source.indexOf("<DropdownMenuLabel");
   assert.ok(groupStart > -1 && groupEnd > groupStart, "account label has a menu group");
   assert.ok(label > groupStart && label < groupEnd, "account label sits inside the menu group");
+});
+
+/* -------------------------------------------------------------------------- */
+/* Price direction and persistent per-item reports                             */
+/* -------------------------------------------------------------------------- */
+
+test("price direction is neutral for zero and missing values", () => {
+  assert.equal(priceDirection(12.5), "up");
+  assert.equal(priceDirection(-3), "down");
+  assert.equal(priceDirection(0), "unchanged");
+  assert.equal(priceDirection(-0), "unchanged");
+  assert.equal(priceDirection(1e-12), "unchanged");
+  assert.equal(priceDirection(null), "unchanged");
+  assert.equal(priceDirection(undefined), "unchanged");
+  assert.equal(priceDirection(Number.NaN), "unchanged");
+  // Unchanged must never be styled as a rising price.
+  assert.equal(directionTextClass("unchanged"), "text-muted-foreground");
+  assert.equal(directionTextClass("up"), "text-emerald-500");
+  assert.equal(directionTextClass("down"), "text-red-500");
+});
+
+test("signed numbers add a plus only for positive values", () => {
+  assert.equal(signedNumber(4.2), "+");
+  assert.equal(signedNumber(-4.2), "");
+  assert.equal(signedNumber(0), "");
+  assert.equal(signedNumber(null), "");
+  assert.equal(signedNumber(Number.NaN), "");
+});
+
+const GOLD_META = {
+  kind: "gold",
+  key: "21K",
+  name_ar: "ذهب عيار 21",
+  name_en: "21K Gold",
+  unit_ar: "جرام",
+  unit_en: "gram",
+  href: "/item/21K",
+};
+
+test("buildItemReport uses only recorded observations", () => {
+  const report = buildItemReport(
+    GOLD_META,
+    [
+      { t: Date.UTC(2026, 9, 1), at: "2026-10-01T00:00:00.000Z", value: 3000 },
+      { t: Date.UTC(2026, 9, 2), at: "2026-10-02T00:00:00.000Z", value: 3050 },
+    ],
+    new Date("2026-10-03T00:00:00.000Z")
+  );
+
+  assert.equal(report.status, "complete");
+  assert.equal(report.current_value, 3050);
+  assert.equal(report.previous_value, 3000);
+  assert.equal(report.change.absolute, 50);
+  assert.equal(report.change.percent, 1.67);
+  assert.equal(report.change.direction, "up");
+  assert.deepEqual(report.range, {
+    low: 3000,
+    high: 3050,
+    samples: 2,
+    first_at: "2026-10-01T00:00:00.000Z",
+    last_at: "2026-10-02T00:00:00.000Z",
+  });
+  assert.deepEqual(report.series.points, [
+    { t: Date.UTC(2026, 9, 1), v: 3000 },
+    { t: Date.UTC(2026, 9, 2), v: 3050 },
+  ]);
+  assert.equal(report.source_updated_at, "2026-10-02T00:00:00.000Z");
+});
+
+test("buildItemReport keeps a zero movement neutral and a fall negative", () => {
+  const flat = buildItemReport(GOLD_META, [
+    { t: 1, at: "2026-10-01T00:00:00.000Z", value: 3000 },
+    { t: 2, at: "2026-10-02T00:00:00.000Z", value: 3000 },
+  ]);
+  assert.equal(flat.change.absolute, 0);
+  assert.equal(flat.change.direction, "unchanged");
+
+  const falling = buildItemReport(GOLD_META, [
+    { t: 1, at: "2026-10-01T00:00:00.000Z", value: 3000 },
+    { t: 2, at: "2026-10-02T00:00:00.000Z", value: 2975 },
+  ]);
+  assert.equal(falling.change.absolute, -25);
+  assert.equal(falling.change.direction, "down");
+  assert.equal(signedNumber(falling.change.absolute), "");
+});
+
+test("buildItemReport is unavailable rather than estimated without data", () => {
+  for (const input of [
+    [],
+    [{ t: 1, at: "2026-10-01T00:00:00.000Z", value: 0 }],
+    [{ t: 1, at: "2026-10-01T00:00:00.000Z", value: Number.NaN }],
+    [{ t: 1, at: "", value: 3000 }],
+  ]) {
+    const report = buildItemReport(GOLD_META, input);
+    assert.equal(report.status, "unavailable");
+    assert.equal(report.current_value, null);
+    assert.equal(report.change.direction, null);
+    assert.equal(report.series, null);
+  }
+});
+
+test("emptyItemReport is explicit about having no reading", () => {
+  const report = emptyItemReport(GOLD_META);
+  assert.equal(report.status, "unavailable");
+  assert.equal(report.current_value, null);
+  assert.equal(report.change.absolute, null);
+  assert.equal(report.range, null);
+  assert.equal(report.series, null);
+});
+
+test("report equivalence ignores generated_at but detects real changes", () => {
+  const observations = [
+    { t: 1, at: "2026-10-01T00:00:00.000Z", value: 3000 },
+    { t: 2, at: "2026-10-02T00:00:00.000Z", value: 3050 },
+  ];
+  const first = buildItemReport(GOLD_META, observations, new Date("2026-10-03T00:00:00.000Z"));
+  const sameData = buildItemReport(GOLD_META, observations, new Date("2026-10-04T00:00:00.000Z"));
+  const changed = buildItemReport(
+    GOLD_META,
+    [...observations, { t: 3, at: "2026-10-03T00:00:00.000Z", value: 3100 }],
+    new Date("2026-10-04T00:00:00.000Z")
+  );
+
+  assert.equal(itemReportsEquivalent(first, sameData), true);
+  assert.equal(itemReportsEquivalent(first, changed), false);
+  assert.equal(itemReportsEquivalent(first, null), false);
+});
+
+test("item report freshness degrades honestly", () => {
+  const now = Date.UTC(2026, 9, 3, 12, 0, 0);
+  assert.equal(itemReportFreshness(null, now), "unavailable");
+  assert.equal(itemReportFreshness("not a date", now), "unknown");
+  assert.equal(itemReportFreshness(new Date(now - 5 * 60_000).toISOString(), 0), "unknown");
+  assert.equal(itemReportFreshness(new Date(now - 5 * 60_000).toISOString(), now), "live");
+  assert.equal(itemReportFreshness(new Date(now - 2 * 3_600_000).toISOString(), now), "recent");
+  assert.equal(itemReportFreshness(new Date(now - 3 * DAY).toISOString(), now), "stale");
+});
+
+test("persistent report paths are stable and item-scoped", () => {
+  assert.equal(persistentItemReportPath("gold", "21K"), "/news/gold/21K");
+  assert.equal(persistentItemReportPath("currency", "USD"), "/news/currency/USD");
+  assert.equal(persistentItemReportPath("gold", "half pound"), "/news/gold/half%20pound");
+});
+
+test("persistent reports are upserted on a stable (kind, item_key) key", () => {
+  const source = readFileSync(join(process.cwd(), "src/lib/persistent-item-reports.ts"), "utf8");
+  assert.ok(source.includes("ON CONFLICT(kind, item_key) DO UPDATE"));
+  // A failed collection must never replace a complete stored report.
+  assert.ok(source.includes('stored.status === "complete"'));
+});
+
+test("the scheduled report job updates in place instead of creating daily reports", () => {
+  const source = readFileSync(
+    join(process.cwd(), "src/app/api/cron/daily-report/route.ts"),
+    "utf8"
+  );
+  assert.ok(source.includes("syncPersistentItemReports"));
+  // The combined generator is only reachable through the explicit dated backfill.
+  const scheduledBranch = source.slice(source.indexOf("if (dateParam)"));
+  assert.ok(scheduledBranch.indexOf("generateDailyMarketReport") < scheduledBranch.indexOf("syncPersistentItemReports"));
 });

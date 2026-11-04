@@ -17,6 +17,7 @@ import { PriceDisplay } from "@/components/price/PriceMovement"
 import { KARATS } from "@/types"
 import { useLanguage } from "@/contexts/language-context"
 import { SharePriceImage } from "@/components/share/share-price-image"
+import { priceDirection, signedNumber } from "@/lib/price-direction"
 
 export default function Home() {
   const { data, isLoading, error, isFetching } = useGoldPrices()
@@ -206,6 +207,13 @@ export default function Home() {
                       const change = price.sell_price - price.buy_price
                       const changePercent =
                         price.sell_price > 0 ? (change / price.sell_price) * 100 : 0
+                      const changeDir = priceDirection(change)
+                      const changeClass =
+                        changeDir === "up"
+                          ? "text-emerald-600"
+                          : changeDir === "down"
+                            ? "text-red-600"
+                            : "text-muted-foreground"
                       const savedNameAr = karatInfo?.name_ar ?? price.name_ar
                       const savedNameEn = karatInfo?.name_en ?? price.name_en
                       return (
@@ -276,17 +284,15 @@ export default function Home() {
                                       {t("home.priceDifference")}
                                     </span>
                                     <div className="flex items-center gap-1">
-                                      {change >= 0 ? (
+                                      {changeDir === "up" ? (
                                         <TrendingUp className="size-3 text-emerald-600" />
-                                      ) : (
+                                      ) : changeDir === "down" ? (
                                         <TrendingDown className="size-3 text-red-600" />
-                                      )}
+                                      ) : null}
                                       <span
-                                        className={`font-mono text-[12px] font-semibold tabular-nums ${
-                                          change >= 0 ? "text-emerald-600" : "text-red-600"
-                                        }`}
+                                        className={`font-mono text-[12px] font-semibold tabular-nums ${changeClass}`}
                                       >
-                                        {change >= 0 ? "+" : ""}
+                                        {signedNumber(change)}
                                         {change.toFixed(2)}
                                       </span>
                                     </div>
@@ -296,11 +302,9 @@ export default function Home() {
                                       {t("home.percentageDifference")}
                                     </span>
                                     <span
-                                      className={`font-mono text-[12px] font-semibold tabular-nums ${
-                                        change >= 0 ? "text-emerald-600" : "text-red-600"
-                                      }`}
+                                      className={`font-mono text-[12px] font-semibold tabular-nums ${changeClass}`}
                                     >
-                                      {change >= 0 ? "+" : ""}
+                                      {signedNumber(change)}
                                       {changePercent.toFixed(2)}%
                                     </span>
                                   </div>

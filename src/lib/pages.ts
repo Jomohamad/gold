@@ -35,7 +35,7 @@ export const PUBLIC_PAGES: PageDef[] = [
   { slug: "history", href: "/history", labelKey: "nav.history", group: "info", togglable: true, setting: SETTING("history"), manageHref: "/admin/market", dataHref: "/admin/prices", noteKey: "admin.market.noteHistory" },
   // Public price analysis. It only renders recorded price history, so making it
   // switchable here never exposes visitor analytics.
-  { slug: "analytics", href: "/analytics", labelKey: "nav.analytics", group: "info", togglable: true, setting: SETTING("analytics"), manageHref: "/admin/market", dataHref: "/admin/prices", noteKey: "admin.market.noteAnalytics" },
+  { slug: "analytics", href: "/news/analytics", labelKey: "nav.analytics", group: "info", togglable: true, setting: SETTING("analytics"), manageHref: "/admin/market", dataHref: "/admin/prices", noteKey: "admin.market.noteAnalytics" },
   { slug: "about", href: "/about", labelKey: "nav.about", group: "info", togglable: true, setting: SETTING("about"), manageHref: CONTENT("about") },
   { slug: "faq", href: "/faq", labelKey: "nav.faq", group: "info", togglable: true, setting: SETTING("faq"), manageHref: "/admin/faq" },
   { slug: "contact", href: "/contact", labelKey: "nav.contact", group: "info", togglable: true, setting: SETTING("contact"), manageHref: CONTENT("contact") },

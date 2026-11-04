@@ -35,7 +35,7 @@ export function PriceArrow({
   className?: string
   label?: string
 }) {
-  const glyph = dir === "up" ? "▲" : dir === "down" ? "▼" : "–"
+  const glyph = dir === "up" ? "▲" : dir === "down" ? "▼" : ""
   const color =
     dir === "up"
       ? "text-emerald-500"
@@ -44,6 +44,11 @@ export function PriceArrow({
         : "text-muted-foreground"
   const role =
     dir === "up" || dir === "down" ? (dir === "up" ? "increased" : "decreased") : "unchanged"
+  // An unchanged price stays neutral without a decorative dash. The status is
+  // still announced to assistive technology.
+  if (!glyph) {
+    return <span className="sr-only">{label ? `${label}: ${role}` : role}</span>
+  }
   return (
     <span
       aria-label={label ? `${label}: ${role}` : role}

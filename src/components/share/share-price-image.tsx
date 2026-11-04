@@ -24,6 +24,7 @@ import { useLanguage } from "@/contexts/language-context";
 import { useHydrated } from "@/hooks/use-hydration";
 import { trackEvent } from "@/lib/analytics";
 import { parseTimestamp } from "@/lib/daily-report-core";
+import { priceDirection, signedNumber } from "@/lib/price-direction";
 import { cn } from "@/lib/utils";
 
 interface PriceRow {
@@ -176,6 +177,13 @@ function SeriesChart({
   const last = points[points.length - 1];
   const change = last.v - first.v;
   const changePct = first.v > 0 ? (change / first.v) * 100 : null;
+  const changeDirection = priceDirection(change);
+  const changeColor =
+    changeDirection === "up"
+      ? "#34d399"
+      : changeDirection === "down"
+        ? "#f87171"
+        : "rgba(255,255,255,0.7)";
   const dateOf = (t: number) =>
     new Date(t).toLocaleDateString(locale, { month: "short", day: "numeric" });
 
@@ -192,10 +200,10 @@ function SeriesChart({
         }}
       >
         <span>{dateOf(first.t)}</span>
-        <span style={{ color: change >= 0 ? "#34d399" : "#f87171", fontWeight: 600 }} dir="ltr">
-          {change >= 0 ? "+" : ""}
+        <span style={{ color: changeColor, fontWeight: 600 }} dir="ltr">
+          {signedNumber(change)}
           {formatNum(change, false, 2)}
-          {changePct !== null ? ` (${change >= 0 ? "+" : ""}${formatNum(changePct, false, 2)}%)` : ""}
+          {changePct !== null ? ` (${signedNumber(changePct)}${formatNum(changePct, false, 2)}%)` : ""}
         </span>
         <span>{dateOf(last.t)}</span>
       </div>

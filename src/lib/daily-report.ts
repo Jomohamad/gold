@@ -187,7 +187,7 @@ function currencyLine(metric: CurrencyMetric, isArabic: boolean): string {
  * here keeps the report honest: a missing day is labelled as missing, and the
  * report is marked partial rather than carrying an older rate forward silently.
  */
-async function readCurrencySnapshots(): Promise<CurrencySnapshot[]> {
+export async function readCurrencySnapshots(): Promise<CurrencySnapshot[]> {
   const toRates = (value: unknown): Record<string, number> | null => {
     if (!value || typeof value !== "object" || Array.isArray(value)) return null;
     const rates: Record<string, number> = {};

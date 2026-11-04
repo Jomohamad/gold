@@ -1,0 +1,166 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { parseTimestamp } from "@/lib/daily-report-core";
+import { findItemMeta, type ItemReportKind } from "@/lib/item-reports";
+import {
+  emptyItemReport,
+  persistentItemReportPath,
+  type PersistentItemReport,
+} from "@/lib/persistent-report-core";
+import { loadPersistentItemReport } from "@/lib/persistent-item-reports";
+
+const SITE_URL = "https://egoldlive.com";
+export const REPORT_TIMEZONE = "Africa/Cairo";
+
+export interface PersistentItemReportPageData {
+  report: PersistentItemReport;
+}
+
+function num(value: number | null | undefined, digits: number): string {
+  if (value === null || value === undefined || !Number.isFinite(value)) return "—";
+  return value.toLocaleString("en-US", { maximumFractionDigits: digits });
+}
+
+function isoDate(value: string | null): string | null {
+  if (!value) return null;
+  const time = parseTimestamp(value);
+  return time === null ? null : new Date(time).toISOString();
+}
+
+function changePhrase(report: PersistentItemReport): string {
+  const { absolute, percent, direction } = report.change;
+  if (absolute === null || direction === null) {
+    return "لا يوجد رصد سابق كافٍ لحساب التغير.";
+  }
+  if (direction === "unchanged") return "دون تغيير عن الرصد السابق.";
+  const sign = absolute > 0 ? "+" : "";
+  const pct = percent === null ? "" : ` (${percent > 0 ? "+" : ""}${num(percent, 2)}%)`;
+  return `بتغير ${sign}${num(absolute, 4)} ج.م${pct} عن الرصد السابق.`;
+}
+
+/**
+ * Loads the persistent report for a supported item. Unknown items are a real
+ * 404; a supported item that has no stored data yet gets an explicit
+ * `unavailable` placeholder instead of invented numbers.
+ */
+export async function getPersistentItemReportPageData(
+  kind: ItemReportKind,
+  key: string
+): Promise<PersistentItemReportPageData> {
+  const meta = findItemMeta(kind, key);
+  if (!meta) notFound();
+
+  const stored = await loadPersistentItemReport(kind, meta.key);
+  return {
+    report: stored ?? emptyItemReport(meta),
+  };
+}
+
+/**
+ * Unique title/description and a stable canonical URL per item. The canonical
+ * never changes when the report is updated, so search engines see one URL per
+ * karat/currency rather than one per day.
+ */
+export async function buildPersistentItemReportMetadata(
+  kind: ItemReportKind,
+  key: string
+): Promise<Metadata> {
+  const meta = findItemMeta(kind, key);
+  if (!meta) {
+    return { title: "التقرير غير موجود", robots: { index: false, follow: false } };
+  }
+
+  const report = (await loadPersistentItemReport(kind, meta.key)) ?? emptyItemReport(meta);
+  const canonical = persistentItemReportPath(meta.kind, meta.key);
+  const name = meta.name_ar;
+  const nameEn = meta.name_en;
+  const shortName = meta.kind === "currency" ? `${name} (${meta.key})` : name;
+  const title = `تقرير سعر ${shortName} — تحديث تلقائي | ${nameEn} Price Report`;
+
+  let description: string;
+  if (report.status === "complete" && report.current_value !== null) {
+    const unit = meta.unit_ar === "قطعة" ? "للقطعة" : meta.unit_ar === "وحدة" ? "للوحدة" : "للجرام";
+    description =
+      `آخر سعر مسجّل لـ${shortName} هو ${num(report.current_value, 4)} ج.م ${unit} ` +
+      `${changePhrase(report)} ` +
+      `أعلى ${num(report.range?.high, 4)} وأدنى ${num(report.range?.low, 4)} ` +
+      `من ${num(report.range?.samples, 0)} قراءة فعلية.`;
+  } else {
+    description =
+      `لا توجد حاليًا قراءة مخزنة لـ${shortName}. تعرض هذه الصفحة حالة البيانات ` +
+      `الحقيقية بدلًا من تقدير سعر، وتُحدَّث تلقائيًا عند تسجيل أول سعر صالح.`;
+  }
+
+  return {
+    title,
+    description,
+    alternates: { canonical },
+    robots:
+      report.status === "complete"
+        ? { index: true, follow: true }
+        : { index: false, follow: true },
+    openGraph: {
+      type: "article",
+      title,
+      description,
+      url: `${SITE_URL}${canonical}`,
+      siteName: "ذهب",
+      locale: "ar_EG",
+    },
+    twitter: {
+      card: "summary",
+      title,
+      description,
+    },
+  };
+}
+
+/** Structured data is emitted only from values the stored report contains. */
+export function persistentItemReportJsonLd(data: PersistentItemReportPageData) {
+  const { report } = data;
+  const url = `${SITE_URL}${persistentItemReportPath(report.kind, report.key)}`;
+  const modified = isoDate(report.source_updated_at ?? report.generated_at);
+  const name = `تقرير سعر ${report.name_ar}`;
+
+  return {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebPage",
+        "@id": `${url}#report`,
+        url,
+        name,
+        description:
+          report.status === "complete" && report.current_value !== null
+            ? `آخر سعر مسجّل ${num(report.current_value, 4)} ج.م. ${changePhrase(report)}`
+            : `لا توجد قراءة مخزنة حاليًا لـ${report.name_ar}.`,
+        inLanguage: "ar-EG",
+        isAccessibleForFree: true,
+        about: { "@type": "Thing", name: report.name_ar },
+        ...(modified ? { dateModified: modified } : {}),
+        ...(report.status === "complete" && report.current_value !== null
+          ? {
+              mainEntity: {
+                "@type": "Dataset",
+                name,
+                description: `سلسلة القراءات المسجلة لـ${report.name_ar} بالجنيه المصري.`,
+                temporalCoverage: report.range
+                  ? `${report.range.first_at}/${report.range.last_at}`
+                  : undefined,
+                variableMeasured: `${report.name_ar} (${report.unit_ar})`,
+              },
+            }
+          : {}),
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: "الرئيسية", item: SITE_URL },
+          { "@type": "ListItem", position: 2, name: "الأخبار", item: `${SITE_URL}/news` },
+          { "@type": "ListItem", position: 3, name: "تقارير الأسعار", item: `${SITE_URL}/news/reports` },
+          { "@type": "ListItem", position: 4, name: report.name_ar, item: url },
+        ],
+      },
+    ],
+  };
+}

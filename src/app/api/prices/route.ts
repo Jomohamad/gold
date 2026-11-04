@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { contentBlockHiddenSql, getDb, initDb, seedDefaultData, fetchLivePrices, expireTransientSettings } from "@/lib/db";
+import { contentBlockHiddenSql, getDb, initDb, seedDefaultData, expireTransientSettings } from "@/lib/db";
+import { fetchAndSyncPrices } from "@/lib/price-sync";
 import { isPublicSettingKey, PUBLIC_SETTING_KEYS } from "@/lib/settings-keys";
 
 let initialized = false;
@@ -18,8 +19,8 @@ export async function GET() {
 
     await expireTransientSettings(db);
 
-    void fetchLivePrices().catch((err) => {
-      console.error("[API /prices] background fetchLivePrices failed:", (err as Error).message);
+    void fetchAndSyncPrices().catch((err) => {
+      console.error("[API /prices] background price/report sync failed:", (err as Error).message);
     });
 
     const nowIso = new Date().toISOString();

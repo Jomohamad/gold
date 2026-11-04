@@ -15,6 +15,7 @@ import { AlertTriangle, Loader2, TrendingDown, TrendingUp } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/language-context";
 import { useNow } from "@/hooks/use-hydration";
+import { directionTextClass, priceDirection } from "@/lib/price-direction";
 import {
   COMPARE_PERIODS,
   buildCompareChart,
@@ -393,14 +394,14 @@ export default function PriceHistoryChart({
             <p
               className={cn(
                 "mt-0.5 flex items-center gap-1 font-mono text-[17px] leading-snug font-semibold tracking-[-0.02em]",
-                (single.change ?? 0) >= 0 ? "text-emerald-500" : "text-red-500"
+                directionTextClass(priceDirection(single.change))
               )}
             >
-              {(single.change ?? 0) >= 0 ? (
+              {priceDirection(single.change) === "up" ? (
                 <TrendingUp className="size-4" />
-              ) : (
+              ) : priceDirection(single.change) === "down" ? (
                 <TrendingDown className="size-4" />
-              )}
+              ) : null}
               {formatSigned(single.change, locale, 2)}
             </p>
             <p className="mt-0.5 text-[11px] text-muted-foreground">

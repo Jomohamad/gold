@@ -1,6 +1,7 @@
 import { ImageResponse } from "next/og";
 import { parseTimestamp } from "@/lib/daily-report-core";
 import { findItemMeta, loadItemReport } from "@/lib/item-reports";
+import { priceDirection, signedNumber } from "@/lib/price-direction";
 
 /**
  * Featured image for one item's daily report.
@@ -63,12 +64,12 @@ export async function GET(_request: Request, { params }: Props) {
   if (isGold && metric) {
     value = num(metric.last, 2);
     unit = "EGP";
-    const positive = metric.change >= 0;
-    changeLine = `${positive ? "+" : ""}${num(metric.change, 2)} EGP (${positive ? "+" : ""}${num(
-      metric.change_pct,
-      2
-    )}%) vs first reading`;
-    changeColor = positive ? "#34d399" : "#f87171";
+    const direction = priceDirection(metric.change);
+    changeLine = `${signedNumber(metric.change)}${num(metric.change, 2)} EGP (${signedNumber(
+      metric.change_pct
+    )}${num(metric.change_pct, 2)}%) vs first reading`;
+    changeColor =
+      direction === "up" ? "#34d399" : direction === "down" ? "#f87171" : "rgba(255,255,255,0.55)";
     detailLine = `${num(metric.samples, 0)} recorded readings · High ${num(
       metric.high,
       2
@@ -82,12 +83,12 @@ export async function GET(_request: Request, { params }: Props) {
     value = num(currency.rate, 4);
     unit = "EGP / unit";
     if (currency.change !== null) {
-      const positive = currency.change >= 0;
-      changeLine = `${positive ? "+" : ""}${num(currency.change, 4)} EGP (${positive ? "+" : ""}${num(
-        currency.change_pct,
-        2
-      )}%) vs previous snapshot`;
-      changeColor = positive ? "#34d399" : "#f87171";
+      const direction = priceDirection(currency.change);
+      changeLine = `${signedNumber(currency.change)}${num(currency.change, 4)} EGP (${signedNumber(
+        currency.change_pct
+      )}${num(currency.change_pct, 2)}%) vs previous snapshot`;
+      changeColor =
+        direction === "up" ? "#34d399" : direction === "down" ? "#f87171" : "rgba(255,255,255,0.55)";
     } else {
       changeLine = "No previous snapshot to compare";
     }

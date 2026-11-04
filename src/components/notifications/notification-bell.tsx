@@ -3,10 +3,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Bell, ChevronRight } from "lucide-react";
+import { Popover } from "@base-ui/react/popover";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { useLanguage } from "@/contexts/language-context";
+import { parseTimestamp } from "@/lib/daily-report-core";
 import { cn } from "@/lib/utils";
 import api from "@/lib/api";
 
@@ -69,6 +70,28 @@ function asType(value: string): NotificationType {
   return value === "new" || value === "update" || value === "warning" ? value : "general";
 }
 
+function formatTimestamp(value: string, locale: string): string {
+  const time = parseTimestamp(value);
+  if (time === null) return "";
+  try {
+    return new Intl.DateTimeFormat(locale, {
+      timeZone: "Africa/Cairo",
+      dateStyle: "medium",
+      timeStyle: "short",
+    }).format(new Date(time));
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * Notification bell with a compact anchored dropdown.
+ *
+ * The panel is portaled and anchored below the bell rather than opening a
+ * full-height side drawer, so it never gets clipped by a parent and stays
+ * usable on mobile. It opens only on an explicit bell click: newly polled
+ * notifications update the unread badge but never force the panel open.
+ */
 export function NotificationBell() {
   const { lang } = useLanguage();
   const router = useRouter();
@@ -171,10 +194,12 @@ export function NotificationBell() {
   };
 
   const empty = items.length === 0;
+  const loading = publicQuery.isLoading && userQuery.isLoading;
+  const locale = isAr ? "ar-EG" : "en-GB";
 
   return (
-    <Sheet open={open} onOpenChange={setOpen}>
-      <SheetTrigger
+    <Popover.Root open={open} onOpenChange={setOpen}>
+      <Popover.Trigger
         render={
           <Button
             variant="ghost"
@@ -190,60 +215,96 @@ export function NotificationBell() {
             {unread > 9 ? "9+" : unread}
           </span>
         )}
-      </SheetTrigger>
-      <SheetContent side={isAr ? "left" : "right"} className="w-full sm:max-w-md">
-        <SheetHeader className="border-b border-border pb-4">
-          <SheetTitle className="flex items-center justify-between">
-            <span className="flex items-center gap-2">
-              <Bell className="size-5 text-[var(--apple-blue)]" />
-              {isAr ? "الإشعارات" : "Notifications"}
-            </span>
-            {unread > 0 && (
-              <Button variant="ghost" size="sm" onClick={markAll}>
-                {isAr ? "تعليم الكل كمقروء" : "Mark all as read"}
-              </Button>
+      </Popover.Trigger>
+      <Popover.Portal>
+        <Popover.Positioner
+          side="bottom"
+          align={isAr ? "start" : "end"}
+          sideOffset={10}
+          collisionPadding={8}
+          className="z-50"
+        >
+          <Popover.Popup
+            aria-label={isAr ? "الإشعارات" : "Notifications"}
+            dir={isAr ? "rtl" : "ltr"}
+            className={cn(
+              "flex w-[min(24rem,calc(100vw-1.5rem))] max-w-[calc(100vw-1rem)] origin-[var(--transform-origin)] flex-col overflow-hidden rounded-xl border border-border bg-card text-foreground shadow-xl outline-none",
+              "transition-[scale,opacity] duration-100 ease-out data-ending-style:scale-[0.98] data-ending-style:opacity-0 data-starting-style:scale-[0.98] data-starting-style:opacity-0"
             )}
-          </SheetTitle>
-        </SheetHeader>
-        <div className="flex-1 overflow-y-auto p-4">
-          {publicQuery.isLoading && userQuery.isLoading ? (
-            <div className="mt-10 flex justify-center">
-              <div className="size-6 animate-spin rounded-full border-2 border-border border-t-[var(--apple-blue)]" />
+          >
+            <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+              <Popover.Title className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Bell className="size-4 text-[var(--apple-blue)]" />
+                {isAr ? "الإشعارات" : "Notifications"}
+              </Popover.Title>
+              {unread > 0 && (
+                <Button variant="ghost" size="sm" className="h-7 px-2 text-xs" onClick={markAll}>
+                  {isAr ? "تعليم الكل كمقروء" : "Mark all as read"}
+                </Button>
+              )}
             </div>
-          ) : empty ? (
-            <div className="mt-10 text-center text-sm text-muted-foreground">
-              {isAr ? "لا توجد إشعارات" : "No notifications"}
+
+            <div className="max-h-[min(70vh,26rem)] overflow-y-auto overscroll-contain p-2">
+              {loading ? (
+                <div className="flex justify-center py-10">
+                  <div className="size-6 animate-spin rounded-full border-2 border-border border-t-[var(--apple-blue)]" />
+                </div>
+              ) : empty ? (
+                <div className="py-10 text-center text-sm text-muted-foreground">
+                  {isAr ? "لا توجد إشعارات" : "No notifications"}
+                </div>
+              ) : (
+                <div className="space-y-2">
+                  {items.map((n) => (
+                    <button
+                      key={n.key}
+                      type="button"
+                      onClick={() => void openOne(n)}
+                      className={cn(
+                        "flex w-full items-start gap-2 rounded-lg border p-3 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
+                        n.read
+                          ? "border-border bg-background hover:bg-secondary/60"
+                          : "border-[var(--apple-blue)]/40 bg-[var(--apple-paper-frost)] hover:bg-secondary"
+                      )}
+                    >
+                      <span className={cn("mt-1.5 size-2 shrink-0 rounded-full", TYPE_DOT[n.type])} />
+                      <span className="min-w-0 flex-1 space-y-1">
+                        <span className="flex items-start justify-between gap-2">
+                          <span
+                            className={cn(
+                              "text-sm leading-snug font-medium",
+                              n.read && "text-muted-foreground"
+                            )}
+                          >
+                            {n.title}
+                          </span>
+                          {!n.read && (
+                            <span className="mt-1 size-2 shrink-0 rounded-full bg-[var(--apple-blue)]" />
+                          )}
+                        </span>
+                        {n.body && (
+                          <span className="block text-sm leading-relaxed whitespace-pre-wrap text-muted-foreground">
+                            {n.body}
+                          </span>
+                        )}
+                        <time
+                          dateTime={n.created_at}
+                          className="block text-[11px] text-muted-foreground"
+                        >
+                          {formatTimestamp(n.created_at, locale)}
+                        </time>
+                      </span>
+                      {n.url && n.url !== "/" && (
+                        <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+                      )}
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="space-y-3">
-              {items.map((n) => (
-                <button
-                  key={n.key}
-                  onClick={() => openOne(n)}
-                  className={cn(
-                    "w-full rounded-lg border p-3 text-start transition-colors",
-                    n.read
-                      ? "border-border bg-background"
-                      : "border-[var(--apple-blue)]/40 bg-[var(--apple-paper-frost)] hover:bg-secondary"
-                  )}
-                >
-                  <div className="flex items-start gap-2">
-                    <span className={cn("mt-1.5 size-2 rounded-full", TYPE_DOT[n.type])} />
-                    <div className="flex-1 space-y-1">
-                      <div className="flex items-center justify-between gap-2">
-                        <p className={cn("font-medium", n.read && "text-muted-foreground")}>{n.title}</p>
-                        {!n.read && <span className="size-2 shrink-0 rounded-full bg-[var(--apple-blue)]" />}
-                      </div>
-                      {n.body && <p className="text-sm text-muted-foreground whitespace-pre-wrap">{n.body}</p>}
-                    </div>
-                    {n.url && n.url !== "/" && <ChevronRight className="mt-1 size-4 shrink-0 text-muted-foreground" />}
-                  </div>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      </SheetContent>
-    </Sheet>
+          </Popover.Popup>
+        </Popover.Positioner>
+      </Popover.Portal>
+    </Popover.Root>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { BarChart3, Info, Minus, TrendingDown, TrendingUp } from "lucide-react";
+import { BarChart3, Info, TrendingDown, TrendingUp } from "lucide-react";
 import PriceHistoryChart from "@/components/charts/price-history-chart";
 import { Card, CardContent } from "@/components/ui/card";
 import { useLanguage } from "@/contexts/language-context";
@@ -304,9 +304,7 @@ export function ReportChartSection({ report }: { report: DailyReportData }) {
                               <TrendingUp className="size-3.5" />
                             ) : metric.change < 0 ? (
                               <TrendingDown className="size-3.5" />
-                            ) : (
-                              <Minus className="size-3.5" />
-                            )}
+                            ) : null}
                             {formatSigned(metric.change, locale, 4)}
                             {metric.change_pct !== null && (
                               <span className="text-muted-foreground">

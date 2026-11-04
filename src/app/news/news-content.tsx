@@ -6,6 +6,7 @@ import { motion } from "framer-motion";
 import { Newspaper, Clock, ChevronLeft, ArrowRight, AlertTriangle, Loader2, RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { NewsTabs } from "@/components/news/news-tabs";
 import { useNews } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
 import { trackEvent } from "@/lib/analytics";
@@ -64,6 +65,8 @@ export default function NewsContent() {
             </p>
           </div>
         </div>
+
+        <NewsTabs active="news" />
 
         {isLoading && (
           <div className="flex items-center justify-center py-20">

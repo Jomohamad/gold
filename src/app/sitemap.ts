@@ -1,7 +1,8 @@
 import type { MetadataRoute } from "next";
 import { ensureInitialized, getDb } from "@/lib/db";
 import { parseTimestamp } from "@/lib/daily-report-core";
-import { allItemMeta, itemReportPath } from "@/lib/item-reports";
+import { allItemMeta } from "@/lib/item-reports";
+import { persistentItemReportPath } from "@/lib/persistent-report-core";
 
 const BASE_URL = "https://egoldlive.com";
 const CURRENCY_CODES = ["EGP", "USD", "SAR", "AED", "EUR"];
@@ -55,33 +56,13 @@ function asDate(...values: Array<string | null>): Date {
 }
 
 /**
- * Stored daily-report dates, newest first. Per-item pages are derived from
- * these payloads; the sitemap only lists days that actually exist, so a crawler
- * never discovers a report page that would 404.
+ * The sitemap lists each item's stable report URL exactly once. Date-scoped
+ * report URLs still resolve for old links, but they canonicalise to these
+ * stable pages, so listing them too would only create duplicates.
  */
-async function recentReportDates(limit = 30): Promise<string[]> {
-  try {
-    await ensureInitialized();
-    const db = getDb();
-    const result = await db.execute(
-      `SELECT report_date FROM daily_market_reports
-       ORDER BY report_date DESC
-       LIMIT ?`,
-      [limit]
-    );
-    return result.rows
-      .map((raw) => String((raw as Record<string, unknown>).report_date ?? ""))
-      .filter((value) => /^\d{4}-\d{2}-\d{2}$/.test(value));
-  } catch (error) {
-    console.error("[sitemap] could not load daily report dates:", error);
-    return [];
-  }
-}
-
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const lastModified = new Date();
   const news = await publishedNews();
-  const reportDates = await recentReportDates();
   const goldItems = allItemMeta("gold");
   const currencyItems = allItemMeta("currency");
 
@@ -106,15 +87,33 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
         priority: 0.6,
       })
     ),
-    ...reportDates.flatMap((date) =>
-      [...goldItems, ...currencyItems].map(
-        (item): MetadataRoute.Sitemap[number] => ({
-          url: `${BASE_URL}${itemReportPath(item.kind, item.key, date)}`,
-          lastModified: asDate(date),
-          changeFrequency: "monthly",
-          priority: 0.5,
-        })
-      )
+    {
+      url: `${BASE_URL}/news/reports`,
+      lastModified,
+      changeFrequency: "daily",
+      priority: 0.7,
+    },
+    {
+      url: `${BASE_URL}/news/analytics`,
+      lastModified,
+      changeFrequency: "weekly",
+      priority: 0.5,
+    },
+    ...goldItems.map(
+      (item): MetadataRoute.Sitemap[number] => ({
+        url: `${BASE_URL}${persistentItemReportPath(item.kind, item.key)}`,
+        lastModified,
+        changeFrequency: "daily",
+        priority: 0.6,
+      })
+    ),
+    ...currencyItems.map(
+      (item): MetadataRoute.Sitemap[number] => ({
+        url: `${BASE_URL}${persistentItemReportPath(item.kind, item.key)}`,
+        lastModified,
+        changeFrequency: "daily",
+        priority: 0.6,
+      })
     ),
     {
       url: `${BASE_URL}/charts`,
@@ -145,12 +144,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       lastModified,
       changeFrequency: "daily",
       priority: 0.6,
-    },
-    {
-      url: `${BASE_URL}/analytics`,
-      lastModified,
-      changeFrequency: "weekly",
-      priority: 0.5,
     },
     {
       url: `${BASE_URL}/currency`,

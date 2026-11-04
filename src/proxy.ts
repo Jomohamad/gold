@@ -231,21 +231,32 @@ export async function proxy(request: NextRequest) {
   // Match on the first segment so detail routes such as /news/12, /store/3,
   // /community/7 and /currency/usd follow their parent page's switch.
   const top = `/${pathname.split("/").filter(Boolean)[0] ?? ""}`;
-  const slug = GUARDED_PATHS[top];
-  if (!slug) return NextResponse.next();
+  const slugs = new Set<string>();
+  if (GUARDED_PATHS[top]) slugs.add(GUARDED_PATHS[top]);
+  // Analytics now lives under News, so its own visibility switch still applies
+  // to `/news/analytics` in addition to the News switch.
+  if (pathname === "/news/analytics") slugs.add("analytics");
+  if (slugs.size === 0) return NextResponse.next();
 
-  let enabled = true;
-  try {
-    const value = await getSetting(`page_${slug}_enabled`);
-    // An unset flag means enabled, so a partial database never hides a page.
-    enabled = value === null || value === undefined ? true : value !== "0";
-  } catch (error) {
-    // A transient database problem must not take the whole site down.
-    console.error(`[proxy] failed to read page_${slug}_enabled; defaulting to enabled`, error);
-    return NextResponse.next();
+  let blocked = false;
+  for (const slug of slugs) {
+    let enabled = true;
+    try {
+      const value = await getSetting(`page_${slug}_enabled`);
+      // An unset flag means enabled, so a partial database never hides a page.
+      enabled = value === null || value === undefined ? true : value !== "0";
+    } catch (error) {
+      // A transient database problem must not take the whole site down.
+      console.error(`[proxy] failed to read page_${slug}_enabled; defaulting to enabled`, error);
+      return NextResponse.next();
+    }
+    if (!enabled) {
+      blocked = true;
+      break;
+    }
   }
 
-  if (enabled) return NextResponse.next();
+  if (!blocked) return NextResponse.next();
 
   // Next.js strips the RSC and prefetch headers before proxy runs, so this
   // response also answers client-side navigations to a switched-off page. The

@@ -3,11 +3,11 @@ import { notFound } from "next/navigation";
 import { parseTimestamp } from "@/lib/daily-report-core";
 import {
   itemReportDates,
-  itemReportPath,
   loadItemReport,
   type ItemReport,
   type ItemReportKind,
 } from "@/lib/item-reports";
+import { persistentItemReportPath } from "@/lib/persistent-report-core";
 
 const SITE_URL = "https://egoldlive.com";
 export const REPORT_TIMEZONE = "Africa/Cairo";
@@ -81,7 +81,9 @@ export async function buildItemReportMetadata(
   const label = dateLabel(dateKey);
   const name = report.name_ar;
   const nameEn = report.name_en;
-  const canonical = itemReportPath(kind, key, dateKey);
+  // A dated report stays reachable for old links, but its canonical address is
+  // the persistent per-item URL so updates never create duplicate pages.
+  const canonical = persistentItemReportPath(kind, key);
   const title = `تقرير ${name} اليومي — ${label}`;
 
   let description: string;
@@ -139,7 +141,7 @@ export async function buildItemReportMetadata(
  */
 export function itemReportJsonLd(data: ItemReportPageData) {
   const { report } = data;
-  const url = `${SITE_URL}${itemReportPath(report.kind, report.key, report.report.report_date)}`;
+  const url = `${SITE_URL}${persistentItemReportPath(report.kind, report.key)}`;
   const start = parseTimestamp(report.report.range?.start ?? "");
   const modified = parseTimestamp(report.report.generated_at ?? "");
   const label = dateLabel(report.report.report_date);

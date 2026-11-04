@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { generateDailyMarketReport } from "@/lib/daily-report";
 import { isValidDateKey } from "@/lib/daily-report-core";
+import { syncPersistentItemReports } from "@/lib/persistent-item-reports";
 import { safeEqual } from "@/lib/safe-compare";
 
 export const dynamic = "force-dynamic";
@@ -49,34 +50,57 @@ async function run(request: NextRequest) {
   }
 
   try {
-    const result = await generateDailyMarketReport({
-      date: dateParam ?? undefined,
-      force: request.nextUrl.searchParams.get("force") === "1",
-    });
+    // A dated request is an explicit historical backfill and still builds the
+    // combined daily report/article for that day.
+    if (dateParam) {
+      const result = await generateDailyMarketReport({
+        date: dateParam,
+        force: request.nextUrl.searchParams.get("force") === "1",
+      });
 
+      return NextResponse.json(
+        {
+          ok: true,
+          mode: "daily-backfill",
+          date: result.report.report_date,
+          status: result.report.status,
+          reportId: result.reportId,
+          newsId: result.newsId,
+          articleCreated: result.articleCreated,
+          alreadyExisted: result.alreadyExisted,
+          metrics: result.report.metrics.length,
+          missingMetrics: result.report.missing_metrics.map((metric) => metric.key),
+          currencyStatus: result.report.currency_status ?? "unavailable",
+          currencyMetrics: result.report.currency_metrics?.length ?? 0,
+          chartSeries: result.report.chart_series?.length ?? 0,
+          sampleCount: result.report.sample_count,
+          message: result.message,
+        },
+        { headers: NO_STORE }
+      );
+    }
+
+    // The scheduled run no longer creates a new combined report or article.
+    // It refreshes the persistent per-item reports in place; unchanged items are
+    // skipped and a valid stored report is never replaced by an empty one.
+    const sync = await syncPersistentItemReports();
     return NextResponse.json(
       {
-        ok: true,
-        date: result.report.report_date,
-        status: result.report.status,
-        reportId: result.reportId,
-        newsId: result.newsId,
-        articleCreated: result.articleCreated,
-        alreadyExisted: result.alreadyExisted,
-        metrics: result.report.metrics.length,
-        missingMetrics: result.report.missing_metrics.map((metric) => metric.key),
-        currencyStatus: result.report.currency_status ?? "unavailable",
-        currencyMetrics: result.report.currency_metrics?.length ?? 0,
-        chartSeries: result.report.chart_series?.length ?? 0,
-        sampleCount: result.report.sample_count,
-        message: result.message,
+        ok: sync.ok,
+        mode: "persistent-item-reports",
+        scanned: sync.scanned,
+        updated: sync.updated,
+        unchanged: sync.unchanged,
+        preserved: sync.preserved,
+        unavailable: sync.unavailable,
+        error: sync.error,
       },
-      { headers: NO_STORE }
+      { status: sync.ok ? 200 : 500, headers: NO_STORE }
     );
   } catch (error) {
     console.error("[cron/daily-report] failed:", error);
     return NextResponse.json(
-      { error: "Failed to generate the daily market report." },
+      { error: "Failed to update the price reports." },
       { status: 500, headers: NO_STORE }
     );
   }

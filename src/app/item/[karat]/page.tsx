@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { getDb, ensureInitialized } from "@/lib/db";
-import { latestItemReportDate } from "@/lib/item-reports";
 import type { GoldPrice } from "@/types";
 import ItemDetailClient from "./item-detail-client";
 
@@ -54,14 +53,5 @@ export default async function ItemDetailPage({ params }: Props) {
   const { karat: slug } = await params;
   const key = decodeURIComponent(slug);
   const initialItem = await getItem(slug);
-  // Newest stored day that actually contains this item; null when no report
-  // exists yet, in which case no link is rendered.
-  const latestReportDate = await latestItemReportDate("gold", key);
-  return (
-    <ItemDetailClient
-      slug={key}
-      initialItem={initialItem}
-      latestReportDate={latestReportDate}
-    />
-  );
+  return <ItemDetailClient slug={key} initialItem={initialItem} />;
 }

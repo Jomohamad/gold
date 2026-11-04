@@ -21,6 +21,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { SaveItemButton } from "@/components/account/SaveItemButton"
 import { SharePriceImage } from "@/components/share/share-price-image"
 import { useLanguage } from "@/contexts/language-context"
+import { priceDirection, signedNumber } from "@/lib/price-direction"
 import { CURRENCIES } from "@/types"
 
 const HISTORY_DAYS = 30
@@ -74,10 +75,8 @@ function ChartTooltip({ active, payload, label }: ChartTooltipProps) {
 
 export default function CurrencyDetailClient({
   entry,
-  latestReportDate = null,
 }: {
   entry: (typeof CURRENCIES)[number] | null
-  latestReportDate?: string | null
 }) {
   const { lang, t } = useLanguage()
   const locale = lang === "ar" ? "ar-EG" : "en-US"
@@ -301,15 +300,13 @@ const fetchLive = useCallback(async () => {
                 href: `/currency/${entry.code}`,
               }}
             />
-            {latestReportDate && (
-              <Link
-                href={`/news/currency/${encodeURIComponent(entry.code)}/${latestReportDate}`}
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <CalendarDays className="size-4" />
-                {lang === "ar" ? "أحدث تقرير يومي" : "Latest daily report"}
-              </Link>
-            )}
+            <Link
+              href={`/news/currency/${encodeURIComponent(entry.code)}`}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <CalendarDays className="size-4" />
+              {lang === "ar" ? "تقرير السعر" : "Price report"}
+            </Link>
             <Button variant="outline" size="sm" onClick={reload} disabled={isLoading}>
               <RefreshCw className={`size-4 ${isLoading ? "animate-spin" : ""}`} />
               {t("common.refresh")}
@@ -352,10 +349,14 @@ const fetchLive = useCallback(async () => {
                     <p className="text-xs text-muted-foreground">{t("currency.detail.dayChange")}</p>
                     <p
                       className={`mt-1 font-mono text-sm font-semibold ${
-                        changeInfo.pct >= 0 ? "text-emerald-500" : "text-red-500"
+                        priceDirection(changeInfo.pct) === "up"
+                          ? "text-emerald-500"
+                          : priceDirection(changeInfo.pct) === "down"
+                            ? "text-red-500"
+                            : "text-muted-foreground"
                       }`}
                     >
-                      {changeInfo.pct >= 0 ? "+" : ""}
+                      {signedNumber(changeInfo.pct)}
                       {changeInfo.pct.toFixed(2)}%
                     </p>
                   </div>

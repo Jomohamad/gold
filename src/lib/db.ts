@@ -843,6 +843,24 @@ export async function initDb(): Promise<void> {
     "CREATE INDEX IF NOT EXISTS idx_daily_market_reports_date ON daily_market_reports(report_date DESC)"
   );
 
+  // One persistent report per supported item (karat, coin, metal or currency).
+  // The unique key is stable, so an update rewrites the same row instead of
+  // creating a new report per day. Additive and non-destructive.
+  await db.execute(`CREATE TABLE IF NOT EXISTS item_reports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL,
+    item_key TEXT NOT NULL,
+    data_json TEXT NOT NULL DEFAULT '{}',
+    generated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    source_updated_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(kind, item_key)
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_item_reports_kind ON item_reports(kind, updated_at DESC)"
+  );
+
   // Price history is read by charts, comparisons and the daily report; these
   // indexes keep those reads bounded as the table grows.
   await db.execute(

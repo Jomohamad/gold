@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { getDb, ensureInitialized, fetchLivePrices } from "@/lib/db";
+import { getDb, ensureInitialized } from "@/lib/db";
+import { fetchAndSyncPrices } from "@/lib/price-sync";
 import { CALCULATORS, calculatorEnabled } from "@/lib/calculators";
 import { requirePageEnabled } from "@/lib/page-guard";
 import CalculatorsPageContent from "./calculators-page-content";
@@ -17,7 +18,7 @@ async function getPrices() {
     await ensureInitialized();
     // Trigger a live refresh in the background so the page renders with the
     // last cached prices instead of blocking on the external feed fetch.
-    void fetchLivePrices().catch(() => {});
+    void fetchAndSyncPrices().catch(() => {});
     const db = getDb();
     const result = await db.execute(
       "SELECT karat, buy_price, sell_price FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"

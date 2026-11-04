@@ -37,6 +37,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useGoldPrices } from "@/hooks/use-gold";
+import { directionTextClass, priceDirection } from "@/lib/price-direction";
 import {
   useManufacturers,
   type ManufacturerWithProducts,
@@ -720,7 +721,7 @@ export default function CompareContent() {
                   </thead>
                   <tbody>
                     {rows.map((row, index) => {
-                      const positive = (row.changePct ?? 0) >= 0;
+                      const changeDirection = priceDirection(row.changePct);
                       const noData = row.start === null || row.end === null;
                       return (
                         <tr key={row.item.id} className="border-b border-border last:border-0">
@@ -764,11 +765,7 @@ export default function CompareContent() {
                           <td
                             className={cn(
                               "px-2 py-3 text-end font-mono",
-                              noData
-                                ? "text-muted-foreground"
-                                : positive
-                                  ? "text-emerald-500"
-                                  : "text-red-500"
+                              noData ? "text-muted-foreground" : directionTextClass(changeDirection)
                             )}
                           >
                             {formatSigned(row.change, locale)}
@@ -776,20 +773,15 @@ export default function CompareContent() {
                           <td
                             className={cn(
                               "px-2 py-3 text-end font-mono",
-                              noData
-                                ? "text-muted-foreground"
-                                : positive
-                                  ? "text-emerald-500"
-                                  : "text-red-500"
+                              noData ? "text-muted-foreground" : directionTextClass(changeDirection)
                             )}
                           >
                             <span className="inline-flex items-center gap-1">
-                              {!noData &&
-                                (positive ? (
-                                  <TrendingUp className="size-3.5" />
-                                ) : (
-                                  <TrendingDown className="size-3.5" />
-                                ))}
+                              {!noData && changeDirection === "up" ? (
+                                <TrendingUp className="size-3.5" />
+                              ) : !noData && changeDirection === "down" ? (
+                                <TrendingDown className="size-3.5" />
+                              ) : null}
                               {row.changePct === null
                                 ? "—"
                                 : `${formatSigned(row.changePct, locale, 2)}%`}
