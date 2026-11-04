@@ -26,9 +26,10 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
 }
 
 function PublicSite({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname()
   const { data } = useGoldPrices()
   const settings = useMemo(() => data?.settings ?? {}, [data?.settings])
-  const { lang, setLang } = useLanguage()
+  const { lang, setLang, t } = useLanguage()
   const langAppliedRef = useRef(false)
   const [now, setNow] = useState<number>(() => Date.now())
 
@@ -40,20 +41,31 @@ function PublicSite({ children }: { children: React.ReactNode }) {
     return () => clearInterval(id)
   }, [maintenanceOn])
 
+  // Homepage-only: the owner-configured site title/description describe the
+  // homepage. Applying them on every route erased the page-specific titles and
+  // descriptions that generateMetadata had already rendered for item, currency,
+  // news and other detail pages. The owner-managed values are Arabic, so English
+  // visitors get the translated homepage metadata instead.
   useEffect(() => {
-    if (settings.site_title) {
-      document.title = settings.site_title
+    if (pathname !== "/") return
+    const title = lang === "ar" ? settings.site_title || t("seo.home.title") : t("seo.home.title")
+    if (title) {
+      document.title = title
     }
     let meta: HTMLMetaElement | null = document.querySelector('meta[name="description"]')
-    if (settings.site_description) {
+    const description =
+      lang === "ar"
+        ? settings.site_description || t("seo.home.description")
+        : t("seo.home.description")
+    if (description) {
       if (!meta) {
         meta = document.createElement("meta")
         meta.name = "description"
         document.head.appendChild(meta)
       }
-      meta.content = settings.site_description
+      meta.content = description
     }
-  }, [settings.site_title, settings.site_description])
+  }, [pathname, lang, t, settings.site_title, settings.site_description])
 
   useEffect(() => {
     let existing: HTMLMetaElement | null = document.querySelector('meta[name="robots"]')
@@ -114,13 +126,13 @@ function PublicSite({ children }: { children: React.ReactNode }) {
         <div className="fixed inset-0 z-[100] flex items-center justify-center bg-background">
           <div className="mx-auto max-w-md px-6 text-center">
             <h1 className="type-display text-foreground">
-              {settings.maintenance_message || "We are currently performing maintenance."}
+              {lang === "ar"
+                ? settings.maintenance_message || t("maintenance.defaultMessage")
+                : settings.maintenance_message_en || t("maintenance.defaultMessage")}
             </h1>
             <MaintenanceCountdown settings={settings} lang={lang} now={now} />
             <p className="mt-2 text-sm text-muted-foreground">
-              {lang === "ar"
-                ? "يرجى المحاولة مرة أخرى لاحقاً."
-                : "Please try again shortly."}
+              {t("maintenance.tryAgain")}
             </p>
           </div>
         </div>

@@ -27,6 +27,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
 import { CommunityRichContent } from "@/components/community/CommunityRichContent";
+import { useLanguage } from "@/contexts/language-context";
 import { fileToDataUrl } from "@/lib/image-utils";
 import { sanitizeUrl } from "@/lib/news-content";
 import { POST_TITLE_MAX, AUTHOR_NAME_MAX, POST_CONTENT_MAX } from "@/lib/community";
@@ -79,6 +80,7 @@ export default function NewCommunityPostPage() {
   // The server has no localStorage, so it renders empty inputs and the
   // affected inputs opt out of hydration warnings.
   const router = useRouter();
+  const { lang, t } = useLanguage();
   const [restoredDraft] = useState(loadDraft);
   const [title, setTitle] = useState(restoredDraft?.title ?? "");
   const [authorName, setAuthorName] = useState(restoredDraft?.authorName ?? "");
@@ -212,14 +214,14 @@ export default function NewCommunityPostPage() {
     const el = textareaRef.current;
     if (!el) return;
     const selected = content.slice(el.selectionStart, el.selectionEnd).trim();
-    const url = window.prompt("رابط الوجهة (http:// و https://)", selected.startsWith("http") ? selected : "");
+    const url = window.prompt(t("community.linkPrompt"), selected.startsWith("http") ? selected : "");
     if (!url) return;
     const safe = sanitizeUrl(url);
     if (!safe) {
-      toast.error("الرابط غير صالح. يُسمح فقط بروابط http و https.");
+      toast.error(t("community.invalidLink"));
       return;
     }
-    const label = selected || "رابط";
+    const label = selected || t("community.linkLabel");
     wrapSelection("", "", { cursorPlaceholder: true });
     insert(`[${label}](${safe})`);
   };
@@ -279,36 +281,36 @@ export default function NewCommunityPostPage() {
   const handleImageUpload = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > IMAGE_MAX_SIZE) {
-      toast.error("الصورة كبيرة جداً. الحد الأقصى 1 ميجابايت.");
+      toast.error(t("community.imageTooLarge"));
       return;
     }
     try {
       const url = await fileToDataUrl(file, 1200);
       if (url.length > IMAGE_MAX_SIZE) {
-        toast.error("الصورة كبيرة جداً بعد المعالجة.");
+        toast.error(t("community.imageTooLargeProcessed"));
         return;
       }
       insert(`![image](${url})`);
     } catch {
-      toast.error("تعذرت معالجة الصورة. حاول مرة أخرى.");
+      toast.error(t("community.imageProcessFailed"));
     }
   };
 
   const handleSubmit = async () => {
     if (!title.trim()) {
-      toast.error("عنوان المشاركة مطلوب");
+      toast.error(t("community.titleRequired"));
       return;
     }
     if (!content.trim()) {
-      toast.error("محتوى المشاركة مطلوب");
+      toast.error(t("community.contentRequired"));
       return;
     }
     if (!authorName.trim()) {
-      toast.error("الاسم مطلوب");
+      toast.error(t("community.nameRequired"));
       return;
     }
     if (turnstileConfigured && !turnstileToken) {
-      toast.error("يرجى إكمال التحقق البشري");
+      toast.error(t("community.turnstileRequired"));
       return;
     }
 
@@ -322,10 +324,10 @@ export default function NewCommunityPostPage() {
       });
       const postId = data.id as number | undefined;
       if (data.status === "pending") {
-        toast.success("تم إرسال مشاركتك للمراجعة. سيتم نشرها بعد الموافقة عليها.");
+        toast.success(t("community.postedPending"));
         setDone(true);
       } else {
-        toast.success("تم نشر مشاركتك بنجاح!");
+        toast.success(t("community.postedPublished"));
         if (postId) {
           router.push(`/community/${postId}`);
           return;
@@ -343,7 +345,7 @@ export default function NewCommunityPostPage() {
     } catch (error: unknown) {
       const msg =
         (error as { response?: { data?: { error?: string } } })?.response?.data?.error ||
-        "تعذر نشر المشاركة. حاول مرة أخرى لاحقاً";
+        t("community.submitError");
       toast.error(msg);
     } finally {
       setSubmitting(false);
@@ -354,19 +356,25 @@ export default function NewCommunityPostPage() {
     ? Math.max(1, Math.round(content.trim().split(/\s+/).filter(Boolean).length * CHARACTERS_PER_WORD_AR))
     : 0;
   const charCount = content.length;
+  const numberLocale = lang === "ar" ? "ar-EG" : "en-US";
+  const fill = (key: string, values: Record<string, string | number>) =>
+    Object.entries(values).reduce(
+      (text, [name, value]) => text.replace(`{${name}}`, String(value)),
+      t(key)
+    );
 
   if (done) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="bg-card flex flex-col items-center justify-center gap-4 rounded-2xl border border-border p-12 text-center">
           <PenSquare className="size-10 text-[var(--apple-blue)]" />
-          <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">تم إرسال مشاركتك بنجاح</h1>
+          <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("community.successTitle")}</h1>
           <Link
             href="/community"
             className="inline-flex items-center gap-2 rounded-full bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]"
           >
             <ArrowRight className="size-4" />
-            العودة إلى المنتدى
+            {t("community.backToForum")}
           </Link>
         </div>
       </div>
@@ -380,19 +388,19 @@ export default function NewCommunityPostPage() {
         className="flex w-fit items-center gap-1.5 text-sm font-medium text-muted-foreground transition-colors hover:text-[var(--apple-blue)]"
       >
         <ArrowRight className="size-4" />
-        العودة إلى المنتدى
+        {t("community.backToForum")}
       </Link>
 
-      <h1 className="mt-6 text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">مشاركة جديدة</h1>
+      <h1 className="mt-6 text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{t("community.newPost")}</h1>
       <p className="mt-1 text-sm text-muted-foreground">
-        شارك معلوماتك وتجربتك مع مجتمع الذهب في مصر
+        {t("community.newSubtitle")}
       </p>
 
       <div className="mt-8 flex flex-col gap-4">
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-muted-foreground">عنوان المشاركة *</label>
+          <label className="text-xs font-medium text-muted-foreground">{t("community.fieldTitle")} *</label>
           <Input
-            placeholder="عنوان واضح ومختصر لمشاركتك"
+            placeholder={t("community.titlePlaceholder")}
             value={title}
             onChange={(e) => setTitle(e.target.value.slice(0, POST_TITLE_MAX))}
             maxLength={POST_TITLE_MAX}
@@ -402,9 +410,9 @@ export default function NewCommunityPostPage() {
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <label className="text-xs font-medium text-muted-foreground">الاسم *</label>
+          <label className="text-xs font-medium text-muted-foreground">{t("community.fieldName")} *</label>
           <Input
-            placeholder="اسمك الذي يظهر للمستخدمين"
+            placeholder={t("community.namePlaceholder")}
             value={authorName}
             onChange={(e) => setAuthorName(e.target.value.slice(0, AUTHOR_NAME_MAX))}
             maxLength={AUTHOR_NAME_MAX}
@@ -415,7 +423,7 @@ export default function NewCommunityPostPage() {
 
         <div className="flex flex-col gap-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-medium text-muted-foreground">المحتوى *</label>
+            <label className="text-xs font-medium text-muted-foreground">{t("community.fieldContent")} *</label>
             <div className="flex items-center gap-2">
               <span
                 className="inline-flex items-center gap-1 text-[11px] text-muted-foreground/70"
@@ -424,12 +432,12 @@ export default function NewCommunityPostPage() {
                 {pendingDraft ? (
                   <>
                     <Loader2 className="size-3 animate-spin" />
-                    جارِ الحفظ...
+                    {t("community.savingDraft")}
                   </>
                 ) : savedAt ? (
                   <>
                     <Activity className="size-3 text-[var(--apple-blue)]" />
-                    تم الحفظ
+                    {t("community.draftSaved")}
                   </>
                 ) : null}
               </span>
@@ -439,7 +447,7 @@ export default function NewCommunityPostPage() {
                 className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-[var(--apple-blue)]"
               >
                 {preview ? <EyeOff className="size-3" /> : <Eye className="size-3" />}
-                {preview ? "تعديل" : "معاينة"}
+                {preview ? t("community.edit") : t("community.preview")}
               </button>
             </div>
           </div>
@@ -447,49 +455,49 @@ export default function NewCommunityPostPage() {
           {!preview && (
             <>
               <div className="flex flex-wrap items-center gap-1 rounded-t-lg border border-b-0 border-input bg-transparent px-2 py-1 dark:bg-input/30">
-                <button type="button" onClick={() => undo()} disabled={!canUndo} className={TOOLBAR_BTN} title="تراجع (Ctrl+Z)">
+                <button type="button" onClick={() => undo()} disabled={!canUndo} className={TOOLBAR_BTN} title={t("community.toolbar.undo")}>
                   <Undo2 className="size-3.5" />
                 </button>
-                <button type="button" onClick={() => redo()} disabled={!canRedo} className={TOOLBAR_BTN} title="إعادة (Ctrl+Y)">
+                <button type="button" onClick={() => redo()} disabled={!canRedo} className={TOOLBAR_BTN} title={t("community.toolbar.redo")}>
                   <Redo2 className="size-3.5" />
                 </button>
                 <span className={TOOLBAR_SEPARATOR} />
-                <button type="button" onClick={() => wrapSelection("**", "نص عريض")} className={TOOLBAR_BTN} title="نص عريض (Ctrl+B)">
+                <button type="button" onClick={() => wrapSelection("**", t("community.toolbar.boldPlaceholder"))} className={TOOLBAR_BTN} title={t("community.toolbar.bold")}>
                   <Bold className="size-3.5" />
                 </button>
-                <button type="button" onClick={() => wrapSelection("*", "نص مائل")} className={TOOLBAR_BTN} title="نص مائل (Ctrl+I)">
+                <button type="button" onClick={() => wrapSelection("*", t("community.toolbar.italicPlaceholder"))} className={TOOLBAR_BTN} title={t("community.toolbar.italic")}>
                   <Italic className="size-3.5" />
                 </button>
-                <button type="button" onClick={() => wrapSelection("__", "نص تحته خط")} className={TOOLBAR_BTN} title="نص تحته خط">
+                <button type="button" onClick={() => wrapSelection("__", t("community.toolbar.underlinePlaceholder"))} className={TOOLBAR_BTN} title={t("community.toolbar.underline")}>
                   <Underline className="size-3.5" />
                 </button>
-                <button type="button" onClick={() => wrapSelection("~~", "نص مشطوب")} className={TOOLBAR_BTN} title="نص مشطوب">
+                <button type="button" onClick={() => wrapSelection("~~", t("community.toolbar.strikethroughPlaceholder"))} className={TOOLBAR_BTN} title={t("community.toolbar.strikethrough")}>
                   <Strikethrough className="size-3.5" />
                 </button>
                 <span className={TOOLBAR_SEPARATOR} />
-                <button type="button" onClick={() => wrapSelection("## ", "عنوان رئيسي")} className={TOOLBAR_BTN} title="عنوان رئيسي">
+                <button type="button" onClick={() => wrapSelection("## ", t("community.toolbar.headingPlaceholder"))} className={TOOLBAR_BTN} title={t("community.toolbar.heading")}>
                   <Heading2 className="size-3.5" />
                 </button>
-                <button type="button" onClick={() => insertLinePrefix("- ")} className={TOOLBAR_BTN} title="قائمة نقطية">
+                <button type="button" onClick={() => insertLinePrefix("- ")} className={TOOLBAR_BTN} title={t("community.toolbar.bulletList")}>
                   <List className="size-3.5" />
                 </button>
-                <button type="button" onClick={() => insertLinePrefix("1. ")} className={TOOLBAR_BTN} title="قائمة مرقمة">
+                <button type="button" onClick={() => insertLinePrefix("1. ")} className={TOOLBAR_BTN} title={t("community.toolbar.numberedList")}>
                   <ListOrdered className="size-3.5" />
                 </button>
-                <button type="button" onClick={() => insertLinePrefix("> ")} className={TOOLBAR_BTN} title="اقتباس">
+                <button type="button" onClick={() => insertLinePrefix("> ")} className={TOOLBAR_BTN} title={t("community.toolbar.quote")}>
                   <Quote className="size-3.5" />
                 </button>
-                <button type="button" onClick={insertLink} className={TOOLBAR_BTN} title="إدراج رابط (Ctrl+K)">
+                <button type="button" onClick={insertLink} className={TOOLBAR_BTN} title={t("community.toolbar.insertLink")}>
                   <Link2 className="size-3.5" />
                 </button>
                 <span className={TOOLBAR_SEPARATOR} />
-                <button type="button" onClick={() => imageInputRef.current?.click()} className={TOOLBAR_BTN} title="إدراج صورة">
+                <button type="button" onClick={() => imageInputRef.current?.click()} className={TOOLBAR_BTN} title={t("community.toolbar.insertImage")}>
                   <ImageUp className="size-3.5" />
                 </button>
               </div>
               <textarea
                 ref={textareaRef}
-                placeholder="اكتب محتوى مشاركتك هنا... استخدم **نص عريض** و *نص مائل* و __نص تحته خط__ و ## عنوان"
+                placeholder={t("community.editorPlaceholder")}
                 value={content}
                 onChange={(e) => handleContentChange(e.target.value)}
                 onKeyDown={handleEditorKeyDown}
@@ -500,10 +508,15 @@ export default function NewCommunityPostPage() {
               />
               <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground/70">
                 <span>
-                  {charCount.toLocaleString("ar-EG")} حرف · {wordCount.toLocaleString("ar-EG")} كلمة
+                  {fill("community.charsWords", {
+                    chars: charCount.toLocaleString(numberLocale),
+                    words: wordCount.toLocaleString(numberLocale),
+                  })}
                 </span>
                 <span className={charCount >= POST_CONTENT_MAX - 200 ? "text-[var(--apple-blue)]" : ""}>
-                  الحد الأقصى {POST_CONTENT_MAX.toLocaleString("ar-EG")}
+                  {fill("community.maxChars", {
+                    max: POST_CONTENT_MAX.toLocaleString(numberLocale),
+                  })}
                 </span>
               </div>
               <input
@@ -520,7 +533,7 @@ export default function NewCommunityPostPage() {
             <div className="bg-card min-h-[300px] rounded-lg rounded-t-none border border-t-0 border-border p-5">
               <CommunityRichContent raw={content} />
               {!content && (
-                <p className="text-sm text-muted-foreground/60">لم تكتب أي محتوى بعد</p>
+                <p className="text-sm text-muted-foreground/60">{t("community.emptyPreview")}</p>
               )}
             </div>
           )}
@@ -528,7 +541,7 @@ export default function NewCommunityPostPage() {
 
         {turnstileConfigured && (
           <div className="flex justify-center">
-            <TurnstileWidget onVerify={setTurnstileToken} onExpire={() => setTurnstileToken("")} language="ar" />
+            <TurnstileWidget onVerify={setTurnstileToken} onExpire={() => setTurnstileToken("")} language={lang} />
           </div>
         )}
 
@@ -539,7 +552,7 @@ export default function NewCommunityPostPage() {
             className="gap-1.5 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)] font-medium"
           >
             {submitting ? <Loader2 className="size-4 animate-spin" /> : <PenSquare className="size-4" />}
-            نشر المشاركة
+            {t("community.publish")}
           </Button>
         </div>
       </div>

@@ -2,19 +2,23 @@
 import { AboutContent } from "./about-content"
 import { ABOUT_PAGE, resolvePageContentForPage } from "@/lib/page-content"
 import { requirePageEnabled } from "@/lib/page-guard"
+import { getServerTranslator } from "@/lib/server-language"
 
 export const dynamic = "force-dynamic"
 
-export const metadata: Metadata = {
-  title: "من نحن",
-  description:
-    "منصة ذهب موقع informational لتابع أسعار الذهب في مصر بمصدر معلن وسجل فعلي قابل للتحقق. مشروع مستقل وغير تابع لأي جهة رسمية.",
-  openGraph: {
-    title: "من نحن | ذهب",
-    description:
-      "منصة ذهب موقع informational لتابع أسعار الذهب في مصر بمصدر معلن وسجل فعلي قابل للتحقق. مشروع مستقل وغير تابع لأي جهة رسمية.",
-    locale: "ar_EG",
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const { lang, t } = await getServerTranslator()
+  const title = t("seo.about.title")
+  const description = t("seo.about.description")
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      locale: lang === "ar" ? "ar_EG" : "en_US",
+    },
+  }
 }
 
 export default async function AboutPage() {

@@ -2,19 +2,23 @@
 import { TermsContent } from "./terms-content"
 import { TERMS_PAGE, resolvePageContentForPage } from "@/lib/page-content"
 import { requirePageEnabled } from "@/lib/page-guard"
+import { getServerTranslator } from "@/lib/server-language"
 
 export const dynamic = "force-dynamic"
 
-export const metadata: Metadata = {
-  title: "الشروط والأحكام",
-  description:
-    "الشروط والأحكام لموقع ذهب: استخدامك للموقع يعني موافقتك على هذه الشروط. نقدّم المعلومات لأغراض إعلامية فقط وليست نصيحة استثمارية.",
-  openGraph: {
-    title: "الشروط والأحكام | ذهب",
-    description:
-      "الشروط والأحكام لموقع ذهب: استخدامك للموقع يعني موافقتك على هذه الشروط. نقدّم المعلومات لأغراض إعلامية فقط وليست نصيحة استثمارية.",
-    locale: "ar_EG",
-  },
+export async function generateMetadata(): Promise<Metadata> {
+  const { lang, t } = await getServerTranslator()
+  const title = t("seo.terms.title")
+  const description = t("seo.terms.description")
+  return {
+    title,
+    description,
+    openGraph: {
+      title,
+      description,
+      locale: lang === "ar" ? "ar_EG" : "en_US",
+    },
+  }
 }
 
 export default async function TermsPage() {

@@ -85,7 +85,7 @@ export default function RootLayout({
       <head>
         <script
           dangerouslySetInnerHTML={{
-            __html: `(function(){try{var l=localStorage.getItem('lang');if(l==='en'){document.documentElement.lang='en';document.documentElement.dir='ltr';}else if(l==='ar'){document.documentElement.lang='ar';document.documentElement.dir='rtl';}var t=localStorage.getItem('theme');if(t==='dark'){document.documentElement.classList.add('dark');}else{document.documentElement.classList.remove('dark');}}catch(e){}})()`,
+            __html: `(function(){try{var l=localStorage.getItem('lang');if(l!=='en'&&l!=='ar'){var m=document.cookie.match(/(?:^|;\\s*)lang=(ar|en)(?:;|$)/);l=m?m[1]:null;}if(l==='en'||l==='ar'){document.documentElement.lang=l;document.documentElement.dir=l==='en'?'ltr':'rtl';document.cookie='lang='+l+'; path=/; max-age=31536000; SameSite=Lax';}var t=localStorage.getItem('theme');if(t==='dark'){document.documentElement.classList.add('dark');}else{document.documentElement.classList.remove('dark');}}catch(e){}})()`,
           }}
         />
         {/* AdSense is injected from ConsentScripts only after the visitor grants

@@ -2,6 +2,7 @@
 
 import { useMemo } from "react"
 import Link from "next/link"
+import { useQuery } from "@tanstack/react-query"
 import { motion } from "framer-motion"
 import { TrendingUp, TrendingDown, Coins, RefreshCw, AlertTriangle } from "lucide-react"
 import toast from "react-hot-toast"
@@ -14,10 +15,16 @@ import { HomeQuickTools } from "@/components/home/HomeQuickTools"
 import { HomePriceSaveControls } from "@/components/home/home-price-save-controls"
 import { Advertisements } from "@/components/ads/Advertisements"
 import { PriceDisplay } from "@/components/price/PriceMovement"
-import { KARATS } from "@/types"
+import { CURRENCIES, KARATS } from "@/types"
 import { useLanguage } from "@/contexts/language-context"
-import { SharePriceImage } from "@/components/share/share-price-image"
+import { SharePriceImage, type ShareTarget } from "@/components/share/share-price-image"
 import { priceDirection, signedNumber } from "@/lib/price-direction"
+
+interface HomeCurrencyRates {
+  rates?: Record<string, number>
+  fetchedAt?: string
+  source?: string
+}
 
 export default function Home() {
   const { data, isLoading, error, isFetching } = useGoldPrices()
@@ -47,6 +54,51 @@ export default function Home() {
   const showPrices = (s?.home_show_prices ?? "1") !== "0"
   const showQuickTools = (s?.home_show_quick_tools ?? "1") !== "0"
   const showInfoSections = (s?.home_show_info_sections ?? "1") !== "0"
+
+  // The homepage share dialog also offers every supported currency, so the
+  // full-site share is not limited to the gold cards rendered below. Failure
+  // is silent: the dialog simply keeps the gold targets.
+  const { data: currencyData } = useQuery({
+    queryKey: ["currency", "home-share"],
+    queryFn: async (): Promise<HomeCurrencyRates | null> => {
+      try {
+        const response = await fetch("/api/currency", { cache: "no-store" })
+        if (!response.ok) return null
+        return (await response.json()) as HomeCurrencyRates
+      } catch {
+        return null
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  })
+
+  const currencyTargets = useMemo<ShareTarget[]>(() => {
+    const rates = currencyData?.rates
+    if (!rates) return []
+    return CURRENCIES.flatMap((currency) => {
+      const rate = rates[currency.code.toLowerCase()]
+      if (typeof rate !== "number" || !Number.isFinite(rate) || rate <= 0) return []
+      return [
+        {
+          id: `currency-${currency.code}`,
+          kind: "currency" as const,
+          label_ar: `${currency.name_ar} (${currency.code})`,
+          label_en: `${currency.name_en} (${currency.code})`,
+          href: `/currency/${currency.code}`,
+          value: {
+            sell: rate,
+            unit_ar: `1 دولار أمريكي = ${rate} ${currency.code}`,
+            unit_en: `1 USD = ${rate} ${currency.code}`,
+            suffix_ar: currency.code,
+            suffix_en: currency.code,
+            updatedAt: currencyData?.fetchedAt ?? null,
+            stale: currencyData?.source === "stale",
+          },
+        },
+      ]
+    })
+  }, [currencyData])
 
   const handleRefresh = async () => {
     const result = await refreshLivePrices()
@@ -108,6 +160,7 @@ export default function Home() {
               lastUpdate={data?.lastUpdate}
               stale={data?.stale}
               history={data?.priceHistory}
+              currencyTargets={currencyTargets}
             />
             <Button variant="outline" size="sm" onClick={() => handleRefresh()}>
               <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { requirePageEnabled } from "@/lib/page-guard";
+import { getServerTranslator } from "@/lib/server-language";
 import { allItemMeta } from "@/lib/item-reports";
 import { emptyItemReport, type PersistentItemReport } from "@/lib/persistent-report-core";
 import { listPersistentItemReports } from "@/lib/persistent-item-reports";
@@ -7,12 +8,19 @@ import ReportsContent from "./reports-content";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "تقارير أسعار الذهب والعملات | Gold & Currency Price Reports",
-  description:
-    "تقرير دائم لكل عيار وعملة برابط ثابت، يُحدَّث في مكانه عند تسجيل سعر جديد، مبني على القراءات الفعلية فقط.",
-  alternates: { canonical: "/news/reports" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { lang, t } = await getServerTranslator();
+  return {
+    title: t("seo.newsReports.title"),
+    description: t("seo.newsReports.description"),
+    alternates: { canonical: "/news/reports" },
+    openGraph: {
+      title: t("seo.newsReports.title"),
+      description: t("seo.newsReports.description"),
+      locale: lang === "ar" ? "ar_EG" : "en_US",
+    },
+  };
+}
 
 /**
  * Directory of the persistent per-item reports. One row per supported karat,

@@ -18,25 +18,29 @@ interface AdminSuggestion {
   created_at: string;
 }
 
-const FILTERS = [
-  { value: "", label: "الكل" },
-  { value: "new", label: "جديدة" },
-  { value: "reviewing", label: "قيد المراجعة" },
-  { value: "accepted", label: "مقبولة" },
-  { value: "rejected", label: "مرفوضة" },
-  { value: "archived", label: "مؤرشفة" },
-];
-
-const STATUS_LABELS: Record<string, string> = {
-  new: "جديدة",
-  reviewing: "قيد المراجعة",
-  accepted: "مقبولة",
-  rejected: "مرفوضة",
-  archived: "مؤرشفة",
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  new: "admin.suggestions.statusNew",
+  reviewing: "admin.suggestions.statusReviewing",
+  accepted: "admin.suggestions.statusAccepted",
+  rejected: "admin.suggestions.statusRejected",
+  archived: "admin.suggestions.statusArchived",
 };
+
+const STATUS_VALUES = ["new", "reviewing", "accepted", "rejected", "archived"] as const;
+
+const FILTERS = [
+  { value: "", labelKey: "admin.suggestions.filterAll" },
+  { value: "new", labelKey: "admin.suggestions.statusNew" },
+  { value: "reviewing", labelKey: "admin.suggestions.statusReviewing" },
+  { value: "accepted", labelKey: "admin.suggestions.statusAccepted" },
+  { value: "rejected", labelKey: "admin.suggestions.statusRejected" },
+  { value: "archived", labelKey: "admin.suggestions.statusArchived" },
+];
 
 export default function AdminSuggestionsPage() {
   const { lang, t } = useLanguage();
+  const statusLabel = (status: string) =>
+    STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status;
   const queryClient = useQueryClient();
   const [filter, setFilter] = useState("");
   const [notes, setNotes] = useState<Record<number, string>>({});
@@ -60,10 +64,10 @@ export default function AdminSuggestionsPage() {
     if (isError) {
       toast.error(
         (error as { message?: string } | undefined)?.message ??
-          (lang === "ar" ? "تعذر تحميل الاقتراحات" : "Could not load suggestions")
+          t("admin.suggestions.loadFailed")
       );
     }
-  }, [isError, error, lang]);
+  }, [isError, error, t]);
 
   const refresh = () => queryClient.invalidateQueries({ queryKey });
 
@@ -72,19 +76,18 @@ export default function AdminSuggestionsPage() {
       await api.patch("/admin/suggestions", { id, status });
     },
     onSuccess: async () => {
-      toast.success(lang === "ar" ? "تم التحديث" : "Updated");
+      toast.success(t("admin.suggestions.updated"));
       await refresh();
     },
-    onError: () => toast.error(lang === "ar" ? "تعذر التحديث" : "Update failed"),
+    onError: () => toast.error(t("admin.suggestions.updateFailed")),
   });
 
   const saveNoteMutation = useMutation({
     mutationFn: async ({ id, adminNote }: { id: number; adminNote: string }) => {
       await api.patch("/admin/suggestions", { id, admin_note: adminNote });
     },
-    onSuccess: () =>
-      toast.success(lang === "ar" ? "تم حفظ الملاحظة الداخلية" : "Internal note saved"),
-    onError: () => toast.error(lang === "ar" ? "تعذر الحفظ" : "Save failed"),
+    onSuccess: () => toast.success(t("admin.suggestions.noteSaved")),
+    onError: () => toast.error(t("admin.suggestions.saveFailed")),
   });
 
   const deleteMutation = useMutation({
@@ -92,10 +95,10 @@ export default function AdminSuggestionsPage() {
       await api.delete(`/admin/suggestions?id=${id}`);
     },
     onSuccess: async () => {
-      toast.success(lang === "ar" ? "تم الحذف" : "Deleted");
+      toast.success(t("admin.suggestions.deleted"));
       await refresh();
     },
-    onError: () => toast.error(lang === "ar" ? "تعذر الحذف" : "Delete failed"),
+    onError: () => toast.error(t("admin.suggestions.deleteFailed")),
   });
 
   // A single busy id keeps the per-row disabled state while any of the three
@@ -138,7 +141,7 @@ export default function AdminSuggestionsPage() {
                 : "bg-muted text-muted-foreground hover:text-foreground")
             }
           >
-            {f.label}
+            {t(f.labelKey)}
           </button>
         ))}
       </div>
@@ -152,7 +155,7 @@ export default function AdminSuggestionsPage() {
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <Lightbulb className="mb-3 size-8 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">
-              {lang === "ar" ? "لا توجد اقتراحات" : "No suggestions"}
+              {t("admin.suggestions.empty")}
             </p>
           </CardContent>
         </Card>
@@ -166,12 +169,12 @@ export default function AdminSuggestionsPage() {
                     {s.content}
                   </p>
                   <span className={"shrink-0 rounded-full px-2.5 py-0.5 text-xs font-medium " + statusColor(s.status)}>
-                    {STATUS_LABELS[s.status] ?? s.status}
+                    {statusLabel(s.status)}
                   </span>
                 </div>
 
                 <p className="text-xs text-muted-foreground">
-                  {lang === "ar" ? "من" : "By"} {s.author_name} · {new Date(s.created_at).toLocaleDateString("ar-EG")}
+                  {t("admin.suggestions.by")} {s.author_name} · {new Date(s.created_at).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-2">
@@ -181,11 +184,11 @@ export default function AdminSuggestionsPage() {
                     disabled={busy === s.id}
                     className="flex h-8 rounded-lg border border-input bg-transparent px-2 text-xs outline-none dark:bg-input/30"
                   >
-                    <option value="new">جديدة</option>
-                    <option value="reviewing">قيد المراجعة</option>
-                    <option value="accepted">مقبولة</option>
-                    <option value="rejected">مرفوضة</option>
-                    <option value="archived">مؤرشفة</option>
+                    {STATUS_VALUES.map((status) => (
+                      <option key={status} value={status}>
+                        {statusLabel(status)}
+                      </option>
+                    ))}
                   </select>
 
                   <Button
@@ -196,13 +199,13 @@ export default function AdminSuggestionsPage() {
                     onClick={() => deleteMutation.mutate(s.id)}
                   >
                     <Trash2 className="size-3.5" />
-                    {lang === "ar" ? "حذف" : "Delete"}
+                    {t("admin.community.delete")}
                   </Button>
                 </div>
 
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[11px] font-medium text-muted-foreground">
-                    {lang === "ar" ? "ملاحظة داخلية" : "Internal note"}
+                    {t("admin.suggestions.internalNote")}
                   </label>
                   <div className="flex gap-2">
                     <textarea
@@ -212,7 +215,7 @@ export default function AdminSuggestionsPage() {
                       className="flex w-full resize-none rounded-lg border border-input bg-transparent px-2.5 py-1.5 text-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:bg-input/30"
                     />
                     <Button variant="outline" size="sm" disabled={busy === s.id} onClick={() => saveNoteMutation.mutate({ id: s.id, adminNote: noteValue(s) })}>
-                      {lang === "ar" ? "حفظ" : "Save"}
+                      {t("admin.suggestions.save")}
                     </Button>
                   </div>
                 </div>

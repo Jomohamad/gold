@@ -1,10 +1,16 @@
 import type { Metadata } from "next";
 import AdvertisementsContent from "./advertisements-content";
+import { getServerTranslator } from "@/lib/server-language";
 
-export const metadata: Metadata = {
-  title: "الإعلانات",
-  description: "جميع الإعلانات والعروض المتاحة حالياً على موقع ذهب لأسعار الذهب في مصر.",
-};
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslator();
+  return {
+    title: t("seo.advertisements.title"),
+    description: t("seo.advertisements.description"),
+  };
+}
 
 export default function AdvertisementsPage() {
   return <AdvertisementsContent />;

@@ -1,8 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getSetting } from "@/lib/db";
+import { getSetting, getSettings } from "@/lib/db";
 import { authenticateToken } from "@/lib/admin-auth";
 import { ADMIN_COOKIE_NAME } from "@/lib/admin-cookie";
 import { resolveAdminPathAccess } from "@/lib/admin-permissions";
+import { isMaintenanceActive } from "@/lib/settings-utils";
 
 /**
  * Real 404 status for pages the owner switched off.
@@ -142,6 +143,304 @@ const ADMIN_UNAVAILABLE_HTML = `<!DOCTYPE html>
 </html>
 `;
 
+/*
+ * Maintenance mode
+ * ================
+ *
+ * The public maintenance screen used to be a React overlay inside SiteShell.
+ * That meant the server still streamed the full page first and only the client
+ * hid it, so a visitor could see prices in the HTML, disable JavaScript, read
+ * an API response, or receive a cached document while maintenance was active.
+ *
+ * The guard below runs in the proxy, before any route renders. It reads the
+ * maintenance setting from the database (no in-memory cache, so a change takes
+ * effect on the next request) and returns a complete localised 503 response.
+ *
+ * Exceptions are intentionally tiny: the admin panel, authentication/session
+ * endpoints, cron, health checks, avatars and static assets. Everything else -
+ * pages, RSC payloads, public APIs - is blocked before it can produce content.
+ *
+ * Fail-safe: if the database cannot be read, the proxy fails OPEN (lets the
+ * request through) and logs the error. Maintenance mode is an operational
+ * switch, not a security boundary; taking the whole site down because of a
+ * transient database failure would be worse than briefly showing normal
+ * content. The other enforcement layer (`requirePageEnabled`) makes the same
+ * choice. Once the database is readable again the guard applies immediately.
+ */
+
+const MAINTENANCE_SETTING_KEYS = [
+  "maintenance_mode",
+  "maintenance_message",
+  "maintenance_message_en",
+  "maintenance_duration_value",
+  "maintenance_duration_unit",
+  "maintenance_started_at",
+  "default_language",
+] as const;
+
+/** Paths that must keep working while the public site is in maintenance. */
+const MAINTENANCE_EXEMPT_PREFIXES = [
+  "/api/admin",
+  "/api/auth",
+  "/api/cron",
+  "/api/avatar",
+  "/api/health",
+] as const;
+
+const MAINTENANCE_EXEMPT_PATHS = new Set(["/login", "/register"]);
+
+function isMaintenanceExempt(pathname: string): boolean {
+  if (MAINTENANCE_EXEMPT_PATHS.has(pathname)) return true;
+  return MAINTENANCE_EXEMPT_PREFIXES.some(
+    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
+  );
+}
+
+function isApiRequest(pathname: string): boolean {
+  return pathname === "/api" || pathname.startsWith("/api/");
+}
+
+function escapeHtml(value: string): string {
+  return value.replace(/[&<>"']/g, (character) => {
+    switch (character) {
+      case "&":
+        return "&amp;";
+      case "<":
+        return "&lt;";
+      case ">":
+        return "&gt;";
+      case '"':
+        return "&quot;";
+      default:
+        return "&#39;";
+    }
+  });
+}
+
+type ResponseLanguage = "ar" | "en";
+
+/**
+ * Resolves the language before the response is built. Priority:
+ *   1. the `lang` cookie written by the language switcher,
+ *   2. `Accept-Language` from the browser,
+ *   3. the owner-configured `default_language` setting,
+ *   4. Arabic as the site's original language.
+ *
+ * This is deliberately server-side: the maintenance page does not hydrate, so
+ * waiting for localStorage or React would always show Arabic first.
+ */
+function resolveResponseLanguage(
+  request: NextRequest,
+  settings: Record<string, string>
+): ResponseLanguage {
+  const cookieLanguage = request.cookies.get("lang")?.value;
+  if (cookieLanguage === "ar" || cookieLanguage === "en") {
+    return cookieLanguage;
+  }
+
+  const acceptLanguage = request.headers.get("accept-language") ?? "";
+  for (const entry of acceptLanguage.split(",")) {
+    const tag = entry.split(";")[0]?.trim().toLowerCase() ?? "";
+    if (tag === "ar" || tag.startsWith("ar-")) return "ar";
+    if (tag === "en" || tag.startsWith("en-")) return "en";
+  }
+
+  const defaultLanguage = settings.default_language;
+  if (defaultLanguage === "en") return "en";
+  return "ar";
+}
+
+const MAINTENANCE_CSS = `
+${FONT_FACE_CSS}
+:root { color-scheme: light dark; --bg:#ffffff; --card:#ffffff; --fg:#1d1d1f; --muted:#707070; --line:#e5e5e7; --blue:#0071e3; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#000000; --card:#1c1c1e; --fg:#f5f5f7; --muted:#a1a1a6; --line:#2c2c2e; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+       background: var(--bg); color: var(--fg); padding: 24px;
+       font-family: "Arabic UI Display Black", system-ui, -apple-system, sans-serif; }
+main { width: 100%; max-width: 520px; text-align: center; }
+.brand { display: inline-block; margin-bottom: 22px; font-size: 13px; letter-spacing: .08em;
+         text-transform: uppercase; color: var(--muted); }
+.icon { width: 56px; height: 56px; margin: 0 auto 20px; border-radius: 18px;
+        display: flex; align-items: center; justify-content: center;
+        background: color-mix(in srgb, var(--blue) 12%, transparent); color: var(--blue); }
+h1 { font-size: clamp(24px, 5vw, 32px); line-height: 1.25; letter-spacing: -.02em; margin: 0 0 14px;
+     white-space: pre-line; }
+p { color: var(--muted); margin: 0 auto 26px; max-width: 420px; line-height: 1.75; font-size: 15px; }
+a { display: inline-flex; align-items: center; justify-content: center; min-height: 44px;
+    padding: 0 26px; border-radius: 9999px; background: var(--blue); color: #ffffff;
+    text-decoration: none; font-weight: 600; font-size: 15px; }
+`;
+
+function maintenanceHtml(
+  language: ResponseLanguage,
+  customMessage: string
+): string {
+  const isArabic = language === "ar";
+  const dir = isArabic ? "rtl" : "ltr";
+  const copy = isArabic
+    ? {
+        title: "الموقع قيد الصيانة",
+        message:
+          customMessage ||
+          "الموقع قيد الصيانة حالياً. يرجى المحاولة مرة أخرى لاحقاً.",
+        hint: "نعمل على تحديث الموقع لتحسين تجربتك. سنعود قريباً.",
+        retry: "إعادة المحاولة",
+        brand: "ذهب",
+      }
+    : {
+        title: "Site under maintenance",
+        message:
+          customMessage ||
+          "The site is currently under maintenance. Please try again shortly.",
+        hint: "We are updating the site to improve your experience. We will be back shortly.",
+        retry: "Try again",
+        brand: "eGoldLive",
+      };
+
+  return `<!DOCTYPE html>
+<html lang="${language}" dir="${dir}">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex, nofollow" />
+<title>${escapeHtml(copy.title)}</title>
+<style>${MAINTENANCE_CSS}</style>
+</head>
+<body>
+<main>
+  <span class="brand">${escapeHtml(copy.brand)}</span>
+  <div class="icon" aria-hidden="true">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.3 2.3-2.6-.6-.6-2.6 2.3-2.3Z"/></svg>
+  </div>
+  <h1>${escapeHtml(copy.message)}</h1>
+  <p>${escapeHtml(copy.hint)}</p>
+  <a href="/">${escapeHtml(copy.retry)}</a>
+</main>
+</body>
+</html>
+`;
+}
+
+function maintenanceHeaders(): Record<string, string> {
+  return {
+    "Content-Type": "text/html; charset=utf-8",
+    "Cache-Control":
+      "no-store, no-cache, max-age=0, must-revalidate, proxy-revalidate",
+    Pragma: "no-cache",
+    Expires: "0",
+    "Retry-After": "60",
+    "X-Robots-Tag": "noindex, nofollow",
+    Vary: "Cookie, Accept-Language",
+    "CDN-Cache-Control": "no-store",
+    "Surrogate-Control": "no-store",
+    "Vercel-CDN-Cache-Control": "no-store",
+  };
+}
+
+function maintenanceResponse(
+  request: NextRequest,
+  pathname: string,
+  settings: Record<string, string>
+): NextResponse {
+  const language = resolveResponseLanguage(request, settings);
+  const customMessage =
+    language === "ar"
+      ? (settings.maintenance_message ?? "")
+      : (settings.maintenance_message_en ?? "");
+  const message =
+    customMessage ||
+    (language === "ar"
+      ? "الموقع قيد الصيانة حالياً. يرجى المحاولة مرة أخرى لاحقاً."
+      : "The site is currently under maintenance. Please try again shortly.");
+
+  if (isApiRequest(pathname)) {
+    return new NextResponse(
+      JSON.stringify({
+        error: message,
+        maintenance: true,
+        language,
+      }),
+      {
+        status: 503,
+        headers: {
+          ...maintenanceHeaders(),
+          "Content-Type": "application/json; charset=utf-8",
+        },
+      }
+    );
+  }
+
+  return new NextResponse(maintenanceHtml(language, customMessage), {
+    status: 503,
+    headers: maintenanceHeaders(),
+  });
+}
+
+/**
+ * True only for a session that the server still resolves as the OWNER.
+ * A moderator cookie, an expired token, or a token whose account was removed
+ * never qualifies, even if a client-side role flag claims otherwise.
+ */
+async function isVerifiedOwner(request: NextRequest): Promise<boolean> {
+  const token = request.cookies.get(ADMIN_COOKIE_NAME)?.value || null;
+  if (!token) return false;
+
+  try {
+    const session = await authenticateToken(token);
+    return !(session instanceof NextResponse) && session.role === "owner";
+  } catch (error) {
+    console.error("[proxy] failed to verify owner for maintenance bypass:", error);
+    return false;
+  }
+}
+
+/**
+ * Returns a 503 response when maintenance is active and the request is not
+ * exempt, or null when the request may continue. Returns null on a database
+ * error (documented fail-open behaviour above).
+ */
+async function guardMaintenance(
+  request: NextRequest,
+  pathname: string
+): Promise<NextResponse | null> {
+  let mode: string | null;
+  try {
+    // One indexed lookup on the hot path. The remaining keys are only read when
+    // maintenance is actually on, so normal traffic pays for a single query.
+    mode = await getSetting("maintenance_mode");
+  } catch (error) {
+    console.error(
+      "[proxy] failed to read maintenance_mode; allowing the request",
+      error
+    );
+    return null;
+  }
+
+  if (mode !== "1") return null;
+
+  let settings: Record<string, string>;
+  try {
+    settings = await getSettings(MAINTENANCE_SETTING_KEYS);
+  } catch (error) {
+    console.error(
+      "[proxy] failed to read maintenance settings; allowing the request",
+      error
+    );
+    return null;
+  }
+
+  // A timed maintenance window ends by itself, even if the stored flag was not
+  // cleared yet, so a stale "1" cannot keep the site offline forever.
+  if (!isMaintenanceActive(settings)) return null;
+
+  if (await isVerifiedOwner(request)) return null;
+
+  return maintenanceResponse(request, pathname, settings);
+}
+
 /**
  * Server-side authorisation for every /admin page request.
  *
@@ -228,6 +527,13 @@ export async function proxy(request: NextRequest) {
     return guardAdminPage(request, pathname);
   }
 
+  // Authentication, cron, health and admin APIs must stay reachable while the
+  // public site is under maintenance; everything else goes through the guard.
+  if (!isMaintenanceExempt(pathname)) {
+    const maintenance = await guardMaintenance(request, pathname);
+    if (maintenance) return maintenance;
+  }
+
   // Match on the first segment so detail routes such as /news/12, /store/3,
   // /community/7 and /currency/usd follow their parent page's switch.
   const top = `/${pathname.split("/").filter(Boolean)[0] ?? ""}`;
@@ -274,28 +580,13 @@ export async function proxy(request: NextRequest) {
 }
 
 export const config = {
+  /**
+   * Run on every page, RSC and API request so maintenance cannot be skipped by
+   * a direct URL, a client-side navigation, an API call or an RSC payload.
+   * Static files and the font/image assets needed to render the maintenance
+   * screen itself are excluded - the proxy must never block its own CSS/font.
+   */
   matcher: [
-    "/admin",
-    "/admin/:path*",
-    "/charts",
-    "/compare",
-    "/currency",
-    "/currency/:path*",
-    "/search",
-    "/history",
-    "/faq",
-    "/calculators",
-    "/news",
-    "/news/:path*",
-    "/store",
-    "/store/:path*",
-    "/community",
-    "/community/:path*",
-"/suggestions",
-  "/analytics",
-  "/about",
-    "/contact",
-    "/privacy",
-    "/terms",
+    "/((?!_next/static|_next/image|_next/data|favicon.ico|site.webmanifest|robots.txt|sitemap.xml|fonts/|icons/|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|mjs|map|txt|xml|woff|woff2|ttf|otf)$).*)",
   ],
 };

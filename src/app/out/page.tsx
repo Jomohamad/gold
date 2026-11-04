@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ExternalLink, Home } from "lucide-react";
 import { sanitizeUrl } from "@/lib/news-content";
+import { getServerTranslator } from "@/lib/server-language";
 import { BackButton } from "./back-button";
 
 type Props = {
@@ -10,6 +11,7 @@ type Props = {
 export default async function OutInterstitialPage({ searchParams }: Props) {
   const { url } = await searchParams;
   const safe = typeof url === "string" ? sanitizeUrl(url) : null;
+  const { t } = await getServerTranslator();
 
   return (
     <div className="mx-auto flex max-w-lg flex-col items-center justify-center px-4 py-16 text-center sm:py-24">
@@ -20,14 +22,13 @@ export default async function OutInterstitialPage({ searchParams }: Props) {
 
         {safe ? (
           <>
-            <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">مغادرة الموقع</h1>
+            <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("out.title")}</h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              أنت على وشك الانتقال إلى موقع خارجي ليس تحت إدارتنا. الموقع لا يتحمل
-              مسؤولية محتواه أو سياسة الخصوصية الخاصة به.
+              {t("out.description")}
             </p>
 
             <div className="mt-5 rounded-xl border border-border bg-muted/40 px-4 py-3">
-              <p className="text-xs text-muted-foreground">الوجهة</p>
+              <p className="text-xs text-muted-foreground">{t("out.destination")}</p>
               <p className="mt-1 break-all text-sm font-medium text-foreground">
                 {new URL(safe).host}
               </p>
@@ -41,23 +42,23 @@ export default async function OutInterstitialPage({ searchParams }: Props) {
                 className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]"
               >
                 <ExternalLink className="size-4" />
-                متابعة إلى الموقع
+                {t("out.continue")}
               </a>
               <BackButton fallbackHref="/" />
             </div>
           </>
         ) : (
           <>
-            <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">رابط غير صالح</h1>
+            <h1 className="text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("out.invalidTitle")}</h1>
             <p className="mt-2 text-sm text-muted-foreground">
-              الرابط الذي حاولت فتحه غير صالح أو غير مسموح به.
+              {t("out.invalidDescription")}
             </p>
             <Link
               href="/"
               className="mt-6 inline-flex items-center justify-center gap-2 rounded-full bg-[var(--apple-pricing-blue)] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]"
             >
               <Home className="size-4" />
-              العودة إلى الرئيسية
+              {t("out.backHome")}
             </Link>
           </>
         )}

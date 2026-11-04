@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getDb, ensureInitialized } from "@/lib/db";
 import { requirePageEnabled } from "@/lib/page-guard";
+import { getServerTranslator } from "@/lib/server-language";
 import { excerptFromContent, sanitizeUrl } from "@/lib/news-content";
 import { parseTimestamp, type DailyReportData } from "@/lib/daily-report-core";
 import NewsArticleClient from "./news-article-client";
@@ -94,29 +95,34 @@ function isoDate(value: string | null): string | undefined {
   return time === null ? undefined : new Date(time).toISOString();
 }
 
-function articleTitle(article: ArticleRow): string {
-  return article.title_ar || article.title_en;
+function articleTitle(article: ArticleRow, lang: "ar" | "en" = "ar"): string {
+  return lang === "ar"
+    ? article.title_ar || article.title_en
+    : article.title_en || article.title_ar;
 }
 
-function articleDescription(article: ArticleRow): string {
-  return (
-    article.summary_ar ||
-    article.summary_en ||
-    excerptFromContent(article.content_ar || article.content_en, 180)
-  );
+function articleDescription(article: ArticleRow, lang: "ar" | "en" = "ar"): string {
+  return lang === "ar"
+    ? article.summary_ar ||
+        article.summary_en ||
+        excerptFromContent(article.content_ar || article.content_en, 180)
+    : article.summary_en ||
+        article.summary_ar ||
+        excerptFromContent(article.content_en || article.content_ar, 180);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
+  const { lang, t } = await getServerTranslator();
   const numericId = parseId(id);
-  if (numericId === null) return { title: "Article not found" };
+  if (numericId === null) return { title: t("seo.article.notFound") };
 
   const article = await loadArticle(numericId);
-  if (!article) return { title: "Article not found" };
+  if (!article) return { title: t("seo.article.notFound") };
 
   const canonical = `/news/${article.id}`;
-  const title = articleTitle(article);
-  const description = articleDescription(article);
+  const title = articleTitle(article, lang);
+  const description = articleDescription(article, lang);
   const image = sanitizeUrl(article.image_url ?? "", true);
   const published = isoDate(article.published_at);
   const modified = isoDate(article.updated_at) ?? published;
@@ -131,8 +137,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       title,
       description,
       url: `${SITE_URL}${canonical}`,
-      siteName: "ذهب",
-      locale: "ar_EG",
+      siteName: lang === "ar" ? "ذهب" : "Dhahab",
+      locale: lang === "ar" ? "ar_EG" : "en_US",
       publishedTime: published,
       modifiedTime: modified,
       images: image
@@ -158,9 +164,10 @@ export default async function NewsArticlePage({ params }: Props) {
   if (!article) notFound();
 
   const report = await loadReport(article.id);
+  const { lang, t } = await getServerTranslator();
 
-  const title = articleTitle(article);
-  const description = articleDescription(article);
+  const title = articleTitle(article, lang);
+  const description = articleDescription(article, lang);
   const image = sanitizeUrl(article.image_url ?? "", true);
   const published = isoDate(article.published_at);
   const modified = isoDate(article.updated_at) ?? published;
@@ -181,7 +188,7 @@ export default async function NewsArticlePage({ params }: Props) {
         },
         datePublished: published,
         dateModified: modified,
-        inLanguage: "ar-EG",
+        inLanguage: lang === "ar" ? "ar-EG" : "en-US",
         isAccessibleForFree: true,
         ...(image ? { image: [image] } : {}),
         author: { "@id": `${SITE_URL}/#organization` },
@@ -193,13 +200,13 @@ export default async function NewsArticlePage({ params }: Props) {
           {
             "@type": "ListItem",
             position: 1,
-            name: "الرئيسية",
+            name: t("nav.home"),
             item: SITE_URL,
           },
           {
             "@type": "ListItem",
             position: 2,
-            name: "الأخبار",
+            name: t("nav.news"),
             item: `${SITE_URL}/news`,
           },
           {

@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Card } from "@/components/ui/card";
 import { useAdminSettings } from "@/hooks/use-gold";
 import { useLanguage } from "@/contexts/language-context";
+import { useAdminAccess } from "../access-context";
 import toast from "react-hot-toast";
 
 function Section({
@@ -133,6 +134,7 @@ function Select({
 
 export default function SettingsPage() {
   const { data: settings, isLoading, updateSettings } = useAdminSettings();
+  const { isOwner } = useAdminAccess();
   const [form, setForm] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState(false);
   const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
@@ -291,6 +293,7 @@ export default function SettingsPage() {
             </Field>
           </Section>
 
+          {isOwner && (
           <Section
             id="maintenance"
             icon={Wrench}
@@ -324,10 +327,22 @@ export default function SettingsPage() {
             </Field>
             {(form.maintenance_mode ?? "0") === "1" && (
               <>
-                <Field label={t("admin.settings.maintenanceMessage")}>
+                <Field
+                  label={t("admin.settings.maintenanceMessage")}
+                  hint={t("admin.settings.maintenanceMessageHint")}
+                >
                   <Input
+                    dir="rtl"
                     value={form.maintenance_message ?? ""}
                     onChange={(e) => setField("maintenance_message", e.target.value)}
+                    className="h-9"
+                  />
+                </Field>
+                <Field label={t("admin.settings.maintenanceMessageEn")}>
+                  <Input
+                    dir="ltr"
+                    value={form.maintenance_message_en ?? ""}
+                    onChange={(e) => setField("maintenance_message_en", e.target.value)}
                     className="h-9"
                   />
                 </Field>
@@ -355,6 +370,7 @@ export default function SettingsPage() {
               </>
             )}
           </Section>
+          )}
 
           <Section
             id="announcements"

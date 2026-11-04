@@ -83,6 +83,12 @@ interface SharePriceImageProps {
   history?: HistoryRow[];
   /** Preselected context, e.g. the karat or currency currently being viewed. */
   current?: ShareTarget;
+  /**
+   * Homepage-only extras. The homepage does not render exchange rates, but the
+   * full-site share overview still offers them so a visitor can share any
+   * supported currency from the same dialog.
+   */
+  currencyTargets?: ShareTarget[];
 }
 
 /** Arabic-Indic digits for Arabic, Latin digits otherwise. */
@@ -234,6 +240,7 @@ export function SharePriceImage({
   stale,
   history,
   current,
+  currencyTargets,
 }: SharePriceImageProps) {
   const { lang, t } = useLanguage();
   const isAr = lang === "ar";
@@ -250,9 +257,14 @@ export function SharePriceImage({
   const mounted = useHydrated();
 
   const targets = useMemo<ShareTarget[]>(() => {
-    const list: ShareTarget[] = [];
-    if (current) list.push(current);
+    // A detail page (karat, coin, currency, report, product or generic page)
+    // passes `current`. In that context the share dialog must expose only that
+    // item: sharing must never fall back to the homepage overview or to
+    // unrelated karats/currencies. The homepage deliberately omits `current`
+    // and keeps the full overview plus every supported item.
+    if (current) return [current];
 
+    const list: ShareTarget[] = [];
     if (prices.length > 0) {
       list.push({
         id: "overview",
@@ -260,12 +272,11 @@ export function SharePriceImage({
         label_ar: "الرئيسية — نظرة عامة على الأسعار",
         label_en: "Homepage — price overview",
         href: "/",
-        prices: prices.slice(0, 8),
+        prices,
       });
 
-      for (const price of prices.slice(0, 8)) {
+      for (const price of prices) {
         const href = `/item/${price.karat}`;
-        if (current?.href === href) continue;
         const isCoin = price.unit === "coin";
         list.push({
           id: `price-${price.karat}`,
@@ -286,8 +297,12 @@ export function SharePriceImage({
       }
     }
 
+    if (currencyTargets?.length) {
+      list.push(...currencyTargets);
+    }
+
     return list;
-  }, [prices, history, current, lastUpdate, stale]);
+  }, [prices, history, current, lastUpdate, stale, currencyTargets]);
 
   const selected = targets.find((target) => target.id === selectedId) ?? targets[0];
 

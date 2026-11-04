@@ -32,23 +32,27 @@ interface Report {
   created_at: string;
 }
 
-const STATUS_LABELS: Record<string, string> = {
-  pending: "قيد المراجعة",
-  approved: "منشور",
-  hidden: "مخفي",
-  deleted: "محذوف",
+const STATUS_LABEL_KEYS: Record<string, string> = {
+  pending: "admin.community.statusPending",
+  approved: "admin.community.statusApproved",
+  hidden: "admin.community.statusHidden",
+  deleted: "admin.community.statusDeleted",
 };
 
+const STATUS_VALUES = ["pending", "approved", "hidden", "deleted"] as const;
+
 const FILTERS = [
-  { value: "", label: "الكل" },
-  { value: "pending", label: "قيد المراجعة" },
-  { value: "approved", label: "منشور" },
-  { value: "hidden", label: "مخفي" },
-  { value: "deleted", label: "محذوف" },
+  { value: "", labelKey: "admin.community.filterAll" },
+  { value: "pending", labelKey: "admin.community.statusPending" },
+  { value: "approved", labelKey: "admin.community.statusApproved" },
+  { value: "hidden", labelKey: "admin.community.statusHidden" },
+  { value: "deleted", labelKey: "admin.community.statusDeleted" },
 ];
 
 export default function AdminCommunityPage() {
   const { lang, t } = useLanguage();
+  const statusLabel = (status: string) =>
+    STATUS_LABEL_KEYS[status] ? t(STATUS_LABEL_KEYS[status]) : status;
   const [filter, setFilter] = useState("");
   const [reports, setReports] = useState<Record<number, Report[]>>({});
   const [expandedReports, setExpandedReports] = useState<Record<number, boolean>>({});
@@ -76,7 +80,7 @@ export default function AdminCommunityPage() {
         const { data: res } = await api.get("/admin/community/reports", { params: { post_id: postId } });
         setReports((r) => ({ ...r, [postId]: res.reports as Report[] }));
       } catch {
-        toast.error(lang === "ar" ? "تعذر تحميل البلاغات" : "Could not load reports");
+        toast.error(t("admin.community.reportsLoadFailed"));
       }
     }
   };
@@ -86,10 +90,10 @@ export default function AdminCommunityPage() {
       await api.patch("/admin/community", { id, status });
     },
     onSuccess: async () => {
-      toast.success(lang === "ar" ? "تم تحديث المشاركة" : "Post updated");
+      toast.success(t("admin.community.postUpdated"));
       await refresh();
     },
-    onError: () => toast.error(lang === "ar" ? "تعذر التحديث" : "Update failed"),
+    onError: () => toast.error(t("admin.community.updateFailed")),
   });
 
   const deleteMutation = useMutation({
@@ -97,10 +101,10 @@ export default function AdminCommunityPage() {
       await api.delete(`/admin/community?id=${id}`);
     },
     onSuccess: async () => {
-      toast.success(lang === "ar" ? "تم الحذف" : "Deleted");
+      toast.success(t("admin.community.deleted"));
       await refresh();
     },
-    onError: () => toast.error(lang === "ar" ? "تعذر الحذف" : "Delete failed"),
+    onError: () => toast.error(t("admin.community.deleteFailed")),
   });
 
   const busyMutation = statusMutation.isPending ? statusMutation : deleteMutation.isPending ? deleteMutation : null;
@@ -138,7 +142,7 @@ export default function AdminCommunityPage() {
                 : "bg-muted text-muted-foreground hover:text-foreground")
             }
           >
-            {f.label}
+            {t(f.labelKey)}
           </button>
         ))}
       </div>
@@ -152,7 +156,7 @@ export default function AdminCommunityPage() {
           <CardContent className="flex flex-col items-center justify-center py-16 text-center">
             <MessagesSquare className="mb-3 size-8 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">
-              {lang === "ar" ? "لا توجد مشاركات بهذه الحالة" : "No posts in this state"}
+              {t("admin.community.noPosts")}
             </p>
           </CardContent>
         </Card>
@@ -165,33 +169,33 @@ export default function AdminCommunityPage() {
                   <div className="min-w-0">
                     <h2 className="break-words font-semibold text-foreground">{post.title}</h2>
                     <p className="mt-0.5 text-xs text-muted-foreground">
-                      {post.author_name} · {new Date(post.created_at).toLocaleDateString("ar-EG")}
+                      {post.author_name} · {new Date(post.created_at).toLocaleDateString(lang === "ar" ? "ar-EG" : "en-US")}
                     </p>
                   </div>
                   <span className={"rounded-full px-2.5 py-0.5 text-xs font-medium " + statusColor(post.status)}>
-                    {STATUS_LABELS[post.status] ?? post.status}
+                    {statusLabel(post.status)}
                   </span>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1" title={lang === "ar" ? "مشاهدات" : "Views"}>
+                  <span className="inline-flex items-center gap-1" title={t("admin.community.views")}>
                     <BarChart3 className="size-3.5" />
                     {post.views ?? 0}
                   </span>
-                  <span className="inline-flex items-center gap-1" title={lang === "ar" ? "إعجابات" : "Likes"}>
+                  <span className="inline-flex items-center gap-1" title={t("admin.community.likes")}>
                     <Heart className="size-3.5" />
                     {post.likes ?? 0}
                   </span>
                   <span
                     className="inline-flex items-center gap-1"
-                    title={lang === "ar" ? "تعليقات" : "Comments"}
+                    title={t("admin.community.comments")}
                   >
                     <MessageSquare className="size-3.5" />
                     {post.comments ?? 0}
                   </span>
                   <span
                     className="inline-flex items-center gap-1"
-                    title={lang === "ar" ? "ردود" : "Replies"}
+                    title={t("admin.community.replies")}
                   >
                     <Reply className="size-3.5" />
                     {post.replies ?? 0}
@@ -205,10 +209,11 @@ export default function AdminCommunityPage() {
                     disabled={busy === post.id}
                     className="flex h-8 rounded-lg border border-input bg-transparent px-2 text-xs outline-none dark:bg-input/30"
                   >
-                    <option value="pending">قيد المراجعة</option>
-                    <option value="approved">منشور</option>
-                    <option value="hidden">مخفي</option>
-                    <option value="deleted">محذوف</option>
+                    {STATUS_VALUES.map((status) => (
+                      <option key={status} value={status}>
+                        {statusLabel(status)}
+                      </option>
+                    ))}
                   </select>
 
                   {post.status !== "approved" && (
@@ -220,7 +225,7 @@ export default function AdminCommunityPage() {
                       onClick={() => statusMutation.mutate({ id: post.id, status: "approved" })}
                     >
                       <CheckCircle2 className="size-3.5 text-green-500" />
-                      {lang === "ar" ? "موافقة" : "Approve"}
+                      {t("admin.community.approve")}
                     </Button>
                   )}
 
@@ -233,7 +238,7 @@ export default function AdminCommunityPage() {
                       onClick={() => statusMutation.mutate({ id: post.id, status: "hidden" })}
                     >
                       <EyeOff className="size-3.5" />
-                      {lang === "ar" ? "إخفاء" : "Hide"}
+                      {t("admin.community.hide")}
                     </Button>
                   )}
 
@@ -246,7 +251,7 @@ export default function AdminCommunityPage() {
                       onClick={() => statusMutation.mutate({ id: post.id, status: "approved" })}
                     >
                       <Eye className="size-3.5" />
-                      {lang === "ar" ? "إظهار" : "Show"}
+                      {t("admin.community.show")}
                     </Button>
                   )}
 
@@ -257,7 +262,7 @@ export default function AdminCommunityPage() {
                     onClick={() => loadReports(post.id)}
                   >
                     <Flag className="size-3.5 text-red-400" />
-                    {lang === "ar" ? "بلاغات" : "Reports"} ({post.report_count})
+                    {t("admin.community.reports")} ({post.report_count})
                   </Button>
 
                   <Button
@@ -268,7 +273,7 @@ export default function AdminCommunityPage() {
                     onClick={() => {
                   if (
                     !window.confirm(
-                      lang === "ar" ? "حذف المشاركة نهائياً؟" : "Delete this post permanently?"
+                      t("admin.community.deleteConfirm")
                     )
                   ) {
                     return;
@@ -277,7 +282,7 @@ export default function AdminCommunityPage() {
                 }}
                   >
                     <Trash2 className="size-3.5" />
-                    {lang === "ar" ? "حذف" : "Delete"}
+                    {t("admin.community.delete")}
                   </Button>
                 </div>
 
@@ -289,7 +294,9 @@ export default function AdminCommunityPage() {
                           <li key={r.id} className="flex items-center justify-between gap-2">
                             <span className="text-foreground/90">
                               {r.reason}
-                              {r.author_name ? ` (بواسطة ${r.author_name})` : ""}
+                              {r.author_name
+                                ? ` (${t("admin.community.reportedBy").replace("{name}", r.author_name)})`
+                                : ""}
                             </span>
                             <button
                               onClick={async () => {
@@ -298,14 +305,14 @@ export default function AdminCommunityPage() {
                               }}
                               className="text-muted-foreground transition-colors hover:text-destructive"
                             >
-                              {lang === "ar" ? "حذف البلاغ" : "Remove report"}
+                              {t("admin.community.removeReport")}
                             </button>
                           </li>
                         ))}
                       </ul>
                     ) : (
                       <p className="text-xs text-muted-foreground">
-                        {lang === "ar" ? "لا توجد بلاغات" : "No reports"}
+                        {t("admin.community.noReports")}
                       </p>
                     )}
                   </div>

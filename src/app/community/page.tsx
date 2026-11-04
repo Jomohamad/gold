@@ -1,14 +1,19 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { MessagesSquare, PenSquare, Clock, Heart, MessageSquare, Eye } from "lucide-react";
 import { getCommunityPosts } from "@/lib/community-data";
 import { requirePageEnabled } from "@/lib/page-guard";
+import { getServerTranslator } from "@/lib/server-language";
 
 export const dynamic = "force-dynamic";
 
-export const metadata = {
-  title: "منتدى المجتمع - أسعار الذهب",
-  description: "انضم إلى مناقشات مجتمع أسعار الذهب في مصر وشارك آراءك وتجاربك.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { t } = await getServerTranslator();
+  return {
+    title: t("community.title"),
+    description: t("community.metaDescription"),
+  };
+}
 
 function formatDate(value: string, lang: string): string {
   const d = new Date(value);
@@ -23,7 +28,13 @@ function formatDate(value: string, lang: string): string {
 export default async function CommunityPage() {
   await requirePageEnabled("community");
 
+  const { lang, t } = await getServerTranslator();
   const { posts, total } = await getCommunityPosts(1, 20);
+  const format = (key: string, values: Record<string, string | number>) =>
+    Object.entries(values).reduce(
+      (text, [name, value]) => text.replace(`{${name}}`, String(value)),
+      t(key)
+    );
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-10 sm:px-6 lg:px-8">
@@ -33,9 +44,9 @@ export default async function CommunityPage() {
             <MessagesSquare className="size-5 text-[var(--apple-blue)]" />
           </div>
           <div>
-            <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">منتدى المجتمع</h1>
+            <h1 className="text-[28px] leading-[1.1] font-semibold tracking-[-0.02em] text-foreground">{t("community.title")}</h1>
             <p className="text-sm text-muted-foreground">
-              مناقشات حول أسعار الذهب والشراء والبيع والادخار
+              {t("community.subtitle")}
             </p>
           </div>
         </div>
@@ -44,7 +55,7 @@ export default async function CommunityPage() {
           className="inline-flex items-center justify-center gap-2 rounded-full bg-[var(--apple-pricing-blue)] px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]"
         >
           <PenSquare className="size-4" />
-          مشاركة جديدة
+          {t("community.newPost")}
         </Link>
       </div>
 
@@ -52,9 +63,9 @@ export default async function CommunityPage() {
         {posts.length === 0 ? (
           <div className="flex flex-col items-center justify-center rounded-2xl border border-border bg-card py-20 text-center">
             <MessagesSquare className="mb-3 size-10 text-muted-foreground/40" />
-            <p className="text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">لا توجد مشاركات بعد</p>
+            <p className="text-[17px] leading-snug font-semibold tracking-[-0.02em] text-foreground">{t("community.emptyTitle")}</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              كن أول من يبدأ نقاشاً في مجتمع الذهب!
+              {t("community.emptyDescription")}
             </p>
           </div>
         ) : (
@@ -70,9 +81,9 @@ export default async function CommunityPage() {
               <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
                 <span className="inline-flex items-center gap-1">
                   <Clock className="size-3" />
-                  {formatDate(post.created_at, "ar")}
+                  {formatDate(post.created_at, lang)}
                 </span>
-                <span>بواسطة {post.author_name}</span>
+                <span>{t("community.by").replace("{name}", post.author_name)}</span>
                 <span className="inline-flex items-center gap-1">
                   <Eye className="size-3" />
                   {post.views}
@@ -94,7 +105,7 @@ export default async function CommunityPage() {
 
       {total > posts.length && (
         <div className="mt-6 text-center text-xs text-muted-foreground">
-          هناك {total - posts.length} مشاركات أخرى
+          {format("community.morePosts", { count: total - posts.length })}
         </div>
       )}
     </div>

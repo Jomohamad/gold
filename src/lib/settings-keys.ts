@@ -72,13 +72,25 @@ export function isWritableSettingKey(key: string): boolean {
 }
 
 /**
- * Security controls that only the OWNER may change, even when a moderator holds
- * the general `settings` permission. These decide who must pass two-factor
- * authentication, so a moderator must never be able to weaken them.
+ * Controls that only the OWNER may change, even when a moderator holds the
+ * general `settings` permission.
+ *
+ *  - `mfa_required_*` decide who must pass two-factor authentication, so a
+ *    moderator must never be able to weaken them.
+ *  - `maintenance_*` take the public site offline (or bring it back). The proxy
+ *    grants the maintenance bypass to the OWNER only, so nobody else may turn
+ *    maintenance on, change its wording, or end it.
  */
 export const OWNER_ONLY_SETTING_KEYS: readonly string[] = [
   "mfa_required_for_owner",
   "mfa_required_for_moderators",
+  "maintenance_mode",
+  "maintenance_message",
+  "maintenance_message_en",
+  "maintenance_duration_value",
+  "maintenance_duration_unit",
+  "maintenance_started_at",
+  "maintenance_countdown_direction",
 ];
 
 const OWNER_ONLY_SETTING_KEY_SET = new Set(OWNER_ONLY_SETTING_KEYS);

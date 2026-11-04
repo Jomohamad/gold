@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { getDb, ensureInitialized } from "@/lib/db";
+import { getServerTranslator } from "@/lib/server-language";
 import type { GoldPrice } from "@/types";
 import ItemDetailClient from "./item-detail-client";
 
@@ -39,13 +40,26 @@ async function getItem(slug: string): Promise<GoldPrice | null> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { karat: slug } = await params;
   const item = await getItem(slug);
+  const { lang, t } = await getServerTranslator();
   if (!item) {
-    return { title: "العنصر غير موجود" };
+    return { title: t("seo.item.notFound") };
   }
-  const name = item.name_ar || item.name_en || item.karat;
+  const name =
+    (lang === "ar" ? item.name_ar || item.name_en : item.name_en || item.name_ar) ||
+    item.karat;
+  const locale = lang === "ar" ? "ar-EG" : "en-US";
+  const description = t("seo.item.description")
+    .replace("{name}", name)
+    .replace("{sell}", item.sell_price.toLocaleString(locale))
+    .replace("{buy}", item.buy_price.toLocaleString(locale));
   return {
-    title: `سعر ${name} اليوم`,
-    description: `سعر شراء وبيع ${name} الحالي: ${item.sell_price.toLocaleString("ar-EG")} ج.م للبيع و${item.buy_price.toLocaleString("ar-EG")} ج.م للشراء، مع تاريخ السعر المسجل وتنبيهات الأسعار.`,
+    title: `${t("seo.item.titlePrefix")} ${name} ${t("seo.item.titleSuffix")}`,
+    description,
+    openGraph: {
+      title: `${t("seo.item.titlePrefix")} ${name} ${t("seo.item.titleSuffix")}`,
+      description,
+      locale: lang === "ar" ? "ar_EG" : "en_US",
+    },
   };
 }
 

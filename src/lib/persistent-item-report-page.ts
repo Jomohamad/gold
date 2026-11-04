@@ -8,6 +8,8 @@ import {
   type PersistentItemReport,
 } from "@/lib/persistent-report-core";
 import { loadPersistentItemReport } from "@/lib/persistent-item-reports";
+import { getServerTranslator } from "@/lib/server-language";
+import { getTranslation } from "@/lib/translations";
 
 const SITE_URL = "https://egoldlive.com";
 export const REPORT_TIMEZONE = "Africa/Cairo";
@@ -27,15 +29,21 @@ function isoDate(value: string | null): string | null {
   return time === null ? null : new Date(time).toISOString();
 }
 
-function changePhrase(report: PersistentItemReport): string {
+function changePhrase(
+  report: PersistentItemReport,
+  t: (key: string) => string = (key) => getTranslation(key, "ar")
+): string {
   const { absolute, percent, direction } = report.change;
   if (absolute === null || direction === null) {
-    return "لا يوجد رصد سابق كافٍ لحساب التغير.";
+    return t("seo.report.changeUnavailable");
   }
-  if (direction === "unchanged") return "دون تغيير عن الرصد السابق.";
+  if (direction === "unchanged") return t("seo.report.unchanged");
   const sign = absolute > 0 ? "+" : "";
   const pct = percent === null ? "" : ` (${percent > 0 ? "+" : ""}${num(percent, 2)}%)`;
-  return `بتغير ${sign}${num(absolute, 4)} ج.م${pct} عن الرصد السابق.`;
+  return t("seo.report.changed")
+    .replace("{sign}", sign)
+    .replace("{amount}", num(absolute, 4))
+    .replace("{pct}", pct);
 }
 
 /**
@@ -65,30 +73,40 @@ export async function buildPersistentItemReportMetadata(
   kind: ItemReportKind,
   key: string
 ): Promise<Metadata> {
+  const { lang, t } = await getServerTranslator();
   const meta = findItemMeta(kind, key);
   if (!meta) {
-    return { title: "التقرير غير موجود", robots: { index: false, follow: false } };
+    return { title: t("seo.report.notFound"), robots: { index: false, follow: false } };
   }
 
   const report = (await loadPersistentItemReport(kind, meta.key)) ?? emptyItemReport(meta);
   const canonical = persistentItemReportPath(meta.kind, meta.key);
-  const name = meta.name_ar;
+  const name = lang === "ar" ? meta.name_ar : meta.name_en;
   const nameEn = meta.name_en;
   const shortName = meta.kind === "currency" ? `${name} (${meta.key})` : name;
-  const title = `تقرير سعر ${shortName} — تحديث تلقائي | ${nameEn} Price Report`;
+  const title = t("seo.report.persistentTitle")
+    .replace("{name}", shortName)
+    .replace("{nameEn}", nameEn);
+
+  const unitKey =
+    meta.unit_ar === "قطعة"
+      ? "seo.report.unitCoin"
+      : meta.unit_ar === "وحدة"
+        ? "seo.report.unitUnit"
+        : "seo.report.unitGram";
 
   let description: string;
   if (report.status === "complete" && report.current_value !== null) {
-    const unit = meta.unit_ar === "قطعة" ? "للقطعة" : meta.unit_ar === "وحدة" ? "للوحدة" : "للجرام";
-    description =
-      `آخر سعر مسجّل لـ${shortName} هو ${num(report.current_value, 4)} ج.م ${unit} ` +
-      `${changePhrase(report)} ` +
-      `أعلى ${num(report.range?.high, 4)} وأدنى ${num(report.range?.low, 4)} ` +
-      `من ${num(report.range?.samples, 0)} قراءة فعلية.`;
+    description = t("seo.report.complete")
+      .replace("{name}", shortName)
+      .replace("{value}", num(report.current_value, 4))
+      .replace("{unit}", t(unitKey))
+      .replace("{change}", changePhrase(report, t))
+      .replace("{high}", num(report.range?.high, 4))
+      .replace("{low}", num(report.range?.low, 4))
+      .replace("{samples}", num(report.range?.samples, 0));
   } else {
-    description =
-      `لا توجد حاليًا قراءة مخزنة لـ${shortName}. تعرض هذه الصفحة حالة البيانات ` +
-      `الحقيقية بدلًا من تقدير سعر، وتُحدَّث تلقائيًا عند تسجيل أول سعر صالح.`;
+    description = t("seo.report.unavailable").replace("{name}", shortName);
   }
 
   return {
@@ -104,8 +122,8 @@ export async function buildPersistentItemReportMetadata(
       title,
       description,
       url: `${SITE_URL}${canonical}`,
-      siteName: "ذهب",
-      locale: "ar_EG",
+      siteName: lang === "ar" ? "ذهب" : "Dhahab",
+      locale: lang === "ar" ? "ar_EG" : "en_US",
     },
     twitter: {
       card: "summary",

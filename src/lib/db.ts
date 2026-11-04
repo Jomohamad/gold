@@ -1060,6 +1060,32 @@ export async function getSetting(key: string): Promise<string | null> {
   return row ? (row.value as string) : null;
 }
 
+/**
+ * Reads several settings in a single query.
+ *
+ * The maintenance guard in `proxy.ts` needs six keys before it can decide
+ * whether a request may proceed. Reading them one by one would mean six
+ * round-trips on the hottest path of the site; this keeps it to one. Keys that
+ * are absent from the table are simply omitted from the result.
+ */
+export async function getSettings(
+  keys: readonly string[]
+): Promise<Record<string, string>> {
+  if (keys.length === 0) return {};
+  const db = getDb();
+  await ensureInitialized();
+  const placeholders = keys.map(() => "?").join(", ");
+  const result = await db.execute(
+    `SELECT key, value FROM settings WHERE key IN (${placeholders})`,
+    [...keys]
+  );
+  const values: Record<string, string> = {};
+  result.rows.forEach((row: AnyRecord) => {
+    values[row.key as string] = row.value as string;
+  });
+  return values;
+}
+
 export async function setSetting(key: string, value: string): Promise<void> {
   const db = getDb();
   await ensureInitialized();
@@ -1314,14 +1340,15 @@ export function normalizeBlockFields(body: Record<string, unknown>): {
 }
 
 export const DEFAULT_SETTINGS: Record<string, string> = {
-  site_title: "Ø°Ù‡Ø¨ - Ø£Ø³Ø¹Ø§Ø± Ø§Ù„Ø°Ù‡Ø¨ ÙÙŠ Ù…ØµØ±",
-  site_description: "Ø£Ø³Ø¹Ø§Ø± Ø§Ù„Ø°Ù‡Ø¨ Ø§Ù„Ù…Ø­Ø¯Ø«Ø© Ù„Ø­Ø¸Ø© Ø¨Ù„Ø­Ø¸Ø© ÙÙŠ Ø§Ù„Ø³ÙˆÙ‚ Ø§Ù„Ù…ØµØ±ÙŠØŒ Ø¨Ø¬Ù…ÙŠØ¹ Ø§Ù„Ø¹ÙŠØ§Ø±Ø§Øª ÙˆØ§Ù„Ø¬Ù†ÙŠÙ‡ Ø§Ù„Ø°Ù‡Ø¨ ÙˆØ§Ù„Ø£ÙˆÙ†ØµØ© ÙˆØ§Ù„ÙØ¶Ø©.",
+  site_title: "ذهب - أسعار الذهب في مصر",
+  site_description: "أسعار الذهب المحدثة لحظة بلحظة في السوق المصري، بجميع العيارات والجنيه الذهب والأونصة والفضة.",
   site_keywords:
-    "Ø£Ø³Ø¹Ø§Ø± Ø§Ù„Ø°Ù‡Ø¨, Ø§Ù„Ø°Ù‡Ø¨ ÙÙŠ Ù…ØµØ±, Ø³Ø¹Ø± Ø§Ù„Ø°Ù‡Ø¨, Ø¬Ø±Ø§Ù… Ø§Ù„Ø°Ù‡Ø¨, Ø¹ÙŠØ§Ø± 21, Ø¹ÙŠØ§Ø± 24, Ø§Ù„Ø¬Ù†ÙŠÙ‡ Ø§Ù„Ø°Ù‡Ø¨, Ø­Ø§Ø³Ø¨Ø© Ø§Ù„Ø°Ù‡Ø¨",
+    "أسعار الذهب, الذهب في مصر, سعر الذهب, جرام الذهب, عيار 21, عيار 24, الجنيه الذهب, حاسبة الذهب",
   default_language: "ar",
   default_theme: "light",
   maintenance_mode: "0",
-  maintenance_message: "Ø§Ù„Ù…ÙˆÙ‚Ø¹ Ù‚ÙŠØ¯ Ø§Ù„ØµÙŠØ§Ù†Ø© Ø­Ø§Ù„ÙŠØ§Ù‹. ÙŠØ±Ø¬Ù‰ Ø§Ù„Ù…Ø­Ø§ÙˆÙ„Ø© Ù…Ø±Ø© Ø£Ø®Ø±Ù‰ Ù„Ø§Ø­Ù‚Ø§Ù‹.",
+  maintenance_message: "الموقع قيد الصيانة حالياً. يرجى المحاولة مرة أخرى لاحقاً.",
+  maintenance_message_en: "The site is currently under maintenance. Please try again shortly.",
   robots_noindex: "0",
   announcements_scroll_enabled: "1",
   announcements_scroll_interval_value: "5",
@@ -1440,60 +1467,60 @@ const HOME_SECTIONS: {
 }[] = [
   {
     key: "home-guide",
-    title_ar: "Ø£Ø³Ø¹Ø§Ø± Ø§Ù„Ø°Ù‡Ø¨ ÙÙŠ Ù…ØµØ± Ø§Ù„ÙŠÙˆÙ…",
+    title_ar: "أسعار الذهب في مصر اليوم",
     title_en: "Gold Prices in Egypt Today",
     content_ar:
-      "ØªØ¹Ø±Ø¶ Ù‡Ø°Ù‡ Ø§Ù„ØµÙØ­Ø© Ø£Ø³Ø¹Ø§Ø± Ø§Ù„Ø°Ù‡Ø¨ Ø§Ù„Ù…Ø­Ø¯Ø«Ø© ÙÙŠ Ø§Ù„Ø³ÙˆÙ‚ Ø§Ù„Ù…ØµØ±ÙŠØŒ Ø¨Ù…Ø§ ÙÙŠ Ø°Ù„Ùƒ Ø£Ø³Ø¹Ø§Ø± Ø§Ù„Ø´Ø±Ø§Ø¡ ÙˆØ§Ù„Ø¨ÙŠØ¹ Ù„Ø£Ø´Ù‡Ø± Ø§Ù„Ø¹ÙŠØ§Ø±Ø§Øª Ù…Ø«Ù„ Ø¹ÙŠØ§Ø± 21 ÙˆØ¹ÙŠØ§Ø± 24ØŒ Ø¥Ø¶Ø§ÙØ© Ø¥Ù„Ù‰ Ø§Ù„Ø¬Ù†ÙŠÙ‡ Ø§Ù„Ø°Ù‡Ø¨ ÙˆØ§Ù„Ø£ÙˆÙ†ØµØ© ÙˆØ§Ù„ÙØ¶Ø©. ÙŠÙ…ÙƒÙ†Ùƒ Ù…ØªØ§Ø¨Ø¹Ø© Ø§Ù„Ø£Ø³Ø¹Ø§Ø± ÙÙŠ Ø§Ù„Ø¬Ø¯ÙˆÙ„ ÙˆØ§Ù„Ø¨Ø·Ø§Ù‚Ø§Øª Ø£Ø¹Ù„Ø§Ù‡ØŒ Ø£Ùˆ Ø§Ø³ØªØ¹Ø±Ø§Ø¶ ØªØ·ÙˆØ±Ù‡Ø§ Ø§Ù„Ø²Ù…Ù†ÙŠ Ø¹Ø¨Ø± ØµÙØ­Ø© Ø§Ù„Ø±Ø³ÙˆÙ… Ø§Ù„Ø¨ÙŠØ§Ù†ÙŠØ©.\n\nÙŠØªØºÙŠØ± Ø³Ø¹Ø± Ø§Ù„Ø°Ù‡Ø¨ Ø¨Ø§Ø³ØªÙ…Ø±Ø§Ø± Ù„Ø£Ù†Ù‡ ÙŠØªØ£Ø«Ø± Ø¨Ø§Ù„Ø³Ø¹Ø± Ø§Ù„Ø¹Ø§Ù„Ù…ÙŠ Ù„Ù„Ø£ÙˆÙ†ØµØ©ØŒ ÙˆØ³Ø¹Ø± ØµØ±Ù Ø§Ù„Ø¯ÙˆÙ„Ø§Ø± Ù…Ù‚Ø§Ø¨Ù„ Ø§Ù„Ø¬Ù†ÙŠÙ‡ Ø§Ù„Ù…ØµØ±ÙŠØŒ ÙˆØ­Ø§Ù„Ø© Ø§Ù„Ø¹Ø±Ø¶ ÙˆØ§Ù„Ø·Ù„Ø¨ Ø§Ù„Ù…Ø­Ù„ÙŠØ©. Ù„Ø°Ù„Ùƒ Ù‚Ø¯ ØªÙ„Ø§Ø­Ø¸ Ø§Ø®ØªÙ„Ø§Ù Ø§Ù„Ø£Ø³Ø¹Ø§Ø± Ø¨ÙŠÙ† Ø²ÙŠØ§Ø±Ø© ÙˆØ£Ø®Ø±Ù‰ Ø®Ù„Ø§Ù„ Ø§Ù„ÙŠÙˆÙ… Ù†ÙØ³Ù‡.\n\nÙŠØªÙ… ØªØ­Ø¯ÙŠØ« Ø§Ù„Ø£Ø³Ø¹Ø§Ø± Ø§Ù„Ù…Ø¹Ø±ÙˆØ¶Ø© Ù‡Ù†Ø§ ØªÙ„Ù‚Ø§Ø¦ÙŠØ§Ù‹ ÙˆØ¨Ø´ÙƒÙ„ Ø¯ÙˆØ±ÙŠ Ù…Ù† Ù…ØµØ¯Ø± Ø§Ù„Ø¨ÙŠØ§Ù†Ø§Øª Ø§Ù„Ø­ÙŠ Ø§Ù„Ø°ÙŠ ÙŠØ¹ØªÙ…Ø¯Ù‡ Ø§Ù„Ù…ÙˆÙ‚Ø¹ØŒ ÙˆØªÙØ­Ø³Ø¨ Ø£Ø³Ø¹Ø§Ø± Ø§Ù„Ø¬Ø±Ø§Ù… Ø¨Ø§Ù„Ø¬Ù†ÙŠÙ‡ Ø§Ù„Ù…ØµØ±ÙŠ ÙˆÙÙ‚ Ù…Ø¹Ø§Ø¯Ù„Ø© Ø§Ù„ØªØ­ÙˆÙŠÙ„ Ù…Ù† Ø§Ù„Ø³Ø¹Ø± Ø§Ù„Ø¹Ø§Ù„Ù…ÙŠ Ù„Ù„Ø£ÙˆÙ†ØµØ©.",
+      "تعرض هذه الصفحة أسعار الذهب المحدثة في السوق المصري، بما في ذلك أسعار الشراء والبيع لأشهر العيارات مثل عيار 21 وعيار 24، إضافة إلى الجنيه الذهب والأونصة والفضة. يمكنك متابعة الأسعار في الجدول والبطاقات أعلاه، أو استعراض تطورها الزمني عبر صفحة الرسوم البيانية.\n\nيتغير سعر الذهب باستمرار لأنه يتأثر بالسعر العالمي للأونصة، وسعر صرف الدولار مقابل الجنيه المصري، وحالة العرض والطلب المحلية. لذلك قد تلاحظ اختلاف الأسعار بين زيارة وأخرى خلال اليوم نفسه.\n\nيتم تحديث الأسعار المعروضة هنا تلقائياً وبشكل دوري من مصدر البيانات الحي الذي يعتمده الموقع، وتُحسب أسعار الجرام بالجنيه المصري وفق معادلة التحويل من السعر العالمي للأونصة.",
     content_en:
       "This page shows updated gold prices in the Egyptian market, including buy and sell prices for the most common karats such as 21K and 24K, in addition to the gold pound, ounce, and silver. You can follow prices in the table and cards above, or explore their history on the charts page.\n\nGold prices change constantly because they are affected by the global ounce price, the USD to EGP exchange rate, and local supply and demand. That is why you may notice price differences between visits on the same day.\n\nThe prices shown here are updated automatically and periodically from the live data source used by this website. Gram prices are calculated in Egyptian pounds by converting from the global ounce price.",
     sort_order: 1,
   },
   {
     key: "home-purity",
-    title_ar: "Ø¯Ù„ÙŠÙ„ Ø¹ÙŠØ§Ø±Ø§Øª Ø§Ù„Ø°Ù‡Ø¨",
+    title_ar: "دليل عيارات الذهب",
     title_en: "Gold Karat Guide",
     content_ar:
-      "ÙŠØ´ÙŠØ± Ø¹ÙŠØ§Ø± Ø§Ù„Ø°Ù‡Ø¨ Ø¥Ù„Ù‰ Ù†Ø³Ø¨Ø© Ø§Ù„Ø°Ù‡Ø¨ Ø§Ù„Ø®Ø§Ù„Øµ Ø¯Ø§Ø®Ù„ Ø§Ù„Ø³Ø¨ÙŠÙƒØ©Ø› ÙÙƒÙ„Ù…Ø§ Ø§Ø±ØªÙØ¹ Ø§Ù„Ø¹ÙŠØ§Ø± Ø²Ø§Ø¯Øª Ù†Ø³Ø¨Ø© Ø§Ù„Ø°Ù‡Ø¨ Ø§Ù„Ø®Ø§Ù„Øµ ÙÙŠÙ‡. Ø¥Ù„ÙŠÙƒ Ø£Ø´Ù‡Ø± Ø§Ù„Ø¹ÙŠØ§Ø±Ø§Øª Ø§Ù„Ù…ØªØ¯Ø§ÙˆÙ„Ø© ÙÙŠ Ù…ØµØ±:\n\nØ¹ÙŠØ§Ø± 24: Ø§Ù„Ø°Ù‡Ø¨ Ø§Ù„Ø®Ø§Ù„Øµ Ø¨Ù†Ù‚Ø§Ø¡ 99.9%ØŒ ÙˆÙ‡Ùˆ Ø§Ù„Ø£Ø¹Ù„Ù‰ Ù‚ÙŠÙ…Ø© ÙˆÙŠÙØ³ØªØ®Ø¯Ù… ØºØ§Ù„Ø¨Ø§Ù‹ ÙÙŠ Ø§Ù„Ø³Ø¨Ø§Ø¦Ùƒ ÙˆØ§Ù„Ø§Ø¯Ø®Ø§Ø± ÙˆØ§Ù„Ø§Ø³ØªØ«Ù…Ø§Ø±.\nØ¹ÙŠØ§Ø± 22: Ù†Ù‚Ø§Ø¡ 91.67%ØŒ ÙˆÙŠØ¸Ù‡Ø± ÙÙŠ Ø¨Ø¹Ø¶ Ø§Ù„Ù…ØµØ§ØºØ§Øª Ø§Ù„ÙØ§Ø®Ø±Ø© ÙˆØ§Ù„Ø³Ø¨Ø§Ø¦Ùƒ Ø§Ù„Ø¥Ù‚Ù„ÙŠÙ…ÙŠØ©.\nØ¹ÙŠØ§Ø± 21: Ù†Ù‚Ø§Ø¡ 87.5%ØŒ ÙˆÙ‡Ùˆ Ø§Ù„Ø¹ÙŠØ§Ø± Ø§Ù„Ø£ÙƒØ«Ø± Ø§Ù†ØªØ´Ø§Ø±Ø§Ù‹ ÙÙŠ Ø§Ù„Ø³ÙˆÙ‚ Ø§Ù„Ù…ØµØ±ÙŠ Ù„Ù„Ù…Ø¬ÙˆÙ‡Ø±Ø§Øª ÙˆØ§Ù„Ø§Ø¯Ø®Ø§Ø± Ø¹Ù„Ù‰ Ø­Ø¯ Ø³ÙˆØ§Ø¡.\nØ¹ÙŠØ§Ø± 18: Ù†Ù‚Ø§Ø¡ 75%ØŒ ÙˆÙŠÙØ³ØªØ®Ø¯Ù… ÙƒØ«ÙŠØ±Ø§Ù‹ ÙÙŠ Ø§Ù„Ù…Ø¬ÙˆÙ‡Ø±Ø§Øª Ø§Ù„ØªÙŠ ØªØ­ØªØ§Ø¬ ØµÙ„Ø§Ø¨Ø© Ø£ÙƒØ¨Ø± Ù…Ø«Ù„ Ø§Ù„Ø®ÙˆØ§ØªÙ… Ø§Ù„Ù…Ø²ÙŠÙ†Ø© Ø¨Ø§Ù„Ø£Ø­Ø¬Ø§Ø±.",
+      "يشير عيار الذهب إلى نسبة الذهب الخالص داخل السبيكة؛ فكلما ارتفع العيار زادت نسبة الذهب الخالص فيه. إليك أشهر العيارات المتداولة في مصر:\n\nعيار 24: الذهب الخالص بنقاء 99.9%، وهو الأعلى قيمة ويُستخدم غالباً في السبائك والادخار والاستثمار.\nعيار 22: نقاء 91.67%، ويظهر في بعض المصاغات الفاخرة والسبائك الإقليمية.\nعيار 21: نقاء 87.5%، وهو العيار الأكثر انتشاراً في السوق المصري للمجوهرات والادخار على حد سواء.\nعيار 18: نقاء 75%، ويُستخدم كثيراً في المجوهرات التي تحتاج صلابة أكبر مثل الخواتم المزينة بالأحجار.",
     content_en:
       "A gold karat indicates the proportion of pure gold in the alloy; the higher the karat, the higher the pure gold content. Here are the most common karats traded in Egypt:\n\n24K: pure gold with 99.9% purity, the highest value, mostly used for bullion, saving, and investment.\n22K: 91.67% purity, found in some luxury jewelry and regional bullion.\n21K: 87.5% purity, the most widespread karat in the Egyptian market for both jewelry and saving.\n18K: 75% purity, commonly used for jewelry that needs more durability, such as stone-set rings.",
     sort_order: 2,
   },
   {
     key: "home-buy-sell",
-    title_ar: "Ù…Ø§ Ø§Ù„ÙØ±Ù‚ Ø¨ÙŠÙ† Ø³Ø¹Ø± Ø§Ù„Ø´Ø±Ø§Ø¡ ÙˆØ³Ø¹Ø± Ø§Ù„Ø¨ÙŠØ¹ØŸ",
+    title_ar: "ما الفرق بين سعر الشراء وسعر البيع؟",
     title_en: "What is the difference between buy and sell price?",
     content_ar:
-      "Ø³Ø¹Ø± Ø§Ù„Ø¨ÙŠØ¹ Ø§Ù„Ù…Ø¹Ø±ÙˆØ¶ Ù‡Ùˆ Ø§Ù„Ø³Ø¹Ø± Ø§Ù„Ø°ÙŠ ÙŠØ´ØªØ±ÙŠ Ø¨Ù‡ Ø§Ù„ØªØ§Ø¬Ø± Ø£Ùˆ Ø§Ù„ØµØ§Ø¦Øº Ø§Ù„Ø°Ù‡Ø¨ Ù…Ù†Ùƒ Ø¹Ù†Ø¯Ù…Ø§ ØªØ±ÙŠØ¯ Ø¨ÙŠØ¹ Ø¬Ø±Ø§Ù… Ø°Ù‡Ø¨ØŒ Ø¨ÙŠÙ†Ù…Ø§ Ø³Ø¹Ø± Ø§Ù„Ø´Ø±Ø§Ø¡ Ù‡Ùˆ Ø§Ù„Ù…Ø±Ø¬Ø¹ Ø§Ù„Ø°ÙŠ ÙŠÙØ­ØªØ³Ø¨ Ø¹Ù„ÙŠÙ‡ Ø§Ù„ÙØ±Ù‚ Ø¹Ù†Ø¯ Ø§Ù„Ù…Ù‚Ø§Ø±Ù†Ø©. Ø¨Ù…Ø¹Ù†Ù‰ Ø¢Ø®Ø±: Ø¹Ù†Ø¯Ù…Ø§ ØªØ¨ÙŠØ¹ Ø°Ù‡Ø¨Ø§Ù‹ ØªØ­ØµÙ„ Ø¹Ù„Ù‰ Ø³Ø¹Ø± Ù‚Ø±ÙŠØ¨ Ù…Ù† Ø³Ø¹Ø± Ø§Ù„Ø¨ÙŠØ¹ Ø§Ù„Ù…Ø¹Ø±ÙˆØ¶ØŒ ÙˆØ¹Ù†Ø¯Ù…Ø§ ØªØ´ØªØ±ÙŠ ØªØ¯ÙØ¹ Ø³Ø¹Ø± Ø§Ù„Ø³ÙˆÙ‚ Ù…Ø¶Ø§ÙØ§Ù‹ Ø¥Ù„ÙŠÙ‡ Ù‡Ø§Ù…Ø´ Ø§Ù„ØªØ§Ø¬Ø± ÙˆØ§Ù„Ù…ØµÙ†Ø¹ÙŠØ©.\n\nØ§Ù„ÙØ±Ù‚ Ø¨ÙŠÙ† Ø§Ù„Ø³Ø¹Ø±ÙŠÙ† ÙŠÙØ¹Ø±Ù Ø¨Ø§Ø³Ù… Â«Ø§Ù„Ø³Ø¨Ø±ÙŠØ¯Â»ØŒ ÙˆÙ‡Ùˆ Ù‡Ø§Ù…Ø´ ÙŠØºØ·ÙŠ ØªÙƒØ§Ù„ÙŠÙ Ø§Ù„ØªØ§Ø¬Ø± ÙˆÙŠØ®ØªÙ„Ù Ù…Ù† Ù…Ø­Ù„ Ù„Ø¢Ø®Ø± ÙˆÙ…Ù† Ø¹ÙŠØ§Ø± Ù„Ø¢Ø®Ø±. Ù„Ù‡Ø°Ø§ Ø§Ù„Ø³Ø¨Ø¨ ÙŠØ¬Ø¯ Ø§Ù„Ù…Ø³ØªØ«Ù…Ø±ÙˆÙ† Ø£Ù† Ø´Ø±Ø§Ø¡ Ø§Ù„Ø°Ù‡Ø¨ Ø«Ù… Ø¨ÙŠØ¹Ù‡ ÙÙŠ Ø§Ù„Ù„Ø­Ø¸Ø© Ù†ÙØ³Ù‡Ø§ Ù‚Ø¯ ÙŠÙƒÙˆÙ† Ù…ØµØ­ÙˆØ¨Ø§Ù‹ Ø¨ÙÙ‚Ø¯Ø§Ù† Ø¨Ø³ÙŠØ· ÙŠØ¹Ø§Ø¯Ù„ Ù‡Ø°Ø§ Ø§Ù„ÙØ±Ù‚.",
+      "سعر البيع المعروض هو السعر الذي يشتري به التاجر أو الصائغ الذهب منك عندما تريد بيع جرام ذهب، بينما سعر الشراء هو المرجع الذي يُحتسب عليه الفرق عند المقارنة. بمعنى آخر: عندما تبيع ذهباً تحصل على سعر قريب من سعر البيع المعروض، وعندما تشتري تدفع سعر السوق مضافاً إليه هامش التاجر والمصنعية.\n\nالفرق بين السعرين يُعرف باسم «السبريد»، وهو هامش يغطي تكاليف التاجر ويختلف من محل لآخر ومن عيار لآخر. لهذا السبب يجد المستثمرون أن شراء الذهب ثم بيعه في اللحظة نفسها قد يكون مصحوباً بفقدان بسيط يعادل هذا الفرق.",
     content_en:
       "The displayed sell price is what a trader or goldsmith pays you when you sell a gram of gold, while the buy price is the reference used when comparing. In other words: when you sell gold you receive an amount close to the displayed sell price, and when you buy you pay the market price plus the trader's margin and manufacturing cost.\n\nThe difference between the two prices is known as the \"spread\" â€” a margin that covers the trader's costs and varies from one shop to another and from one karat to another. This is why investors may incur a small loss equal to this spread if they buy and sell gold at the same moment.",
     sort_order: 3,
   },
   {
     key: "home-calculator",
-    title_ar: "ÙƒÙŠÙ ÙŠØªÙ… Ø­Ø³Ø§Ø¨ Ù‚ÙŠÙ…Ø© Ø§Ù„Ø°Ù‡Ø¨ØŸ",
+    title_ar: "كيف يتم حساب قيمة الذهب؟",
     title_en: "How is gold value calculated?",
     content_ar:
-      "ÙŠØ¹ØªÙ…Ø¯ Ø§Ù„Ù…ÙˆÙ‚Ø¹ ÙÙŠ ØªØ³Ø¹ÙŠØ± Ø§Ù„Ø¬Ø±Ø§Ù… Ø¹Ù„Ù‰ Ø§Ù„Ø³Ø¹Ø± Ø§Ù„Ø¹Ø§Ù„Ù…ÙŠ Ù„Ù„Ø£ÙˆÙ†ØµØ© (31.1035 Ø¬Ø±Ø§Ù…Ø§Ù‹) ÙˆØ³Ø¹Ø± Ø§Ù„Ø¯ÙˆÙ„Ø§Ø± Ù…Ù‚Ø§Ø¨Ù„ Ø§Ù„Ø¬Ù†ÙŠÙ‡ Ø§Ù„Ù…ØµØ±ÙŠØ› ÙØ³Ø¹Ø± Ø¬Ø±Ø§Ù… Ø§Ù„Ø°Ù‡Ø¨ Ø§Ù„Ø®Ø§Ù„Øµ ÙŠØ³Ø§ÙˆÙŠ Ù‚ÙŠÙ…Ø© Ø§Ù„Ø£ÙˆÙ†ØµØ© Ø¨Ø§Ù„Ø¬Ù†ÙŠÙ‡ Ø§Ù„Ù…ØµØ±ÙŠ Ù…Ù‚Ø³ÙˆÙ…Ø© Ø¹Ù„Ù‰ 31.1035.\n\nØ£Ù…Ø§ Ù‚ÙŠÙ…Ø© Ø£ÙŠ Ù‚Ø·Ø¹Ø© ÙØªÙØ­Ø³Ø¨ Ø¨Ø¶Ø±Ø¨ ÙˆØ²Ù†Ù‡Ø§ ÙÙŠ Ù†Ø³Ø¨Ø© Ù†Ù‚Ø§Ø¡ Ø¹ÙŠØ§Ø±Ù‡Ø§ ÙÙŠ Ø³Ø¹Ø± Ø§Ù„Ø¬Ø±Ø§Ù…ØŒ ÙˆÙ‡Ùˆ Ø§Ù„Ù…Ù†Ø·Ù‚ Ù†ÙØ³Ù‡ Ø§Ù„Ø°ÙŠ ØªØ¹Ù…Ù„ Ø¨Ù‡ Ø­Ø§Ø³Ø¨Ø§Øª Ø§Ù„Ø°Ù‡Ø¨ Ø¹Ù„Ù‰ Ù‡Ø°Ø§ Ø§Ù„Ù…ÙˆÙ‚Ø¹. ÙŠÙ…ÙƒÙ†Ùƒ Ø§Ø³ØªØ®Ø¯Ø§Ù… Ø­Ø§Ø³Ø¨Ø© Ø§Ù„Ø°Ù‡Ø¨ Ø£Ùˆ Ø­Ø§Ø³Ø¨Ø© Ø§Ù„ØªØµÙ†ÙŠØ¹ Ù„Ù„Ø­ØµÙˆÙ„ Ø¹Ù„Ù‰ Ù†ØªÙŠØ¬Ø© ÙÙˆØ±ÙŠØ© Ø¨Ø£ÙŠ ÙˆØ²Ù† ÙˆØ¹ÙŠØ§Ø±.",
+      "يعتمد الموقع في تسعير الجرام على السعر العالمي للأونصة (31.1035 جراماً) وسعر الدولار مقابل الجنيه المصري؛ فسعر جرام الذهب الخالص يساوي قيمة الأونصة بالجنيه المصري مقسومة على 31.1035.\n\nأما قيمة أي قطعة فتُحسب بضرب وزنها في نسبة نقاء عيارها في سعر الجرام، وهو المنطق نفسه الذي تعمل به حاسبات الذهب على هذا الموقع. يمكنك استخدام حاسبة الذهب أو حاسبة التصنيع للحصول على نتيجة فورية بأي وزن وعيار.",
     content_en:
       "The site prices the gram based on the global troy ounce price (31.1035 grams) and the USD to EGP exchange rate; the pure gold gram price equals the ounce value in Egyptian pounds divided by 31.1035.\n\nThe value of any piece is calculated by multiplying its weight by its karat purity ratio by the gram price â€” the same logic used by the calculators on this site. You can use the gold calculator or the manufacturing calculator to get an instant result for any weight and karat.",
     sort_order: 4,
   },
   {
     key: "home-manufacturing",
-    title_ar: "Ø§Ù„Ù…ØµÙ†Ø¹ÙŠØ© ÙˆØªØ£Ø«ÙŠØ±Ù‡Ø§ Ø¹Ù„Ù‰ Ø³Ø¹Ø± Ø§Ù„Ø°Ù‡Ø¨",
+    title_ar: "المصنعية وتأثيرها على سعر الذهب",
     title_en: "Manufacturing cost and its effect on gold prices",
     content_ar:
-      "Ø³Ø¹Ø± Ø§Ù„Ø¬Ø±Ø§Ù… Ø§Ù„Ù…Ø¹Ø±ÙˆØ¶ Ø£Ø¹Ù„Ø§Ù‡ ÙŠÙ…Ø«Ù„ Ù‚ÙŠÙ…Ø© Ø§Ù„Ø°Ù‡Ø¨ Ù†ÙØ³Ù‡ ÙÙ‚Ø·ØŒ Ø£Ù…Ø§ Ø¹Ù†Ø¯ Ø´Ø±Ø§Ø¡ Ù‚Ø·Ø¹Ø© Ù…Ø¬ÙˆÙ‡Ø±Ø§Øª ÙØ¹Ù„ÙŠØ§Ù‹ ÙØºØ§Ù„Ø¨Ø§Ù‹ Ù…Ø§ ØªØ¯ÙØ¹ Ù…Ø¨Ù„ØºØ§Ù‹ Ø£Ø¹Ù„Ù‰ ÙŠØ´Ù…Ù„ Â«Ø§Ù„Ù…ØµÙ†Ø¹ÙŠØ©Â»ØŒ ÙˆÙ‡ÙŠ ØªÙƒÙ„ÙØ© Ø§Ù„Ø´ØºÙ„ ÙˆØ§Ù„ØªØµÙ†ÙŠØ¹ Ø§Ù„ØªÙŠ ØªØ®ØªÙ„Ù Ù…Ù† ØµØ§Ø¦Øº Ù„Ø¢Ø®Ø± ÙˆØ­Ø³Ø¨ Ø¯Ù‚Ø© ØªØµÙ…ÙŠÙ… Ø§Ù„Ù‚Ø·Ø¹Ø©.\n\nÙ‚Ø¯ ØªØ¤Ø«Ø± Ø¹ÙˆØ§Ù…Ù„ Ø£Ø®Ø±Ù‰ ÙÙŠ Ø§Ù„Ù…Ø¨Ù„Øº Ø§Ù„Ù†Ù‡Ø§Ø¦ÙŠ Ù…Ø«Ù„ Ø¶Ø±ÙŠØ¨Ø© Ø§Ù„Ù‚ÙŠÙ…Ø© Ø§Ù„Ù…Ø¶Ø§ÙØ© Ø£Ùˆ Ù‡ÙˆØ§Ù…Ø´ Ø§Ù„Ù…Ø­Ù„ Ø£Ùˆ Ø¹Ø±ÙˆØ¶ Ø§Ù„Ø§Ø³ØªØ¨Ø¯Ø§Ù„. Ù„Ø§ ÙŠØ­Ø¯Ø¯ Ø§Ù„Ù…ÙˆÙ‚Ø¹ Ø£ÙŠ Ù†Ø³Ø¨Ø© Ù…ØµÙ†Ø¹ÙŠØ© Ø«Ø§Ø¨ØªØ©Ø› Ù„ÙƒÙ† ÙŠÙ…ÙƒÙ†Ùƒ Ø¥Ø¯Ø®Ø§Ù„ ØªÙƒÙ„ÙØ© Ø§Ù„ØªØµÙ†ÙŠØ¹ Ø§Ù„ØªÙŠ ÙŠØ¹Ø·Ùƒ Ø¥ÙŠØ§Ù‡Ø§ Ø§Ù„Ø¨Ø§Ø¦Ø¹ ÙÙŠ Ø­Ø§Ø³Ø¨Ø© Ø§Ù„ØªØµÙ†ÙŠØ¹ Ù„Ù…Ø¹Ø±ÙØ© Ø§Ù„Ø³Ø¹Ø± Ø§Ù„Ù†Ù‡Ø§Ø¦ÙŠ Ø§Ù„ØªÙ‚Ø±ÙŠØ¨ÙŠ.",
+      "سعر الجرام المعروض أعلاه يمثل قيمة الذهب نفسه فقط، أما عند شراء قطعة مجوهرات فعلياً فغالباً ما تدفع مبلغاً أعلى يشمل «المصنعية»، وهي تكلفة الشغل والتصنيع التي تختلف من صائغ لآخر وحسب دقة تصميم القطعة.\n\nقد تؤثر عوامل أخرى في المبلغ النهائي مثل ضريبة القيمة المضافة أو هوامش المحل أو عروض الاستبدال. لا يحدد الموقع أي نسبة مصنعية ثابتة؛ لكن يمكنك إدخال تكلفة التصنيع التي يعطيك إياها البائع في حاسبة التصنيع لمعرفة السعر النهائي التقريبي.",
     content_en:
       "The gram price shown above represents the value of the gold itself only. When actually buying a piece of jewelry, you often pay a higher amount that includes the \"manufacturing cost\" â€” the workmanship charge that varies from one goldsmith to another and depends on the intricacy of the design.\n\nOther factors may affect the final amount, such as VAT, shop margins, or exchange offers. The site does not set any fixed manufacturing percentage; but you can enter the manufacturing cost quoted by your seller into the manufacturing calculator to estimate the final price.",
     sort_order: 5,
   },
   {
     key: "home-faq",
-    title_ar: "Ø£Ø³Ø¦Ù„Ø© Ø´Ø§Ø¦Ø¹Ø© Ø­ÙˆÙ„ Ø§Ù„Ø°Ù‡Ø¨",
+    title_ar: "أسئلة شائعة حول الذهب",
     title_en: "Common questions about gold",
     content_ar:
-      "Ø³: Ù…Ø§ Ù‡Ùˆ Ø¹ÙŠØ§Ø± 21ØŸ\nØ¬: Ø¹ÙŠØ§Ø± 21 Ù‡Ùˆ Ø³Ø¨ÙŠÙƒØ© ØªØ­ØªÙˆÙŠ Ø¹Ù„Ù‰ 87.5% Ø°Ù‡Ø¨Ø§Ù‹ Ø®Ø§Ù„ØµØ§Ù‹ØŒ ÙˆÙ‡Ùˆ Ø§Ù„Ø¹ÙŠØ§Ø± Ø§Ù„Ø£ÙƒØ«Ø± ØªØ¯Ø§ÙˆÙ„Ø§Ù‹ ÙÙŠ Ø§Ù„Ø£Ø³ÙˆØ§Ù‚ Ø§Ù„Ù…ØµØ±ÙŠØ© Ù„Ù„Ø¬ÙˆÙ‡Ø±Ø§Øª ÙˆØ§Ù„Ø§Ø¯Ø®Ø§Ø±ØŒ ÙˆÙŠÙˆØ§Ø²Ù† Ø¨ÙŠÙ† Ù‚ÙŠÙ…Ø© Ø§Ù„Ø°Ù‡Ø¨ Ø§Ù„Ø®Ø§Ù„Øµ ÙˆØµÙ„Ø§Ø¨Ø© Ø§Ù„Ù‚Ø·Ø¹Ø©.\n\nØ³: Ù…Ø§ Ø§Ù„ÙØ±Ù‚ Ø¨ÙŠÙ† Ø¹ÙŠØ§Ø± 24 Ùˆ21ØŸ\nØ¬: Ø¹ÙŠØ§Ø± 24 Ø°Ù‡Ø¨ Ø®Ø§Ù„Øµ Ø¨Ù†Ù‚Ø§Ø¡ 99.9% Ø¨ÙŠÙ†Ù…Ø§ Ø¹ÙŠØ§Ø± 21 ÙŠØ­ØªÙˆÙŠ Ø¹Ù„Ù‰ 87.5% Ø°Ù‡Ø¨Ø§Ù‹ Ø®Ø§Ù„ØµØ§Ù‹ Ù…Ø¶Ø§ÙØ§Ù‹ Ø¥Ù„ÙŠÙ‡ Ù…Ø¹Ø§Ø¯Ù† Ø£Ø®Ø±Ù‰ Ù„Ø²ÙŠØ§Ø¯Ø© Ø§Ù„ØµÙ„Ø§Ø¨Ø©. Ù„Ø°Ù„Ùƒ Ø³Ø¹Ø± Ø¬Ø±Ø§Ù… Ø¹ÙŠØ§Ø± 24 Ø£Ø¹Ù„Ù‰ØŒ ÙˆÙŠÙÙØ¶Ù„ Ø¹Ø§Ø¯Ø© Ù„Ù„Ø§Ø¯Ø®Ø§Ø± ÙˆØ§Ù„Ø³Ø¨Ø§Ø¦Ùƒ Ø¨ÙŠÙ†Ù…Ø§ ÙŠÙØ³ØªØ®Ø¯Ù… Ø¹ÙŠØ§Ø± 21 Ù„Ù„Ø¬ÙˆÙ‡Ø±Ø§Øª Ø§Ù„ÙŠÙˆÙ…ÙŠØ©.\n\nØ³: Ù…Ø§ Ø§Ù„ÙØ±Ù‚ Ø¨ÙŠÙ† Ø³Ø¹Ø± Ø§Ù„Ø´Ø±Ø§Ø¡ ÙˆØ³Ø¹Ø± Ø§Ù„Ø¨ÙŠØ¹ØŸ\nØ¬: Ø³Ø¹Ø± Ø§Ù„Ø¨ÙŠØ¹ Ù‡Ùˆ Ø§Ù„Ø°ÙŠ ØªØ­ØµÙ„ Ø¹Ù„ÙŠÙ‡ Ø¹Ù†Ø¯Ù…Ø§ ØªØ¨ÙŠØ¹ Ø°Ù‡Ø¨Ø§Ù‹ØŒ ÙˆØ³Ø¹Ø± Ø§Ù„Ø´Ø±Ø§Ø¡ Ù‡Ùˆ Ù…Ø±Ø¬Ø¹ Ø§Ù„Ø³ÙˆÙ‚ Ø¹Ù†Ø¯ Ø§Ù„Ø§Ù‚ØªÙ†Ø§Ø¡. Ø§Ù„ÙØ±Ù‚ Ø¨ÙŠÙ†Ù‡Ù…Ø§ (Ø§Ù„Ø³Ø¨Ø±ÙŠØ¯) ÙŠÙ…Ø«Ù„ Ù‡Ø§Ù…Ø´ Ø§Ù„ØªØ§Ø¬Ø± ÙˆÙŠØ®ØªÙ„Ù Ù…Ù† Ù…Ø­Ù„ Ù„Ø¢Ø®Ø±.\n\nØ³: Ù‡Ù„ Ø³Ø¹Ø± Ø§Ù„Ø°Ù‡Ø¨ ÙŠØªØºÙŠØ± Ø®Ù„Ø§Ù„ Ø§Ù„ÙŠÙˆÙ…ØŸ\nØ¬: Ù†Ø¹Ù…ØŒ ÙŠØªØºÙŠØ± Ø³Ø¹Ø± Ø§Ù„Ø°Ù‡Ø¨ Ø¹Ø¯Ø© Ù…Ø±Ø§Øª Ø®Ù„Ø§Ù„ Ø§Ù„ÙŠÙˆÙ… ØªØ¨Ø¹Ø§Ù‹ Ù„Ù„Ø³Ø¹Ø± Ø§Ù„Ø¹Ø§Ù„Ù…ÙŠ Ù„Ù„Ø£ÙˆÙ†ØµØ© ÙˆØ³Ø¹Ø± ØµØ±Ù Ø§Ù„Ø¯ÙˆÙ„Ø§Ø± Ø£Ù…Ø§Ù… Ø§Ù„Ø¬Ù†ÙŠÙ‡. Ù„Ù‡Ø°Ø§ ÙŠØªÙ… ØªØ­Ø¯ÙŠØ« Ø£Ø³Ø¹Ø§Ø± Ù‡Ø°Ø§ Ø§Ù„Ù…ÙˆÙ‚Ø¹ ØªÙ„Ù‚Ø§Ø¦ÙŠØ§Ù‹ Ø¨Ø´ÙƒÙ„ Ø¯ÙˆØ±ÙŠ Ø·ÙˆØ§Ù„ Ø§Ù„ÙŠÙˆÙ….\n\nØ³: Ù‡Ù„ Ø³Ø¹Ø± Ø§Ù„Ø¬Ø±Ø§Ù… ÙŠØ´Ù…Ù„ Ø§Ù„Ù…ØµÙ†Ø¹ÙŠØ©ØŸ\nØ¬: Ù„Ø§ØŒ Ø³Ø¹Ø± Ø§Ù„Ø¬Ø±Ø§Ù… Ø§Ù„Ù…Ø¹Ø±ÙˆØ¶ ÙŠÙ…Ø«Ù„ Ù‚ÙŠÙ…Ø© Ø§Ù„Ø°Ù‡Ø¨ ÙÙ‚Ø·. ØªÙØ¶Ø§Ù Ø§Ù„Ù…ØµÙ†Ø¹ÙŠØ© Ø¹Ù†Ø¯ Ø´Ø±Ø§Ø¡ Ù‚Ø·Ø¹Ø© Ù…Ø¬ÙˆÙ‡Ø±Ø§Øª Ù…Ø­Ø¯Ø¯Ø© ÙˆØªØ®ØªÙ„Ù Ø­Ø³Ø¨ Ø§Ù„ØµØ§Ø¦Øº ÙˆØ§Ù„ØªØµÙ…ÙŠÙ…ØŒ ÙˆÙŠÙ…ÙƒÙ†Ùƒ Ø­Ø³Ø§Ø¨ Ø£Ø«Ø±Ù‡Ø§ Ø¹Ø¨Ø± Ø­Ø§Ø³Ø¨Ø© Ø§Ù„ØªØµÙ†ÙŠØ¹ Ø¹Ù„Ù‰ Ø§Ù„Ù…ÙˆÙ‚Ø¹.\n\nØ³: Ù…Ø§ Ù‡Ùˆ Ø§Ù„Ø¬Ù†ÙŠÙ‡ Ø§Ù„Ø°Ù‡Ø¨ØŸ\nØ¬: Ø§Ù„Ø¬Ù†ÙŠÙ‡ Ø§Ù„Ø°Ù‡Ø¨ Ø¹Ù…Ù„Ø© Ø°Ù‡Ø¨ÙŠØ© Ù…ØªØ¯Ø§ÙˆÙ„Ø© ÙÙŠ Ù…ØµØ± ÙˆØ²Ù†Ù‡Ø§ 8 Ø¬Ø±Ø§Ù…Ø§Øª Ù…Ù† Ø¹ÙŠØ§Ø± 21ØŒ ÙˆÙŠÙØ¹ØªØ¨Ø± ÙˆØ³ÙŠÙ„Ø© Ø´Ø§Ø¦Ø¹Ø© Ù„Ù„Ø§Ø¯Ø®Ø§Ø± ÙˆØ§Ù„Ø§Ø³ØªØ«Ù…Ø§Ø±ØŒ ÙˆØ³Ø¹Ø±Ù‡ ÙŠØªØ­Ø±Ùƒ Ù…Ø¹ Ø³Ø¹Ø± Ø¬Ø±Ø§Ù… Ø¹ÙŠØ§Ø± 21 Ù…Ø¶Ø±ÙˆØ¨Ø§Ù‹ ÙÙŠ ÙˆØ²Ù†Ù‡.",
+      "س: ما هو عيار 21؟\nج: عيار 21 هو سبيكة تحتوي على 87.5% ذهباً خالصاً، وهو العيار الأكثر تداولاً في الأسواق المصرية للجوهرات والادخار، ويوازن بين قيمة الذهب الخالص وصلابة القطعة.\n\nس: ما الفرق بين عيار 24 و21؟\nج: عيار 24 ذهب خالص بنقاء 99.9% بينما عيار 21 يحتوي على 87.5% ذهباً خالصاً مضافاً إليه معادن أخرى لزيادة الصلابة. لذلك سعر جرام عيار 24 أعلى، ويُفضل عادة للادخار والسبائك بينما يُستخدم عيار 21 للجوهرات اليومية.\n\nس: ما الفرق بين سعر الشراء وسعر البيع؟\nج: سعر البيع هو الذي تحصل عليه عندما تبيع ذهباً، وسعر الشراء هو مرجع السوق عند الاقتناء. الفرق بينهما (السبريد) يمثل هامش التاجر ويختلف من محل لآخر.\n\nس: هل سعر الذهب يتغير خلال اليوم؟\nج: نعم، يتغير سعر الذهب عدة مرات خلال اليوم تبعاً للسعر العالمي للأونصة وسعر صرف الدولار أمام الجنيه. لهذا يتم تحديث أسعار هذا الموقع تلقائياً بشكل دوري طوال اليوم.\n\nس: هل سعر الجرام يشمل المصنعية؟\nج: لا، سعر الجرام المعروض يمثل قيمة الذهب فقط. تُضاف المصنعية عند شراء قطعة مجوهرات محددة وتختلف حسب الصائغ والتصميم، ويمكنك حساب أثرها عبر حاسبة التصنيع على الموقع.\n\nس: ما هو الجنيه الذهب؟\nج: الجنيه الذهب عملة ذهبية متداولة في مصر وزنها 8 جرامات من عيار 21، ويُعتبر وسيلة شائعة للادخار والاستثمار، وسعره يتحرك مع سعر جرام عيار 21 مضروباً في وزنه.",
     content_en:
       "Q: What is 21K gold?\nA: 21K is an alloy containing 87.5% pure gold. It is the most traded karat in Egyptian markets for jewelry and saving, balancing pure gold value with durability.\n\nQ: What is the difference between 24K and 21K?\nA: 24K is pure gold with 99.9% purity, while 21K contains 87.5% pure gold mixed with other metals for extra hardness. That makes 24K grams more expensive, usually preferred for bullion and saving, while 21K is used for everyday jewelry.\n\nQ: What is the difference between buy and sell price?\nA: The sell price is what you receive when selling gold, and the buy price is the market reference when acquiring it. The difference between them (the spread) is the trader's margin and varies from one shop to another.\n\nQ: Does the gold price change during the day?\nA: Yes, gold prices change several times during the day following the global ounce price and the USD/EGP exchange rate. That is why prices on this site are refreshed automatically and periodically throughout the day.\n\nQ: Does the gram price include manufacturing cost?\nA: No, the displayed gram price represents the gold value only. Manufacturing cost is added when buying a specific piece of jewelry and varies by goldsmith and design. You can estimate its effect using the manufacturing calculator on the site.\n\nQ: What is the gold pound?\nA: The gold pound is a gold coin circulating in Egypt weighing 8 grams of 21K gold. It is a popular saving and investment vehicle, and its price moves with the 21K gram price multiplied by its weight.",
     sort_order: 6,
@@ -1540,20 +1567,20 @@ export async function seedDefaultData(): Promise<void> {
 
   const now = new Date().toISOString();
   const prices = [
-    { karat: "24K", name_ar: "Ø¹ÙŠØ§Ø± 24", name_en: "24K Gold", buy: 4500, sell: 4550, sort: 1 },
-    { karat: "22K", name_ar: "Ø¹ÙŠØ§Ø± 22", name_en: "22K Gold", buy: 4125, sell: 4170.83, sort: 2 },
-    { karat: "21K", name_ar: "Ø¹ÙŠØ§Ø± 21", name_en: "21K Gold", buy: 3937.5, sell: 3981.25, sort: 3 },
-    { karat: "18K", name_ar: "Ø¹ÙŠØ§Ø± 18", name_en: "18K Gold", buy: 3375, sell: 3412.5, sort: 4 },
-    { karat: "14K", name_ar: "Ø¹ÙŠØ§Ø± 14", name_en: "14K Gold", buy: 2625, sell: 2654.17, sort: 5 },
-    { karat: "12K", name_ar: "Ø¹ÙŠØ§Ø± 12", name_en: "12K Gold", buy: 2250, sell: 2275, sort: 6 },
-    { karat: "10K", name_ar: "Ø¹ÙŠØ§Ø± 10", name_en: "10K Gold", buy: 1875, sell: 1895.83, sort: 7 },
-    { karat: "9K", name_ar: "Ø¹ÙŠØ§Ø± 9", name_en: "9K Gold", buy: 1687.5, sell: 1706.25, sort: 8 },
-    { karat: "8K", name_ar: "Ø¹ÙŠØ§Ø± 8", name_en: "8K Gold", buy: 1500, sell: 1516.67, sort: 9 },
-    { karat: "pound", name_ar: "Ø¬Ù†ÙŠÙ‡ Ø°Ù‡Ø¨", name_en: "Gold Coin", buy: 36000, sell: 36400, sort: 10 },
-    { karat: "half_pound", name_ar: "Ù†ØµÙ Ø¬Ù†ÙŠÙ‡", name_en: "Half Coin", buy: 18000, sell: 18200, sort: 11 },
-    { karat: "quarter_pound", name_ar: "Ø±Ø¨Ø¹ Ø¬Ù†ÙŠÙ‡", name_en: "Quarter Coin", buy: 9000, sell: 9100, sort: 12 },
-    { karat: "ounce", name_ar: "Ø£ÙˆÙ†ØµØ© Ø°Ù‡Ø¨", name_en: "Gold Ounce", buy: 140000, sell: 141500, sort: 13 },
-    { karat: "silver", name_ar: "ÙØ¶Ø©", name_en: "Silver", buy: 80, sell: 82, sort: 14 },
+    { karat: "24K", name_ar: "عيار 24", name_en: "24K Gold", buy: 4500, sell: 4550, sort: 1 },
+    { karat: "22K", name_ar: "عيار 22", name_en: "22K Gold", buy: 4125, sell: 4170.83, sort: 2 },
+    { karat: "21K", name_ar: "عيار 21", name_en: "21K Gold", buy: 3937.5, sell: 3981.25, sort: 3 },
+    { karat: "18K", name_ar: "عيار 18", name_en: "18K Gold", buy: 3375, sell: 3412.5, sort: 4 },
+    { karat: "14K", name_ar: "عيار 14", name_en: "14K Gold", buy: 2625, sell: 2654.17, sort: 5 },
+    { karat: "12K", name_ar: "عيار 12", name_en: "12K Gold", buy: 2250, sell: 2275, sort: 6 },
+    { karat: "10K", name_ar: "عيار 10", name_en: "10K Gold", buy: 1875, sell: 1895.83, sort: 7 },
+    { karat: "9K", name_ar: "عيار 9", name_en: "9K Gold", buy: 1687.5, sell: 1706.25, sort: 8 },
+    { karat: "8K", name_ar: "عيار 8", name_en: "8K Gold", buy: 1500, sell: 1516.67, sort: 9 },
+    { karat: "pound", name_ar: "جنيه ذهب", name_en: "Gold Coin", buy: 36000, sell: 36400, sort: 10 },
+    { karat: "half_pound", name_ar: "نصف جنيه", name_en: "Half Coin", buy: 18000, sell: 18200, sort: 11 },
+    { karat: "quarter_pound", name_ar: "ربع جنيه", name_en: "Quarter Coin", buy: 9000, sell: 9100, sort: 12 },
+    { karat: "ounce", name_ar: "أونصة ذهب", name_en: "Gold Ounce", buy: 140000, sell: 141500, sort: 13 },
+    { karat: "silver", name_ar: "فضة", name_en: "Silver", buy: 80, sell: 82, sort: 14 },
   ];
 
   for (const p of prices) {

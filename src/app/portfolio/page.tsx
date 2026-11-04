@@ -1,12 +1,20 @@
 import type { Metadata } from "next";
 import { requirePageEnabled } from "@/lib/page-guard";
+import { getServerTranslator } from "@/lib/server-language";
 import PortfolioPageContent from "./portfolio-page-content";
 
-export const metadata: Metadata = {
-  title: "محفظتي | ذهب",
-  description:
-    "تتبّع مشترياتك من الذهب واحسب قيمتها الحالية بالأسعار الحية، مع تفصيل وزن الذهب الخالص وتكلفة الشراء والربح أو الخسارة التقديرية.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { lang, t } = await getServerTranslator();
+  return {
+    title: t("seo.portfolio.title"),
+    description: t("seo.portfolio.description"),
+    openGraph: {
+      title: t("seo.portfolio.title"),
+      description: t("seo.portfolio.description"),
+      locale: lang === "ar" ? "ar_EG" : "en_US",
+    },
+  };
+}
 
 export default async function PortfolioPage() {
   await requirePageEnabled("portfolio");

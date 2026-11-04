@@ -3,6 +3,7 @@
 import { useEffect } from "react"
 import { AlertTriangle, RefreshCw } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { useLanguage } from "@/contexts/language-context"
 
 export default function Error({
   error,
@@ -11,6 +12,7 @@ export default function Error({
   error: Error & { digest?: string }
   reset: () => void
 }) {
+  const { t } = useLanguage()
   useEffect(() => {
     console.error(error)
   }, [error])
@@ -22,16 +24,16 @@ export default function Error({
       </div>
 
       <h2 className="mb-2 text-[21px] leading-snug font-semibold tracking-[-0.02em] text-foreground">
-        حدث خطأ ما
+        {t("errorPage.title")}
       </h2>
 
       <p className="mb-8 max-w-md text-muted-foreground">
-        نعتذر عن الإزعاج. حدث خطأ غير متوقع. يرجى المحاولة مرة أخرى.
+        {t("errorPage.description")}
       </p>
 
       <Button onClick={reset} className="gap-2 bg-[var(--apple-pricing-blue)] text-white hover:bg-[color-mix(in_srgb,var(--apple-pricing-blue)_88%,black)]">
         <RefreshCw className="size-4" />
-        إعادة المحاولة
+        {t("errorPage.retry")}
       </Button>
     </div>
   )

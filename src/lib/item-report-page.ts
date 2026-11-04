@@ -8,6 +8,7 @@ import {
   type ItemReportKind,
 } from "@/lib/item-reports";
 import { persistentItemReportPath } from "@/lib/persistent-report-core";
+import { getServerTranslator } from "@/lib/server-language";
 
 const SITE_URL = "https://egoldlive.com";
 export const REPORT_TIMEZONE = "Africa/Cairo";
@@ -20,11 +21,11 @@ export interface ItemReportPageData {
   nextDate: string | null;
 }
 
-function dateLabel(dateKey: string): string {
+function dateLabel(dateKey: string, lang: "ar" | "en" = "ar"): string {
   const time = parseTimestamp(dateKey);
   if (time === null) return dateKey;
   try {
-    return new Intl.DateTimeFormat("ar-EG", {
+    return new Intl.DateTimeFormat(lang === "ar" ? "ar-EG" : "en-GB", {
       timeZone: REPORT_TIMEZONE,
       dateStyle: "full",
     }).format(new Date(time));
@@ -70,42 +71,66 @@ export async function buildItemReportMetadata(
   key: string,
   dateKey: string
 ): Promise<Metadata> {
+  const { lang, t } = await getServerTranslator();
   const report = await loadItemReport(kind, key, dateKey);
   if (!report) {
     return {
-      title: "التقرير غير موجود",
+      title: t("seo.report.notFound"),
       robots: { index: false, follow: false },
     };
   }
 
-  const label = dateLabel(dateKey);
-  const name = report.name_ar;
+  const label = dateLabel(dateKey, lang);
+  const name = lang === "ar" ? report.name_ar : report.name_en;
   const nameEn = report.name_en;
   // A dated report stays reachable for old links, but its canonical address is
   // the persistent per-item URL so updates never create duplicate pages.
   const canonical = persistentItemReportPath(kind, key);
-  const title = `تقرير ${name} اليومي — ${label}`;
+  const title = t("seo.report.dailyTitle")
+    .replace("{name}", name)
+    .replace("{date}", label);
 
   let description: string;
   if (kind === "gold" && report.metric) {
     const metric = report.metric;
-    description =
-      `تقرير ${name} ليوم ${label}: آخر قراءة مسجلة ${num(metric.last, 2)} ج.م، ` +
-      `بتغير ${metric.change >= 0 ? "+" : ""}${num(metric.change, 2)} ج.م ` +
-      `(${metric.change_pct >= 0 ? "+" : ""}${num(metric.change_pct, 2)}%) ` +
-      `خلال ${num(metric.samples, 0)} قراءة فعلية. أعلى ${num(metric.high, 2)} وأدنى ${num(metric.low, 2)} ج.م.`;
+    description = t("seo.report.goldComplete")
+      .replace("{name}", name)
+      .replace("{date}", label)
+      .replace("{last}", num(metric.last, 2))
+      .replace("{sign}", metric.change >= 0 ? "+" : "")
+      .replace("{change}", num(metric.change, 2))
+      .replace("{pct}", num(metric.change_pct, 2))
+      .replace("{samples}", num(metric.samples, 0))
+      .replace("{high}", num(metric.high, 2))
+      .replace("{low}", num(metric.low, 2));
   } else if (kind === "gold") {
-    description = `لم تُسجَّل قراءة لـ${name} يوم ${label}. يعرض التقرير غياب البيانات بدلًا من تقدير سعر.`;
+    description = t("seo.report.goldMissing")
+      .replace("{name}", name)
+      .replace("{date}", label);
   } else if (report.currency && report.currency.rate !== null) {
     const currency = report.currency;
     description =
-      `سعر ${name} مقابل الجنيه المصري: ${num(currency.rate, 4)} ج.م لكل وحدة ` +
-      `حسب آخر لقطة يومية مخزنة${currency.observed_on ? ` بتاريخ ${currency.observed_on}` : ""}` +
+      t("seo.report.currencyRate")
+        .replace("{name}", name)
+        .replace("{rate}", num(currency.rate, 4))
+        .replace(
+          "{date}",
+          currency.observed_on
+            ? lang === "ar"
+              ? ` بتاريخ ${currency.observed_on}`
+              : ` dated ${currency.observed_on}`
+            : ""
+        ) +
       (currency.change !== null
-        ? `، بتغير ${currency.change >= 0 ? "+" : ""}${num(currency.change, 4)} ج.م (${num(currency.change_pct, 2)}%).`
-        : "، دون رصد سابق كافٍ لحساب تغير.");
+        ? t("seo.report.currencyChanged")
+            .replace("{sign}", currency.change >= 0 ? "+" : "")
+            .replace("{change}", num(currency.change, 4))
+            .replace("{pct}", num(currency.change_pct, 2))
+        : t("seo.report.currencyUnchanged"));
   } else {
-    description = `لا توجد لقطة مخزنة لسعر ${name} يوم ${label}. لا يعرض التقرير سعرًا مقدّرًا.`;
+    description = t("seo.report.currencyMissing")
+      .replace("{name}", name)
+      .replace("{date}", label);
   }
 
   const image = `/og/item/${kind}/${encodeURIComponent(key)}/${dateKey}`;
@@ -121,8 +146,8 @@ export async function buildItemReportMetadata(
       title,
       description,
       url: `${SITE_URL}${canonical}`,
-      siteName: "ذهب",
-      locale: "ar_EG",
+      siteName: lang === "ar" ? "ذهب" : "Dhahab",
+      locale: lang === "ar" ? "ar_EG" : "en_US",
       images: [{ url: image, width: 1200, height: 630, alt: imageAlt }],
     },
     twitter: {

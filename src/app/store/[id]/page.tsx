@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getStoresData } from "@/lib/store-data";
 import { requirePageEnabled } from "@/lib/page-guard";
+import { getServerTranslator } from "@/lib/server-language";
 import StoreDetailContent from "./store-detail-content";
 
 export const dynamic = "force-dynamic";
@@ -12,8 +13,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { id } = await params;
   const stores = await getStoresData(Number(id));
   const store = stores[0];
-  if (!store) return { title: "المتجر" };
-  return { title: store.name_ar || store.name_en };
+  const { lang, t } = await getServerTranslator();
+  if (!store) return { title: t("seo.store.notFound") };
+  const name =
+    (lang === "ar" ? store.name_ar || store.name_en : store.name_en || store.name_ar) ??
+    t("seo.store.title");
+  return { title: name };
 }
 
 export default async function StoreDetailPage({ params }: Props) {

@@ -3,15 +3,23 @@ import { getDb, ensureInitialized } from "@/lib/db";
 import { fetchAndSyncPrices } from "@/lib/price-sync";
 import { CALCULATORS, calculatorEnabled } from "@/lib/calculators";
 import { requirePageEnabled } from "@/lib/page-guard";
+import { getServerTranslator } from "@/lib/server-language";
 import CalculatorsPageContent from "./calculators-page-content";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "الحاسبات",
-  description:
-    "حاسبات ذهب المتقدمة - احسب سعر الذهب، تكلفة التصنيع، الذهب المستعمل، واستثماراتك.",
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { lang, t } = await getServerTranslator();
+  return {
+    title: t("seo.calculators.title"),
+    description: t("seo.calculators.description"),
+    openGraph: {
+      title: t("seo.calculators.title"),
+      description: t("seo.calculators.description"),
+      locale: lang === "ar" ? "ar_EG" : "en_US",
+    },
+  };
+}
 
 async function getPrices() {
   try {

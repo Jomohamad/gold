@@ -1,17 +1,25 @@
 import type { Metadata } from "next";
 import { requirePageEnabled } from "@/lib/page-guard";
+import { getServerTranslator } from "@/lib/server-language";
 import { AdminManageLink } from "@/components/admin/AdminManageLink";
 import { NewsTabs } from "@/components/news/news-tabs";
 import AnalyticsContent from "@/app/analytics/analytics-content";
 
 export const dynamic = "force-dynamic";
 
-export const metadata: Metadata = {
-  title: "تحليلات أسعار الذهب | Gold Price Analytics",
-  description:
-    "تحليلات وإحصائيات لأسعار الذهب في مصر مبنية على القراءات المسجلة فعليًا، داخل قسم الأخبار.",
-  alternates: { canonical: "/news/analytics" },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const { lang, t } = await getServerTranslator();
+  return {
+    title: t("seo.newsAnalytics.title"),
+    description: t("seo.newsAnalytics.description"),
+    alternates: { canonical: "/news/analytics" },
+    openGraph: {
+      title: t("seo.newsAnalytics.title"),
+      description: t("seo.newsAnalytics.description"),
+      locale: lang === "ar" ? "ar_EG" : "en_US",
+    },
+  };
+}
 
 /**
  * Analytics is part of the News section now. The route is separate (rather than
