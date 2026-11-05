@@ -17,6 +17,7 @@ export async function GET(request: NextRequest) {
   // signed-in admin, otherwise any page on the internet can drive our upstream
   // feed budget with a plain <img src> tag.
   const isProduction = process.env.NODE_ENV === "production";
+  let isCronRequest = false;
 
   if (isProduction) {
     const ip = getClientIp(request);
@@ -24,6 +25,7 @@ export async function GET(request: NextRequest) {
     const cronSecret = process.env.CRON_SECRET;
     const provided = request.headers.get("x-cron-secret") ?? "";
     const isCron = Boolean(cronSecret) && safeEqual(provided, cronSecret);
+    isCronRequest = isCron;
 
     if (!isCron) {
       // Verify the JWT rather than trusting the Authorization header's shape:
@@ -77,14 +79,23 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const result = await fetchAndSyncPrices();
+    // An explicit admin refresh may bypass the cadence. The scheduled path keeps
+    // the provider's published limits authoritative.
+    const result = await fetchAndSyncPrices({
+      force: !isCronRequest,
+      triggeredBy: isCronRequest ? "fetch_prices_cron" : "fetch_prices_admin",
+    });
     invalidateCache();
 
     if (!result.fetched) {
       return NextResponse.json(
         {
-          message: "Could not fetch live prices from external API. Using existing prices.",
+          message:
+            result.collection.status === "locked"
+              ? "A price collection is already running. Using existing prices."
+              : "Could not fetch live prices from external API. Using existing prices.",
           fetched: false,
+          collection: result.collection,
         },
         {
           headers: NO_STORE,
@@ -96,6 +107,7 @@ export async function GET(request: NextRequest) {
       {
         message: "Prices updated successfully",
         fetched: true,
+        collection: result.collection,
       },
       {
         headers: NO_STORE,

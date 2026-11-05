@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { contentBlockHiddenSql, getDb, initDb, seedDefaultData, expireTransientSettings } from "@/lib/db";
-import { fetchAndSyncPrices } from "@/lib/price-sync";
+import { getPricingFreshnessIndicator } from "@/lib/pricing/read";
+import { schedulePriceCollection } from "@/lib/pricing/route-helpers";
 import { isPublicSettingKey, PUBLIC_SETTING_KEYS } from "@/lib/settings-keys";
 
 let initialized = false;
@@ -19,9 +20,10 @@ export async function GET() {
 
     await expireTransientSettings(db);
 
-    void fetchAndSyncPrices().catch((err) => {
-      console.error("[API /prices] background price/report sync failed:", (err as Error).message);
-    });
+    // Collection is centralised and lease-protected. This call only schedules a
+    // run when the provider cadence says one is due; visitors never cause one
+    // upstream request each.
+    schedulePriceCollection("api_prices");
 
     const nowIso = new Date().toISOString();
     const notBlocked = `AND NOT ${contentBlockHiddenSql("?")}`;
@@ -77,7 +79,11 @@ export async function GET() {
     }
 
     const staleMs = 60_000;
-    const stale = pricesResult.rows.length === 0 || Date.now() - new Date(lastUpdate).getTime() > staleMs;
+    const legacyStale = pricesResult.rows.length === 0 || Date.now() - new Date(lastUpdate).getTime() > staleMs;
+    // Once the first-party snapshot layer has data it owns freshness. The old
+    // 60-second heuristic would flag normal provider cadence as stale.
+    const pricingFresh = await getPricingFreshnessIndicator().catch(() => null);
+    const stale = pricesResult.rows.length === 0 ? true : pricingFresh === null ? legacyStale : !pricingFresh;
 
     return NextResponse.json(
       {
@@ -89,6 +95,7 @@ export async function GET() {
         priceHistory: historyResult.rows,
         lastUpdate,
         stale,
+        pricingFreshness: pricingFresh === null ? "legacy" : pricingFresh ? "fresh" : "stale",
       },
       {
         headers: {

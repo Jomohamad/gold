@@ -147,6 +147,135 @@ export async function initDb(): Promise<void> {
     recorded_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
 
+  // -------------------------------------------------------------------------
+  // First-party pricing engine (additive).
+  //
+  // These tables never replace `gold_prices`/`price_history`. They add an
+  // auditable observation layer, a current verified snapshot per asset, and
+  // provider/collection health. Migrations only create or add; no existing row
+  // is deleted, reset or rewritten by this block.
+  // -------------------------------------------------------------------------
+  await db.execute(`CREATE TABLE IF NOT EXISTS price_providers (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    homepage TEXT NOT NULL DEFAULT '',
+    license TEXT NOT NULL DEFAULT '',
+    enabled INTEGER NOT NULL DEFAULT 1,
+    refresh_interval_seconds INTEGER NOT NULL DEFAULT 300,
+    daily_limit INTEGER,
+    per_minute_limit INTEGER,
+    max_quote_age_seconds INTEGER NOT NULL DEFAULT 129600,
+    max_collection_age_seconds INTEGER NOT NULL DEFAULT 21600,
+    last_attempt_at TEXT,
+    last_success_at TEXT,
+    last_error TEXT,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+    etag TEXT,
+    last_modified TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS price_observations (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    provider_id TEXT NOT NULL,
+    asset_key TEXT NOT NULL,
+    source_asset_id TEXT NOT NULL,
+    seller_id TEXT NOT NULL DEFAULT '',
+    seller_name TEXT NOT NULL DEFAULT '',
+    direction TEXT NOT NULL CHECK (direction IN ('dealer_buy', 'dealer_sell')),
+    price REAL NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'EGP',
+    unit TEXT NOT NULL DEFAULT 'gram',
+    price_per_gram_egp REAL NOT NULL,
+    observed_at TEXT,
+    received_at TEXT NOT NULL,
+    source_url TEXT NOT NULL DEFAULT '',
+    provider_freshness TEXT,
+    provider_confidence TEXT,
+    metadata_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_price_observations_asset_received
+       ON price_observations (asset_key, direction, received_at DESC)`
+  );
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_price_observations_latest
+       ON price_observations (provider_id, asset_key, seller_id, direction, id DESC)`
+  );
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS price_snapshots (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    asset_key TEXT NOT NULL UNIQUE,
+    kind TEXT NOT NULL DEFAULT 'gold',
+    status TEXT NOT NULL DEFAULT 'unavailable',
+    methodology TEXT NOT NULL DEFAULT '',
+    buy_price REAL,
+    sell_price REAL,
+    currency TEXT NOT NULL DEFAULT 'EGP',
+    unit TEXT NOT NULL DEFAULT 'gram',
+    observed_at TEXT,
+    last_success_at TEXT,
+    freshness_state TEXT NOT NULL DEFAULT 'unavailable',
+    confidence_level TEXT NOT NULL DEFAULT 'none',
+    confidence_score INTEGER NOT NULL DEFAULT 0,
+    provider_count INTEGER NOT NULL DEFAULT 0,
+    seller_count INTEGER NOT NULL DEFAULT 0,
+    observation_count INTEGER NOT NULL DEFAULT 0,
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_price_snapshots_freshness
+       ON price_snapshots (freshness_state, updated_at DESC)`
+  );
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS price_collection_state (
+    id INTEGER PRIMARY KEY CHECK (id = 1),
+    lease_owner TEXT,
+    lease_expires_at TEXT,
+    last_run_id TEXT,
+    last_attempt_at TEXT,
+    last_success_at TEXT,
+    last_error TEXT,
+    consecutive_failures INTEGER NOT NULL DEFAULT 0,
+    next_allowed_at TEXT,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  await db.execute(`CREATE TABLE IF NOT EXISTS price_collection_runs (
+    id TEXT PRIMARY KEY,
+    provider_id TEXT NOT NULL DEFAULT '',
+    started_at TEXT NOT NULL,
+    finished_at TEXT,
+    status TEXT NOT NULL DEFAULT 'running',
+    http_status INTEGER,
+    not_modified INTEGER NOT NULL DEFAULT 0,
+    observations_accepted INTEGER NOT NULL DEFAULT 0,
+    observations_rejected INTEGER NOT NULL DEFAULT 0,
+    error TEXT,
+    triggered_by TEXT NOT NULL DEFAULT '',
+    duration_ms INTEGER,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+
+  await db.execute(
+    `CREATE INDEX IF NOT EXISTS idx_price_collection_runs_provider_started
+       ON price_collection_runs (provider_id, started_at DESC)`
+  );
+
+  // Additive audit metadata on the legacy history table. Existing inserts omit
+  // these columns and keep their previous behaviour.
+  await ensureColumn(db, "price_history", "source_provider", "source_provider TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(db, "price_history", "methodology", "methodology TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(db, "price_history", "quote_status", "quote_status TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(db, "price_history", "freshness_state", "freshness_state TEXT NOT NULL DEFAULT ''");
+  await ensureColumn(db, "price_history", "confidence_level", "confidence_level TEXT NOT NULL DEFAULT ''");
+
   await db.execute(`CREATE TABLE IF NOT EXISTS announcements (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title_ar TEXT NOT NULL DEFAULT '',
