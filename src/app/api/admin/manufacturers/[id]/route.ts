@@ -16,7 +16,7 @@ export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const authError = await requirePermission(request, "prices");
+  const authError = await requirePermission(request, "prices:write");
   if (authError) return authError;
 
   const ip = getClientIp(request) || "unknown";
@@ -86,7 +86,7 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const authError = await requirePermission(request, "prices");
+  const authError = await requirePermission(request, "prices:write");
   if (authError) return authError;
 
   const ip = getClientIp(request) || "unknown";

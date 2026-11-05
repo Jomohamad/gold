@@ -11,8 +11,9 @@ import {
 import { usePathname } from "next/navigation";
 import api from "@/lib/api";
 import type { AdminPermission } from "@/lib/admin-permissions";
+import { permissionSatisfied } from "@/lib/admin-permissions";
 
-export type AdminRoleName = "owner" | "moderator";
+export type AdminRoleName = "owner" | "admin" | "moderator";
 
 interface SessionInfo {
   role: AdminRoleName;
@@ -100,7 +101,7 @@ export function AdminAccessProvider({
 
   const hasPermission = useCallback(
     (permission: AdminPermission) =>
-      isOwner || (session?.permissions.includes(permission) ?? false),
+      isOwner || permissionSatisfied(session?.permissions ?? [], permission),
     [isOwner, session]
   );
 

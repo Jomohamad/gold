@@ -14,7 +14,7 @@ const MAX_MODERATION_ROWS = 200;
  * if the UI link is known.
  */
 export async function GET(request: NextRequest) {
-  const denied = await requirePermission(request, "community");
+  const denied = await requirePermission(request, "community:moderate");
   if (denied) return denied;
 
   try {
@@ -74,7 +74,7 @@ export async function GET(request: NextRequest) {
 
 /** Hides or restores a comment. `status` must be `approved` or `hidden`. */
 export async function PATCH(request: NextRequest) {
-  const denied = await requirePermission(request, "community");
+  const denied = await requirePermission(request, "community:moderate");
   if (denied) return denied;
 
   let body: { id?: unknown; status?: unknown };
@@ -112,7 +112,7 @@ export async function PATCH(request: NextRequest) {
 
 /** Permanently removes a comment and any replies to it. */
 export async function DELETE(request: NextRequest) {
-  const denied = await requirePermission(request, "community");
+  const denied = await requirePermission(request, "community:moderate");
   if (denied) return denied;
 
   const id = Number(new URL(request.url).searchParams.get("id"));

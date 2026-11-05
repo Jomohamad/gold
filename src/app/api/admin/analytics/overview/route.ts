@@ -42,7 +42,7 @@ const toGrouped = (rows: unknown[]): { g: string; c: number }[] =>
   });
 
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "analytics");
+  const authError = await requirePermission(request, "analytics:read");
   if (authError) return authError;
 
   try {

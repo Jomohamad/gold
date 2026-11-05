@@ -7,7 +7,17 @@ import {
   isOwnerOnlySettingKey,
   MAX_SETTING_VALUE_LENGTH,
 } from "@/lib/settings-keys";
-import { permissionForSettingKey } from "@/lib/admin-permissions";
+import {
+  permissionForSettingKey,
+  permissionSatisfied,
+  type PermissionKey,
+} from "@/lib/admin-permissions";
+import { recordSecurityEvent } from "@/lib/audit";
+import { getClientIp } from "@/lib/rate-limit";
+
+function settingPermission(key: string, action: "read" | "write"): PermissionKey {
+  return `${permissionForSettingKey(key)}:${action}` as PermissionKey;
+}
 
 async function readSettings(db: ReturnType<typeof getDb>): Promise<Record<string, string>> {
   const result = await db.execute("SELECT * FROM settings");
@@ -49,7 +59,7 @@ export async function GET(request: NextRequest) {
         continue;
       }
       if (isOwnerOnlySettingKey(key)) continue;
-      if (session.permissions.has(permissionForSettingKey(key))) {
+      if (permissionSatisfied(session.permissions, settingPermission(key, "read"))) {
         visible[key] = value;
       }
     }
@@ -95,7 +105,7 @@ export async function POST(request: NextRequest) {
         forbidden.push(key);
         continue;
       }
-      if (!isOwner && !permissions.has(permissionForSettingKey(key))) {
+      if (!isOwner && !permissionSatisfied(permissions, settingPermission(key, "write"))) {
         forbidden.push(key);
         continue;
       }
@@ -113,6 +123,17 @@ export async function POST(request: NextRequest) {
 
     if (Object.keys(accepted).length === 0) {
       if (forbidden.length > 0) {
+        await recordSecurityEvent({
+          eventType: "settings_update_denied",
+          actor: session.email,
+          role,
+          ip: getClientIp(request),
+          userAgent: request.headers.get("user-agent") ?? "",
+          success: false,
+          target: "settings",
+          reason: "forbidden_keys",
+          metadata: { keys: forbidden.slice(0, 20) },
+        });
         // The account lacks the permission for the changed keys: say so
         // explicitly instead of returning a generic "nothing supplied" error.
         return NextResponse.json(
@@ -159,6 +180,21 @@ export async function POST(request: NextRequest) {
         [key, value] as never[]
       );
     }
+
+    await recordSecurityEvent({
+      eventType: "settings_updated",
+      actor: session.email,
+      role,
+      ip: getClientIp(request),
+      userAgent: request.headers.get("user-agent") ?? "",
+      success: true,
+      target: "settings",
+      metadata: {
+        keys: Object.keys(accepted).slice(0, 30),
+        rejected,
+        forbidden,
+      },
+    });
 
     return NextResponse.json({ message: "Settings updated", rejected, forbidden });
   } catch (error) {

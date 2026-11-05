@@ -14,8 +14,10 @@ import { ADMIN_COOKIE_NAME } from "@/lib/admin-cookie";
 import {
   ALL_ADMIN_PERMISSIONS,
   parseModeratorPermissions,
-  type AdminPermission,
+  permissionSatisfied,
+  type PermissionKey,
 } from "@/lib/admin-permissions";
+import { validateAdminSession } from "@/lib/admin-sessions";
 import { recordAccessDenied } from "@/lib/audit";
 import { getClientIp } from "@/lib/rate-limit";
 
@@ -45,12 +47,12 @@ export interface AdminSession {
   email: string;
   /**
    * Permission keys for the signed-in account. The OWNER always receives every
-   * key; a moderator receives exactly what was granted on its row.
+   * key; an admin/moderator receives exactly what was granted on its row.
    */
-  permissions: Set<AdminPermission>;
+  permissions: Set<PermissionKey>;
 }
 
-const ownerPermissionSet: Set<AdminPermission> = new Set(ALL_ADMIN_PERMISSIONS);
+const ownerPermissionSet: Set<PermissionKey> = new Set(ALL_ADMIN_PERMISSIONS);
 
 /**
  * Authenticates the request and returns the verified token payload.
@@ -137,6 +139,19 @@ async function authenticatePayload(payload: JwtPayload): Promise<AdminSession | 
     if (expectedNonce && payloadNonce !== expectedNonce) {
       return NextResponse.json({ error: "Session revoked. Please sign in again." }, { status: 401 });
     }
+
+    // New tokens carry a revocable session id. Legacy tokens issued before the
+    // admin_sessions table existed have no sid and remain valid through the
+    // nonce check above until they expire, so the upgrade signs nobody out.
+    if (payload.sid) {
+      const live = await validateAdminSession(payload.sid, email);
+      if (!live) {
+        return NextResponse.json(
+          { error: "Session revoked. Please sign in again." },
+          { status: 401 }
+        );
+      }
+    }
   } catch {
     return NextResponse.json({ error: "Authentication error" }, { status: 500 });
   }
@@ -163,7 +178,7 @@ async function authenticatePayload(payload: JwtPayload): Promise<AdminSession | 
 async function resolvePermissions(
   email: string,
   role: AdminRole
-): Promise<Set<AdminPermission> | null> {
+): Promise<Set<PermissionKey> | null> {
   if (role === "owner") {
     // The OWNER holds every key by definition.
     return ownerPermissionSet;
@@ -173,7 +188,7 @@ async function resolvePermissions(
     const { findModeratorByEmail, moderatorIsBlocked } = await import("./moderators");
     const moderator = await findModeratorByEmail(email);
     if (!moderator || moderatorIsBlocked(moderator)) return null;
-    return new Set<AdminPermission>(
+    return new Set<PermissionKey>(
       parseModeratorPermissions(moderator.permissions_json)
     );
   } catch {
@@ -189,7 +204,7 @@ async function resolvePermissions(
  */
 export async function authCheck(
   request: NextRequest,
-  allowedRoles: AdminRole[] = ["owner", "moderator"]
+  allowedRoles: AdminRole[] = ["owner", "admin", "moderator"]
 ): Promise<NextResponse | null> {
   const result = await authenticate(request);
   if (result instanceof NextResponse) return result;
@@ -219,13 +234,26 @@ export async function authCheck(
  */
 export async function requirePermission(
   request: NextRequest,
-  permission: AdminPermission
+  permission: PermissionKey
 ): Promise<NextResponse | null> {
+  const result = await requirePermissionSession(request, permission);
+  return result instanceof NextResponse ? result : null;
+}
+
+/**
+ * Same authorization as `requirePermission`, but returns the verified session
+ * so a mutating route can write an audit entry naming the real actor without a
+ * second authentication round-trip.
+ */
+export async function requirePermissionSession(
+  request: NextRequest,
+  permission: PermissionKey
+): Promise<AdminSession | NextResponse> {
   const session = await authenticate(request);
   if (session instanceof NextResponse) return session;
 
-  if (session.role === "owner") return null;
-  if (!session.permissions.has(permission)) {
+  if (session.role === "owner") return session;
+  if (!permissionSatisfied(session.permissions, permission)) {
     await recordAccessDenied({
       actor: session.email,
       role: session.role,
@@ -237,10 +265,36 @@ export async function requirePermission(
       { status: 403 }
     );
   }
-  return null;
+  return session;
 }
 
 /** Gate for owner-only operations (moderator management, approvals). */
 export async function requireOwner(request: NextRequest): Promise<NextResponse | null> {
   return authCheck(request, ["owner"]);
+}
+
+/**
+ * Owner-only gate that also returns the verified session, so account-management
+ * routes can pass the actor to the library and write a meaningful audit entry.
+ */
+export async function requireOwnerSession(
+  request: NextRequest
+): Promise<AdminSession | NextResponse> {
+  const session = await authenticate(request);
+  if (session instanceof NextResponse) return session;
+
+  if (session.role !== "owner") {
+    await recordAccessDenied({
+      actor: session.email,
+      role: session.role,
+      permission: "role:owner",
+      ...denialContext(request),
+    });
+    return NextResponse.json(
+      { error: "Insufficient permissions for this action" },
+      { status: 403 }
+    );
+  }
+
+  return session;
 }

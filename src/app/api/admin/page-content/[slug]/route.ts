@@ -5,7 +5,7 @@ import { getContentPage, resolvePageContent, savePageContent } from "@/lib/page-
 export const dynamic = "force-dynamic";
 
 export async function PUT(request: NextRequest, context: { params: Promise<{ slug: string }> }) {
-  const authError = await requirePermission(request, "pages");
+  const authError = await requirePermission(request, "pages:write");
   if (authError) return authError;
 
   const { slug } = await context.params;

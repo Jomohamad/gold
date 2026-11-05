@@ -21,7 +21,7 @@ import { randomBase32Secret, totpToken, verifyTotp } from "./totp";
  * routes only translate results into HTTP responses.
  */
 
-export type MfaAccountType = "owner" | "moderator" | "user";
+export type MfaAccountType = "owner" | "admin" | "moderator" | "user";
 
 export const MFA_ISSUER = "Gold Prices";
 export const RECOVERY_CODE_COUNT = 8;
@@ -112,7 +112,8 @@ export async function getMfaStatus(
   const pending = active === null ? (await loadMfaRow(accountType, email, false)) !== null : false;
   const required =
     (accountType === "owner" && (await ownerMfaRequired())) ||
-    (accountType === "moderator" && (await moderatorMfaRequired()));
+    ((accountType === "moderator" || accountType === "admin") &&
+      (await moderatorMfaRequired()));
   return { enrolled, pending, required };
 }
 
@@ -127,7 +128,7 @@ export async function loginMfaDecision(
     const forced = await ownerMfaRequired();
     return forced ? { required: true, enrolled } : { required: enrolled, enrolled };
   }
-  if (accountType === "moderator") {
+  if (accountType === "moderator" || accountType === "admin") {
     const forced = await moderatorMfaRequired();
     return forced ? { required: true, enrolled } : { required: enrolled, enrolled };
   }

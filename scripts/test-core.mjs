@@ -39,9 +39,13 @@ import {
   upsertGuestItem,
 } from "../src/lib/saved-items-core.ts";
 import {
+  ADMIN_ACTION_KEYS,
   ALL_ADMIN_PERMISSIONS,
+  ALL_PERMISSION_KEYS,
+  parseModeratorPermissions,
   permissionForAdminPath,
   permissionForSettingKey,
+  permissionSatisfied,
   resolveAdminPathAccess,
 } from "../src/lib/admin-permissions.ts";
 import {
@@ -627,6 +631,66 @@ test("resolveAdminPathAccess never grants beyond the server-side role", () => {
   assert.equal(resolveAdminPathAccess("moderator", ["market"], "/admin/market").allowed, true);
 });
 
+test("an admin-tier account is still limited to explicit grants", () => {
+  // `admin` is a label for a more senior delegated account, never an implicit
+  // permission grant. It behaves exactly like a moderator for authorization.
+  assert.equal(resolveAdminPathAccess("admin", new Set(), "/admin/prices").allowed, false);
+  assert.equal(
+    resolveAdminPathAccess("admin", new Set(["prices"]), "/admin/prices").allowed,
+    true
+  );
+  assert.equal(
+    resolveAdminPathAccess("admin", new Set(["prices:write"]), "/admin/prices").allowed,
+    true
+  );
+  // owner-only pages stay closed to the admin tier
+  assert.equal(
+    resolveAdminPathAccess("admin", new Set(ALL_ADMIN_PERMISSIONS), "/admin/security/accounts")
+      .allowed,
+    false
+  );
+});
+
+test("fine-grained action grants expand only in the documented direction", () => {
+  // A legacy resource grant keeps working and implies every action on it.
+  assert.equal(permissionSatisfied(["prices"], "prices:read"), true);
+  assert.equal(permissionSatisfied(["prices"], "prices:write"), true);
+  assert.equal(permissionSatisfied(new Set(["users"]), "users:write"), true);
+
+  // A write action implies the matching read, but read does not imply write.
+  assert.equal(permissionSatisfied(["prices:write"], "prices:read"), true);
+  assert.equal(permissionSatisfied(["prices:read"], "prices:write"), false);
+
+  // Action grants never leak into another resource.
+  assert.equal(permissionSatisfied(["news:write"], "prices:write"), false);
+  assert.equal(permissionSatisfied(["news:write"], "prices:read"), false);
+
+  // Page requirements are satisfied by an action grant on that resource.
+  assert.equal(permissionSatisfied(["news:write"], "news"), true);
+  assert.equal(permissionSatisfied(["securityLog:read"], "securityLog"), true);
+  assert.equal(permissionSatisfied(["news:write"], "pages"), false);
+
+  // Deny by default: a grant only expands within its own resource.
+  assert.equal(permissionSatisfied([], "prices:read"), false);
+  assert.equal(permissionSatisfied(["unknown"], "prices:read"), false);
+  assert.equal(permissionSatisfied(["prices"], "unknown:read"), false);
+});
+
+test("stored permission sets keep legacy keys and accept action keys", () => {
+  // Legacy grants are returned exactly as stored, preserving existing accounts.
+  assert.deepEqual(parseModeratorPermissions('["pages","market"]'), ["pages", "market"]);
+  // Unknown values are discarded, not turned into trust.
+  assert.deepEqual(parseModeratorPermissions(["pages", "made-up-role", "prices:write"]), [
+    "pages",
+    "prices:write",
+  ]);
+  // Object form (legacy boolean map) still parses.
+  assert.deepEqual(parseModeratorPermissions({ news: true, faq: false }), ["news"]);
+  // Both vocabularies are listed for the owner UI; no duplicates.
+  assert.equal(new Set(ALL_PERMISSION_KEYS).size, ALL_PERMISSION_KEYS.length);
+  assert.equal(ALL_PERMISSION_KEYS.length, ALL_ADMIN_PERMISSIONS.length + ADMIN_ACTION_KEYS.length);
+});
+
 /* -------------------------------------------------------------------------- */
 /* Footer management                                                          */
 /* -------------------------------------------------------------------------- */
@@ -962,6 +1026,7 @@ test("URL obfuscation leaves the homepage and operational paths readable", () =>
     "/account",
     "/login",
     "/register",
+    "/reset-password",
     "/out",
     "/og/item/gold/21K/2026-01-01",
     "/_next/static/chunk.js",

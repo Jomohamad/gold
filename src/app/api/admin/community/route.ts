@@ -9,7 +9,7 @@ export const dynamic = "force-dynamic";
 const ALLOWED_STATUS = new Set(["pending", "approved", "hidden", "deleted"]);
 
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "community");
+  const authError = await requirePermission(request, "community:moderate");
   if (authError) return authError;
 
   try {
@@ -66,7 +66,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const authError = await requirePermission(request, "community");
+  const authError = await requirePermission(request, "community:moderate");
   if (authError) return authError;
 
   try {
@@ -116,7 +116,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await requirePermission(request, "community");
+  const authError = await requirePermission(request, "community:moderate");
   if (authError) return authError;
 
   try {
@@ -147,7 +147,7 @@ export async function DELETE(request: NextRequest) {
  * the public POST route already sanitizes everything before it is stored.
  */
 export async function PUT(request: NextRequest) {
-  const authError = await requirePermission(request, "community");
+  const authError = await requirePermission(request, "community:moderate");
   if (authError) return authError;
 
   try {

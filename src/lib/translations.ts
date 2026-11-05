@@ -1351,6 +1351,50 @@ const translations: TranslationDict = {
   "admin.moderators.newPasswordPlaceholder": { ar: "كلمة مرور جديدة…", en: "New password…" },
   "admin.moderators.resetPassword": { ar: "إعادة تعيين", en: "Reset password" },
 
+  "admin.moderators.role": { ar: "الدور", en: "Role" },
+  "admin.moderators.roleAdmin": { ar: "مسؤول", en: "Administrator" },
+  "admin.moderators.roleModerator": { ar: "مشرف", en: "Moderator" },
+  "admin.moderators.resourcePermissions": { ar: "صلاحيات الأقسام", en: "Resource access" },
+  "admin.moderators.actionPermissions": { ar: "صلاحيات دقيقة", en: "Fine-grained actions" },
+  "admin.moderators.revokeSessions": { ar: "إنهاء الجلسات", en: "Revoke sessions" },
+  "admin.moderators.revokeSessionsConfirm": {
+    ar: "سيتم إنهاء كل جلسات هذا الحساب فورًا. هل تريد المتابعة؟",
+    en: "This will end every session for this account immediately. Continue?",
+  },
+  "admin.moderators.sessionsRevoked": { ar: "تم إنهاء كل الجلسات", en: "All sessions revoked" },
+  "admin.moderators.createResetLink": { ar: "رابط إعادة تعيين لمرة واحدة", en: "One-time reset link" },
+  "admin.moderators.resetLinkCreated": {
+    ar: "تم إنشاء رابط لمرة واحدة. انسخه الآن؛ لن يظهر مرة أخرى.",
+    en: "One-time link created. Copy it now; it will not be shown again.",
+  },
+  "admin.moderators.copyLink": { ar: "نسخ الرابط", en: "Copy link" },
+  "admin.moderators.linkCopied": { ar: "تم نسخ الرابط", en: "Link copied" },
+  "admin.moderators.copyFailed": { ar: "تعذر نسخ الرابط", en: "Could not copy the link" },
+
+  "admin.reset.title": { ar: "إعادة تعيين كلمة مرور الموظف", en: "Staff password reset" },
+  "admin.reset.missing": {
+    ar: "هذا الرابط غير مكتمل. اطلب من مالك الموقع رابطًا جديدًا.",
+    en: "This link is incomplete. Ask the site owner for a new one.",
+  },
+  "admin.reset.hint": {
+    ar: "اختر كلمة مرور قوية. سيتم إنهاء كل الجلسات السابقة لهذا الحساب بعد الحفظ.",
+    en: "Choose a strong password. All previous sessions for this account will be signed out.",
+  },
+  "admin.reset.newPassword": { ar: "كلمة المرور الجديدة", en: "New password" },
+  "admin.reset.confirmPassword": { ar: "تأكيد كلمة المرور", en: "Confirm password" },
+  "admin.reset.mismatch": { ar: "كلمتا المرور غير متطابقتين.", en: "The passwords do not match." },
+  "admin.reset.weak": {
+    ar: "يجب أن تتكون كلمة المرور من 8 أحرف على الأقل وتحتوي على حروف وأرقام.",
+    en: "The password must be at least 8 characters and include letters and numbers.",
+  },
+  "admin.reset.failed": { ar: "تعذر إعادة تعيين كلمة المرور.", en: "Could not reset the password." },
+  "admin.reset.success": {
+    ar: "تم تحديث كلمة المرور وإنهاء الجلسات السابقة. يمكنك تسجيل الدخول الآن.",
+    en: "Password updated and previous sessions signed out. You can sign in now.",
+  },
+  "admin.reset.goToLogin": { ar: "الذهاب إلى تسجيل الدخول", en: "Go to sign in" },
+  "admin.reset.submit": { ar: "حفظ كلمة المرور", en: "Save password" },
+
   "admin.users.subtitle": { ar: "عرض وإدارة حسابات أعضاء الموقع", en: "View and manage site member accounts" },
   "admin.users.refresh": { ar: "تحديث", en: "Refresh" },
   "admin.users.searchPlaceholder": { ar: "ابحث بالاسم أو البريد…", en: "Search by name or email…" },

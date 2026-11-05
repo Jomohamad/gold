@@ -8,7 +8,7 @@ import { parseManufacturerBody } from "@/lib/manufacturers";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "prices");
+  const authError = await requirePermission(request, "prices:write");
   if (authError) return authError;
 
   try {
@@ -27,7 +27,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await requirePermission(request, "prices");
+  const authError = await requirePermission(request, "prices:write");
   if (authError) return authError;
 
   const ip = getClientIp(request) || "unknown";

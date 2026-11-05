@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 
 /** Summary of every content-managed page, shown as the Admin → Pages list. */
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "pages");
+  const authError = await requirePermission(request, "pages:write");
   if (authError) return authError;
 
   try {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureDbInit } from "@/lib/admin-auth";
 import { checkAdminCredentials, generateToken, getAdminSessionNonce } from "@/lib/auth";
+import { createAdminSession } from "@/lib/admin-sessions";
 import { ADMIN_COOKIE_NAME, adminCookieOptions } from "@/lib/admin-cookie";
 
 import { verifyTurnstileToken } from "@/lib/turnstile";
@@ -174,7 +175,10 @@ export async function POST(request: NextRequest) {
     // failed-attempt counters for this IP and account (successful login wipes
     // the relevant rate-limit and CAPTCHA state).
     const nonce = await getAdminSessionNonce(email);
-    const token = generateToken(email, role, nonce);
+    // A fresh random session id is issued at every login (session-fixation
+    // protection) and can be revoked by logout without waiting for JWT expiry.
+    const session = await createAdminSession({ email, role, nonce, ip, userAgent });
+    const token = generateToken(email, role, nonce, session.id);
 
     await recordAdminLoginAttempt({
       email: normalizedEmail,

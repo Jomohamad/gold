@@ -3,6 +3,7 @@ import { getSetting, getSettings } from "@/lib/db";
 import { authenticateToken } from "@/lib/admin-auth";
 import { ADMIN_COOKIE_NAME } from "@/lib/admin-cookie";
 import { resolveAdminPathAccess } from "@/lib/admin-permissions";
+import { checkApiRequestOrigin } from "@/lib/csrf";
 import { isMaintenanceActive } from "@/lib/settings-utils";
 import {
   INTERNAL_PATH_HEADER,
@@ -199,7 +200,13 @@ const MAINTENANCE_EXEMPT_PREFIXES = [
   "/api/url",
 ] as const;
 
-const MAINTENANCE_EXEMPT_PATHS = new Set(["/login", "/register"]);
+const MAINTENANCE_EXEMPT_PATHS = new Set([
+  "/login",
+  "/register",
+  // A one-time staff password-reset link must keep working while the public
+  // site is under maintenance.
+  "/reset-password",
+]);
 
 function isMaintenanceExempt(pathname: string): boolean {
   if (MAINTENANCE_EXEMPT_PATHS.has(pathname)) return true;
@@ -569,6 +576,12 @@ function publicTokenPath(pathname: string): string | null {
 
 export async function proxy(request: NextRequest) {
   const pathname = request.nextUrl.pathname.replace(/\/+$/, "") || "/";
+
+  // Reject demonstrably cross-site state-changing API requests before any
+  // handler runs. Bearer-token and cron/webhook requests are exempt inside the
+  // helper; cookie-authenticated browser requests must be same-origin.
+  const crossOrigin = checkApiRequestOrigin(request, pathname);
+  if (crossOrigin) return crossOrigin;
 
   if (pathname === "/admin" || pathname.startsWith("/admin/")) {
     return guardAdminPage(request, pathname);

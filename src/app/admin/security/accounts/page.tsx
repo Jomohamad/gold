@@ -3,8 +3,11 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import {
+  Copy,
   KeyRound,
+  Link2,
   Loader2,
+  LogOut,
   Pencil,
   Plus,
   ShieldCheck,
@@ -19,16 +22,24 @@ import { Badge } from "@/components/ui/badge";
 import { useLanguage } from "@/contexts/language-context";
 import api from "@/lib/api";
 import {
+  ACTION_PERMISSION_LABELS,
+  ADMIN_ACTION_KEYS,
+  ADMIN_PERMISSION_KEYS,
   ALL_ADMIN_PERMISSIONS,
   PERMISSION_LABELS,
+  type AdminAction,
   type AdminPermission,
+  type PermissionKey,
 } from "@/lib/admin-permissions";
 
+type StaffRole = "admin" | "moderator";
+
 interface Moderator {
-  id: number;
+  public_id: string;
+  role: StaffRole;
   name: string;
   email: string;
-  permissions: AdminPermission[];
+  permissions: PermissionKey[];
   is_active: number;
   status: string;
   suspension_reason: string;
@@ -43,9 +54,14 @@ function apiErrorMessage(error: unknown): string {
 }
 
 /**
- * Owner-only management of moderator accounts. Every account keeps a salted
- * hash, a session nonce and a permission set; the owner can suspend (with an
- * optional expiry), disable, reset passwords and remove staff here.
+ * Owner-only management of staff accounts. Every account keeps a salted hash, a
+ * session nonce and an explicit permission set. The Owner can create admin or
+ * moderator accounts, change their role, grant individual resource or
+ * fine-grained action permissions, suspend/disable, revoke sessions, issue a
+ * one-time reset link and remove staff here.
+ *
+ * The UI never decides authorization: every mutation is re-checked by the
+ * owner-only server route, and the browser only sends `public_id` values.
  */
 export default function AdminModeratorsPage() {
   const { t } = useLanguage();
@@ -54,7 +70,7 @@ export default function AdminModeratorsPage() {
   const [loading, setLoading] = useState(true);
   const [reloadKey, setReloadKey] = useState(0);
   const [showCreate, setShowCreate] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -123,10 +139,12 @@ export default function AdminModeratorsPage() {
         <div className="flex flex-col gap-3">
           {moderators.map((mod) => (
             <ModeratorCard
-              key={mod.id}
+              key={mod.public_id}
               moderator={mod}
-              editing={editingId === mod.id}
-              onToggleEdit={() => setEditingId((cur) => (cur === mod.id ? null : mod.id))}
+              editing={editingId === mod.public_id}
+              onToggleEdit={() =>
+                setEditingId((cur) => (cur === mod.public_id ? null : mod.public_id))
+              }
               onChanged={reload}
             />
           ))}
@@ -147,14 +165,15 @@ function CreateModeratorCard({
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [permissions, setPermissions] = useState<AdminPermission[]>(["faq"]);
+  const [role, setRole] = useState<StaffRole>("moderator");
+  const [permissions, setPermissions] = useState<PermissionKey[]>(["faq"]);
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
-      await api.post("/admin/moderators", { name, email, password, permissions });
+      await api.post("/admin/moderators", { name, email, password, role, permissions });
       toast.success(t("admin.moderators.created"));
       onCreated();
     } catch (error) {
@@ -189,20 +208,33 @@ function CreateModeratorCard({
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="text-sm font-medium text-foreground">{t("admin.moderators.password")}</label>
-            <Input
-              type="password"
-              dir="ltr"
-              minLength={8}
-              autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-              placeholder="••••••••"
-              className="h-10"
-            />
-            <p className="text-xs text-muted-foreground">{t("admin.moderators.passwordHint")}</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-foreground">{t("admin.moderators.password")}</label>
+              <Input
+                type="password"
+                dir="ltr"
+                minLength={8}
+                autoComplete="new-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                required
+                placeholder="••••••••"
+                className="h-10"
+              />
+              <p className="text-xs text-muted-foreground">{t("admin.moderators.passwordHint")}</p>
+            </div>
+            <div className="space-y-1.5">
+              <label className="text-sm font-medium text-foreground">{t("admin.moderators.role")}</label>
+              <select
+                value={role}
+                onChange={(e) => setRole(e.target.value === "admin" ? "admin" : "moderator")}
+                className="h-10 w-full rounded-md border border-input bg-background px-2 text-sm"
+              >
+                <option value="moderator">{t("admin.moderators.roleModerator")}</option>
+                <option value="admin">{t("admin.moderators.roleAdmin")}</option>
+              </select>
+            </div>
           </div>
 
           <PermissionEditor
@@ -251,18 +283,39 @@ function StatusBadge({ status }: { status: string }) {
   );
 }
 
-function PermissionBadges({ permissions, lang }: { permissions: AdminPermission[]; lang: string }) {
+function RoleBadge({ role }: { role: StaffRole }) {
+  const { t } = useLanguage();
+  return (
+    <Badge
+      variant="outline"
+      className={
+        role === "admin"
+          ? "border-sky-500/40 text-[10px] text-sky-400"
+          : "border-border text-[10px] text-muted-foreground"
+      }
+    >
+      {role === "admin" ? t("admin.moderators.roleAdmin") : t("admin.moderators.roleModerator")}
+    </Badge>
+  );
+}
+
+function PermissionBadges({ permissions, lang }: { permissions: PermissionKey[]; lang: string }) {
   const { t } = useLanguage();
   if (permissions.length === 0) {
     return <span className="text-xs text-muted-foreground">{t("admin.moderators.noPermissions")}</span>;
   }
   return (
     <div className="flex flex-wrap gap-1">
-      {permissions.map((p) => (
-        <Badge key={p} variant="outline" className="text-[10px] text-muted-foreground">
-          {PERMISSION_LABELS[p]?.[lang === "ar" ? "ar" : "en"] ?? p}
-        </Badge>
-      ))}
+      {permissions.map((p) => {
+        const label =
+          (PERMISSION_LABELS as Record<string, { ar: string; en: string }>)[p] ??
+          (ACTION_PERMISSION_LABELS as Record<string, { ar: string; en: string }>)[p];
+        return (
+          <Badge key={p} variant="outline" className="text-[10px] text-muted-foreground">
+            {label?.[lang === "ar" ? "ar" : "en"] ?? p}
+          </Badge>
+        );
+      })}
     </div>
   );
 }
@@ -274,49 +327,76 @@ function PermissionEditor({
   onAll,
   onNone,
 }: {
-  permissions: AdminPermission[];
+  permissions: PermissionKey[];
   lang: string;
-  onChange: (permissions: AdminPermission[]) => void;
+  onChange: (permissions: PermissionKey[]) => void;
   onAll: () => void;
   onNone: () => void;
 }) {
   const { t } = useLanguage();
+
+  const toggle = (permission: PermissionKey) =>
+    onChange(
+      permissions.includes(permission)
+        ? permissions.filter((p) => p !== permission)
+        : [...permissions, permission]
+    );
+
+  const renderKey = (
+    permission: AdminPermission | AdminAction,
+    labels: Record<string, { ar: string; en: string }>
+  ) => (
+    <label
+      key={permission}
+      className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-2 py-1.5 text-xs"
+    >
+      <input
+        type="checkbox"
+        checked={permissions.includes(permission)}
+        onChange={() => toggle(permission)}
+        className="accent-[var(--apple-pricing-blue)]"
+      />
+      <span className="text-foreground">
+        {labels[permission]?.[lang === "ar" ? "ar" : "en"] ?? permission}
+      </span>
+    </label>
+  );
+
   return (
-    <div className="space-y-2">
-      <div className="flex items-center justify-between">
-        <label className="text-sm font-medium text-foreground">{t("admin.moderators.permissions")}</label>
-        <div className="flex gap-2 text-xs">
-          <button type="button" onClick={onAll} className="text-[var(--apple-blue)] hover:underline">
-            {t("admin.moderators.all")}
-          </button>
-          <button type="button" onClick={onNone} className="text-muted-foreground hover:underline">
-            {t("admin.moderators.none")}
-          </button>
+    <div className="space-y-4">
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <label className="text-sm font-medium text-foreground">{t("admin.moderators.permissions")}</label>
+          <div className="flex gap-2 text-xs">
+            <button type="button" onClick={onAll} className="text-[var(--apple-blue)] hover:underline">
+              {t("admin.moderators.all")}
+            </button>
+            <button type="button" onClick={onNone} className="text-muted-foreground hover:underline">
+              {t("admin.moderators.none")}
+            </button>
+          </div>
+        </div>
+        <p className="text-xs text-muted-foreground">{t("admin.moderators.resourcePermissions")}</p>
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+          {ADMIN_PERMISSION_KEYS.map((permission) =>
+            renderKey(
+              permission,
+              PERMISSION_LABELS as unknown as Record<string, { ar: string; en: string }>
+            )
+          )}
         </div>
       </div>
-      <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
-        {ALL_ADMIN_PERMISSIONS.map((permission) => (
-          <label
-            key={permission}
-            className="flex cursor-pointer items-center gap-2 rounded-lg border border-border px-2 py-1.5 text-xs"
-          >
-            <input
-              type="checkbox"
-              checked={permissions.includes(permission)}
-              onChange={() =>
-                onChange(
-                  permissions.includes(permission)
-                    ? permissions.filter((p) => p !== permission)
-                    : [...permissions, permission]
-                )
-              }
-              className="accent-[var(--apple-pricing-blue)]"
-            />
-            <span className="text-foreground">
-              {PERMISSION_LABELS[permission]?.[lang === "ar" ? "ar" : "en"] ?? permission}
-            </span>
-          </label>
-        ))}
+
+      <div className="space-y-2">
+        <p className="text-xs text-muted-foreground">{t("admin.moderators.actionPermissions")}</p>
+        <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-3">
+          {ADMIN_ACTION_KEYS.map((permission) =>
+            renderKey(
+              permission,
+              ACTION_PERMISSION_LABELS as unknown as Record<string, { ar: string; en: string }>
+            )
+          )}
+        </div>
       </div>
     </div>
   );
@@ -336,13 +416,15 @@ function ModeratorCard({
   const { t, lang } = useLanguage();
   const [name, setName] = useState(moderator.name);
   const [email, setEmail] = useState(moderator.email);
-  const [permissions, setPermissions] = useState<AdminPermission[]>(moderator.permissions);
+  const [role, setRole] = useState<StaffRole>(moderator.role);
+  const [permissions, setPermissions] = useState<PermissionKey[]>(moderator.permissions);
   const [status, setStatus] = useState(moderator.status);
   const [reason, setReason] = useState(moderator.suspension_reason);
   const [expiry, setExpiry] = useState(
     moderator.suspension_expires_at ? moderator.suspension_expires_at.slice(0, 16) : ""
   );
   const [newPassword, setNewPassword] = useState("");
+  const [resetLink, setResetLink] = useState("");
   const [saving, setSaving] = useState(false);
 
   const handleSave = async (e: React.FormEvent) => {
@@ -354,9 +436,10 @@ function ModeratorCard({
     setSaving(true);
     try {
       const patch: Record<string, unknown> = {
-        id: moderator.id,
+        public_id: moderator.public_id,
         name,
         email,
+        role,
         permissions,
         status,
         suspension_reason: status === "suspended" ? reason : "",
@@ -378,7 +461,10 @@ function ModeratorCard({
     if (!newPassword) return;
     setSaving(true);
     try {
-      await api.put("/admin/moderators", { id: moderator.id, password: newPassword });
+      await api.put("/admin/moderators", {
+        public_id: moderator.public_id,
+        password: newPassword,
+      });
       setNewPassword("");
       toast.success(t("admin.moderators.passwordReset"));
       onChanged();
@@ -389,11 +475,52 @@ function ModeratorCard({
     }
   };
 
+  const handleRevokeSessions = async () => {
+    if (!window.confirm(t("admin.moderators.revokeSessionsConfirm"))) return;
+    setSaving(true);
+    try {
+      await api.put("/admin/moderators", {
+        public_id: moderator.public_id,
+        action: "revoke-sessions",
+      });
+      toast.success(t("admin.moderators.sessionsRevoked"));
+      onChanged();
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateResetLink = async () => {
+    setSaving(true);
+    try {
+      const { data } = await api.post<{ link: string }>("/admin/moderators/reset-link", {
+        public_id: moderator.public_id,
+      });
+      setResetLink(data.link);
+      toast.success(t("admin.moderators.resetLinkCreated"));
+    } catch (error) {
+      toast.error(apiErrorMessage(error));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCopyLink = async () => {
+    try {
+      await navigator.clipboard.writeText(resetLink);
+      toast.success(t("admin.moderators.linkCopied"));
+    } catch {
+      toast.error(t("admin.moderators.copyFailed"));
+    }
+  };
+
   const handleDelete = async () => {
     if (!window.confirm(t("admin.moderators.deleteConfirm"))) return;
     setSaving(true);
     try {
-      await api.delete(`/admin/moderators?id=${moderator.id}`);
+      await api.delete(`/admin/moderators?public_id=${encodeURIComponent(moderator.public_id)}`);
       toast.success(t("admin.moderators.deleted"));
       onChanged();
     } catch (error) {
@@ -412,6 +539,7 @@ function ModeratorCard({
               <div className="flex flex-wrap items-center gap-2">
                 <span className="font-semibold text-foreground">{moderator.name}</span>
                 <StatusBadge status={moderator.status} />
+                <RoleBadge role={moderator.role} />
               </div>
               <p className="font-mono text-xs text-muted-foreground" dir="ltr">
                 {moderator.email}
@@ -427,11 +555,40 @@ function ModeratorCard({
                   {t("admin.moderators.suspendReason")}: {moderator.suspension_reason}
                 </p>
               )}
+              {resetLink && (
+                <div className="flex flex-wrap items-center gap-2 pt-1">
+                  <Input readOnly value={resetLink} dir="ltr" className="h-8 max-w-md font-mono text-xs" />
+                  <Button type="button" variant="outline" size="sm" onClick={handleCopyLink} className="gap-1.5">
+                    <Copy className="size-3.5" />
+                    {t("admin.moderators.copyLink")}
+                  </Button>
+                </div>
+              )}
             </div>
-            <div className="flex shrink-0 gap-2">
+            <div className="flex shrink-0 flex-wrap gap-2">
               <Button variant="outline" size="sm" onClick={onToggleEdit} className="gap-1.5">
                 <Pencil className="size-3.5" />
                 {t("admin.moderators.edit")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleRevokeSessions}
+                disabled={saving}
+                className="gap-1.5"
+              >
+                <LogOut className="size-3.5" />
+                {t("admin.moderators.revokeSessions")}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleCreateResetLink}
+                disabled={saving}
+                className="gap-1.5"
+              >
+                <Link2 className="size-3.5" />
+                {t("admin.moderators.createResetLink")}
               </Button>
               <Button
                 variant="outline"
@@ -455,6 +612,20 @@ function ModeratorCard({
               <div className="space-y-1.5">
                 <label className="text-sm font-medium text-foreground">{t("admin.moderators.email")}</label>
                 <Input value={email} onChange={(e) => setEmail(e.target.value)} required dir="ltr" className="h-9" />
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <label className="text-sm font-medium text-foreground">{t("admin.moderators.role")}</label>
+                <select
+                  value={role}
+                  onChange={(e) => setRole(e.target.value === "admin" ? "admin" : "moderator")}
+                  className="h-9 w-full rounded-md border border-input bg-background px-2 text-sm"
+                >
+                  <option value="moderator">{t("admin.moderators.roleModerator")}</option>
+                  <option value="admin">{t("admin.moderators.roleAdmin")}</option>
+                </select>
               </div>
             </div>
 
@@ -510,7 +681,7 @@ function ModeratorCard({
               <Button type="button" variant="ghost" onClick={onToggleEdit}>
                 {t("admin.moderators.cancel")}
               </Button>
-              <div className="ms-auto flex items-center gap-2">
+              <div className="ms-auto flex flex-wrap items-center gap-2">
                 <Input
                   type="password"
                   dir="ltr"

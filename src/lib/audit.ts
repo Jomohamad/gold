@@ -8,7 +8,7 @@ import { getDb, ensureInitialized } from "./db";
  * and whether it succeeded. Passwords and tokens are never stored.
  */
 
-export type AdminRoleName = "owner" | "moderator";
+export type AdminRoleName = "owner" | "admin" | "moderator";
 
 export interface AdminLoginAttempt {
   email: string;
@@ -58,6 +58,37 @@ function cleanUserAgent(ua: string): string {
   return ua.replace(/\s+/g, " ").trim().slice(0, 300);
 }
 
+const SECRET_METADATA_KEY = /password|passwd|secret|token|hash|cookie|authorization|credential/i;
+
+/**
+ * Serializes non-secret metadata. Callers must already avoid credentials, and
+ * this second layer strips any key that looks like secret material so a future
+ * caller cannot accidentally persist a token or password in the audit log.
+ */
+function cleanMetadata(metadata: Record<string, unknown> | undefined): string {
+  if (!metadata) return "{}";
+  const safe: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(metadata)) {
+    if (SECRET_METADATA_KEY.test(key)) continue;
+    if (value === undefined || typeof value === "function" || typeof value === "symbol") continue;
+    if (typeof value === "string") {
+      safe[key] = value.slice(0, 300);
+    } else if (typeof value === "number" || typeof value === "boolean" || value === null) {
+      safe[key] = value;
+    } else if (Array.isArray(value)) {
+      safe[key] = value
+        .filter((item) => typeof item === "string" || typeof item === "number" || typeof item === "boolean")
+        .slice(0, 40)
+        .map((item) => (typeof item === "string" ? item.slice(0, 120) : item));
+    }
+  }
+  try {
+    return JSON.stringify(safe).slice(0, 4000);
+  } catch {
+    return "{}";
+  }
+}
+
 /**
  * Appends one security event. Never throws into the caller: an audit-log
  * failure must not turn a successful login into an error.
@@ -71,6 +102,7 @@ export async function recordSecurityEvent(params: {
   success?: boolean;
   reason?: string;
   target?: string;
+  metadata?: Record<string, unknown>;
 }): Promise<void> {
   try {
     await ensureInitialized();
@@ -78,8 +110,8 @@ export async function recordSecurityEvent(params: {
     const ua = cleanUserAgent(params.userAgent || "");
     await db.execute(
       `INSERT INTO security_audit_log
-         (event_type, actor, target, role, ip_address, user_agent, device, browser, os, success, reason)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+         (event_type, actor, target, role, ip_address, user_agent, device, browser, os, success, reason, metadata_json)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       [
         params.eventType,
         String(params.actor || "").slice(0, 320),
@@ -92,6 +124,7 @@ export async function recordSecurityEvent(params: {
         classifyOs(ua),
         params.success ? 1 : 0,
         String(params.reason || "").slice(0, 120),
+        cleanMetadata(params.metadata),
       ]
     );
   } catch (error) {
@@ -174,6 +207,7 @@ export interface AccessLogRow {
   user_agent: string;
   success: number;
   reason: string;
+  metadata_json: string;
   created_at: string;
 }
 
@@ -187,7 +221,7 @@ export async function listSecurityEvents(
   const capped = Math.min(Math.max(Number(limit) || 100, 1), 500);
 
   const columns = `id, event_type, actor, target, role, ip_address, device, browser, os,
-              user_agent, success, reason, created_at`;
+              user_agent, success, reason, metadata_json, created_at`;
 
   if (eventType) {
     const result = await db.execute(

@@ -1,4 +1,5 @@
-﻿import { createClient, type Client as LibsqlClient, type InArgs, type InStatement } from "@libsql/client";
+﻿import { randomBytes } from "node:crypto";
+import { createClient, type Client as LibsqlClient, type InArgs, type InStatement } from "@libsql/client";
 import { hasExpired } from "./settings-utils";
 import {
   DEFAULT_FOOTER_LINKS,
@@ -276,6 +277,7 @@ export async function initDb(): Promise<void> {
     os: "TEXT NOT NULL DEFAULT ''",
     success: "INTEGER NOT NULL DEFAULT 0",
     reason: "TEXT NOT NULL DEFAULT ''",
+    metadata_json: "TEXT NOT NULL DEFAULT '{}'",
   };
   for (const [column, definition] of Object.entries(auditColumns)) {
     try {
@@ -290,6 +292,60 @@ export async function initDb(): Promise<void> {
     `CREATE INDEX IF NOT EXISTS idx_security_audit_event ON security_audit_log (event_type, created_at)`
   );
 
+  // ---------------------------------------------------------------------
+  // Revocable admin sessions.
+  //
+  // Every newly issued admin token carries a random session id. Logout can
+  // revoke exactly that session, while password changes rotate the account
+  // nonce and revoke every session at once. Tokens issued before this table
+  // existed have no sid and keep working through the legacy nonce check until
+  // they expire, so no existing session is invalidated by the upgrade.
+  // ---------------------------------------------------------------------
+  await db.execute(`CREATE TABLE IF NOT EXISTS admin_sessions (
+    id TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    role TEXT NOT NULL DEFAULT '',
+    nonce TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at INTEGER NOT NULL,
+    revoked_at TEXT,
+    revoked_reason TEXT NOT NULL DEFAULT '',
+    ip_address TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT ''
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_admin_sessions_email ON admin_sessions(email, expires_at)"
+  );
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_admin_sessions_expiry ON admin_sessions(expires_at)"
+  );
+
+  // ---------------------------------------------------------------------
+  // One-time protected links / tokens.
+  //
+  // Only a SHA-256 hash of the secret is stored, never the token itself. Rows
+  // are single-use, expire, and can be revoked. The public id is included in
+  // the token so validation is a primary-key lookup instead of a table scan.
+  // ---------------------------------------------------------------------
+  await db.execute(`CREATE TABLE IF NOT EXISTS protected_tokens (
+    id TEXT PRIMARY KEY,
+    purpose TEXT NOT NULL,
+    subject TEXT NOT NULL DEFAULT '',
+    secret_hash TEXT NOT NULL,
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at INTEGER NOT NULL,
+    used_at TEXT,
+    revoked_at TEXT,
+    metadata_json TEXT NOT NULL DEFAULT '{}'
+  )`);
+  await db.execute(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_protected_tokens_hash ON protected_tokens(secret_hash)"
+  );
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_protected_tokens_purpose ON protected_tokens(purpose, subject, expires_at)"
+  );
 
   await db.execute(`CREATE TABLE IF NOT EXISTS homepage_blocks (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -629,6 +685,37 @@ export async function initDb(): Promise<void> {
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
   await db.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_moderators_email ON moderators(email)");
+
+  // ---------------------------------------------------------------------
+  // Staff role tiers and opaque public identifiers.
+  //
+  // `role` is additive and defaults every pre-existing row to 'moderator', so
+  // upgrading the schema can never silently promote an existing account. Only
+  // the Owner can set 'admin' through the owner-only account API.
+  //
+  // `public_id` is the random identifier exposed to the panel. Numeric primary
+  // keys stay internal so API responses/URLs never leak row counts or allow a
+  // caller to enumerate sensitive administrative records.
+  // ---------------------------------------------------------------------
+  await ensureColumn(
+    db,
+    "moderators",
+    "role",
+    "role TEXT NOT NULL DEFAULT 'moderator'"
+  );
+  await ensureColumn(db, "moderators", "public_id", "public_id TEXT");
+  const missingPublicIds = await db.execute(
+    "SELECT id FROM moderators WHERE public_id IS NULL OR public_id = ''"
+  );
+  for (const row of missingPublicIds.rows as AnyRecord[]) {
+    await db.execute("UPDATE moderators SET public_id = ? WHERE id = ?", [
+      randomBytes(18).toString("hex"),
+      Number(row.id),
+    ]);
+  }
+  await db.execute(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_moderators_public_id ON moderators(public_id)"
+  );
 
   await db.execute(`CREATE TABLE IF NOT EXISTS post_comments (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

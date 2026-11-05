@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { deleteSetting, ensureInitialized, getDb, getSetting, setSetting } from "./db";
 import { generateNonce, hashPassword, validatePasswordStrength } from "./password";
 import { breachErrorForPassword } from "./breach-check";
@@ -5,9 +6,11 @@ import { roleForEmail } from "./auth";
 import { INSECURE_DEFAULTS } from "./env";
 import {
   ALL_ADMIN_PERMISSIONS,
+  ALL_PERMISSION_KEYS,
   parseModeratorPermissions,
-  type AdminPermission,
+  type PermissionKey,
 } from "./admin-permissions";
+import { revokeAdminSessionsForEmail } from "./admin-sessions";
 
 /**
  * Moderator accounts.
@@ -25,8 +28,16 @@ import {
 
 export type ModeratorStatus = "active" | "suspended" | "disabled";
 
+/**
+ * Staff tiers below the Owner. `admin` is a label for a more senior delegated
+ * account; it never bypasses a permission check and can never manage accounts.
+ */
+export type StaffRole = "admin" | "moderator";
+
 export interface ModeratorRow {
   id: number;
+  public_id: string;
+  role: StaffRole;
   name: string;
   email: string;
   password_hash: string;
@@ -43,10 +54,12 @@ export interface ModeratorRow {
 
 /** Moderator data that may be returned to clients. Never includes the hash. */
 export interface PublicModerator {
-  id: number;
+  /** Random public identifier used by the API/UI instead of the DB primary key. */
+  public_id: string;
+  role: StaffRole;
   name: string;
   email: string;
-  permissions: AdminPermission[];
+  permissions: PermissionKey[];
   is_active: number;
   status: ModeratorStatus;
   suspension_reason: string;
@@ -56,6 +69,7 @@ export interface PublicModerator {
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ALL_PERMISSION_SET_FOR_DEDUPE = new Set<string>(ALL_PERMISSION_KEYS);
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -87,6 +101,8 @@ export function moderatorIsBlocked(row: {
 function rowToModerator(row: Record<string, unknown>): ModeratorRow {
   return {
     id: Number(row.id),
+    public_id: String(row.public_id ?? ""),
+    role: String(row.role) === "admin" ? "admin" : "moderator",
     name: String(row.name ?? ""),
     email: String(row.email ?? ""),
     password_hash: String(row.password_hash ?? ""),
@@ -106,7 +122,8 @@ function rowToModerator(row: Record<string, unknown>): ModeratorRow {
 
 function toPublicModerator(row: ModeratorRow): PublicModerator {
   return {
-    id: row.id,
+    public_id: row.public_id,
+    role: row.role,
     name: row.name,
     email: row.email,
     permissions: parseModeratorPermissions(row.permissions_json),
@@ -132,12 +149,24 @@ export async function getModeratorNonceByEmail(email: string): Promise<string> {
   return mod?.nonce ?? "";
 }
 
+/** Looks up an account by its random public identifier (never a DB primary key). */
+export async function findModeratorByPublicId(publicId: string): Promise<ModeratorRow | null> {
+  if (!publicId || typeof publicId !== "string") return null;
+  await ensureInitialized();
+  const db = getDb();
+  const result = await db.execute("SELECT * FROM moderators WHERE public_id = ?", [
+    publicId.trim(),
+  ]);
+  const row = result.rows[0] as Record<string, unknown> | undefined;
+  return row ? rowToModerator(row) : null;
+}
+
 export async function listModerators(): Promise<PublicModerator[]> {
   await ensureInitialized();
   const db = getDb();
   const result = await db.execute(
-    `SELECT id, name, email, permissions_json, is_active, status, suspension_reason,
-            suspension_expires_at, last_login_at, created_at
+    `SELECT id, public_id, role, name, email, permissions_json, is_active, status,
+            suspension_reason, suspension_expires_at, last_login_at, created_at
      FROM moderators ORDER BY id ASC`
   );
   return (result.rows as Record<string, unknown>[]).map((row) =>
@@ -145,13 +174,15 @@ export async function listModerators(): Promise<PublicModerator[]> {
   );
 }
 
-export type ModeratorResult = { ok: true; id?: number } | { ok: false; error: string };
+export type ModeratorResult = { ok: true; id?: number; publicId?: string } | { ok: false; error: string };
 
 export async function createModerator(input: {
   name: string;
   email: string;
   password: string;
-  permissions: AdminPermission[];
+  permissions: PermissionKey[];
+  role?: StaffRole;
+  actorEmail?: string;
 }): Promise<ModeratorResult> {
   const email = normalizeEmail(input.email);
   if (!EMAIL_RE.test(email)) {
@@ -165,30 +196,47 @@ export async function createModerator(input: {
   if (ownerEmail && email === normalizeEmail(ownerEmail)) {
     return { ok: false, error: "This is the owner account; choose a different address." };
   }
+
+  const role: StaffRole = input.role === "admin" ? "admin" : "moderator";
+  // Defence in depth: creating an `admin` tier account is an owner-only action,
+  // even if a future caller reaches this helper outside the owner-only route.
+  if (role === "admin" && input.actorEmail && roleForEmail(input.actorEmail) !== "owner") {
+    return { ok: false, error: "Only the owner can create an admin account." };
+  }
+
   const strength = validatePasswordStrength(input.password);
   if (!strength.ok) return { ok: false, error: strength.error as string };
   const breachError = await breachErrorForPassword(input.password);
   if (breachError) return { ok: false, error: breachError };
 
   if (await findModeratorByEmail(email)) {
-    return { ok: false, error: "A moderator with this email already exists." };
+    return { ok: false, error: "A staff account with this email already exists." };
   }
 
   const permissions = dedupePermissions(input.permissions);
+  const publicId = randomBytes(18).toString("hex");
 
   await ensureInitialized();
   const db = getDb();
   try {
     const result = await db.execute(
       `INSERT INTO moderators
-         (name, email, password_hash, permissions_json, is_active, status, nonce, created_at, updated_at)
-       VALUES (?, ?, ?, ?, 1, 'active', ?, datetime('now'), datetime('now'))`,
-      [name, email, hashPassword(input.password), JSON.stringify(permissions), generateNonce()]
+         (public_id, role, name, email, password_hash, permissions_json, is_active, status, nonce, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, 1, 'active', ?, datetime('now'), datetime('now'))`,
+      [
+        publicId,
+        role,
+        name,
+        email,
+        hashPassword(input.password),
+        JSON.stringify(permissions),
+        generateNonce(),
+      ]
     );
-    return { ok: true, id: Number(result.lastInsertRowid) };
+    return { ok: true, id: Number(result.lastInsertRowid), publicId };
   } catch (error) {
     if (isUniqueViolation(error)) {
-      return { ok: false, error: "A moderator with this email already exists." };
+      return { ok: false, error: "A staff account with this email already exists." };
     }
     throw error;
   }
@@ -197,19 +245,36 @@ export async function createModerator(input: {
 export type ModeratorPatch = {
   name?: string;
   email?: string;
-  permissions?: AdminPermission[];
+  role?: StaffRole;
+  permissions?: PermissionKey[];
   status?: ModeratorStatus;
   suspension_reason?: string;
   suspension_expires_at?: string | null;
   password?: string;
 };
 
-export async function updateModerator(id: number, patch: ModeratorPatch): Promise<ModeratorResult> {
+export async function updateModerator(
+  id: number,
+  patch: ModeratorPatch,
+  actorEmail?: string
+): Promise<ModeratorResult> {
   await ensureInitialized();
   const db = getDb();
 
   const existing = await findModeratorById(id);
-  if (!existing) return { ok: false, error: "Moderator not found." };
+  if (!existing) return { ok: false, error: "Staff account not found." };
+
+  // The environment-owned Owner is never a manageable row. Even a legacy row
+  // that happens to carry the owner address cannot be edited through this path.
+  if (roleForEmail(existing.email) === "owner" || (process.env.ADMIN_EMAIL && normalizeEmail(existing.email) === normalizeEmail(process.env.ADMIN_EMAIL))) {
+    return { ok: false, error: "The owner account cannot be modified through this path." };
+  }
+
+  // Account, role, permission and password changes are owner-only. The route is
+  // already owner-only; this is the server-side backstop for other callers.
+  if (actorEmail && roleForEmail(actorEmail) !== "owner") {
+    return { ok: false, error: "Only the owner can update staff accounts." };
+  }
 
   const updates: string[] = [];
   const args: unknown[] = [];
@@ -233,6 +298,13 @@ export async function updateModerator(id: number, patch: ModeratorPatch): Promis
     }
     updates.push("email = ?");
     args.push(email);
+  }
+  if (patch.role !== undefined) {
+    if (patch.role !== "admin" && patch.role !== "moderator") {
+      return { ok: false, error: "Invalid role." };
+    }
+    updates.push("role = ?");
+    args.push(patch.role);
   }
   if (patch.permissions !== undefined) {
     updates.push("permissions_json = ?");
@@ -274,10 +346,32 @@ export async function updateModerator(id: number, patch: ModeratorPatch): Promis
   args.push(id);
 
   await db.execute(`UPDATE moderators SET ${updates.join(", ")} WHERE id = ?`, args as never[]);
-  return { ok: true, id };
+
+  // A password reset rotates the nonce, which already invalidates every token.
+  // Also mark the revocable session rows so the audit/session list is truthful.
+  if (patch.password !== undefined) {
+    try {
+      await revokeAdminSessionsForEmail(existing.email, "password_reset");
+    } catch {
+      // The nonce rotation above is the security boundary; session bookkeeping
+      // must not turn a successful reset into a failure.
+    }
+  }
+
+  // Suspension/disable is enforced on every request by resolvePermissions, but
+  // marking the session rows revoked keeps the owner's session view truthful.
+  if (patch.status === "suspended" || patch.status === "disabled") {
+    try {
+      await revokeAdminSessionsForEmail(existing.email, `account_${patch.status}`);
+    } catch {
+      // Non-fatal: the blocked-state check still denies the account.
+    }
+  }
+
+  return { ok: true, id, publicId: existing.public_id };
 }
 
-async function findModeratorById(id: number): Promise<ModeratorRow | null> {
+export async function findModeratorById(id: number): Promise<ModeratorRow | null> {
   await ensureInitialized();
   const db = getDb();
   const result = await db.execute("SELECT * FROM moderators WHERE id = ?", [id]);
@@ -285,12 +379,67 @@ async function findModeratorById(id: number): Promise<ModeratorRow | null> {
   return row ? rowToModerator(row) : null;
 }
 
-/** Removes a moderator row entirely. Their token stops resolving immediately. */
-export async function deleteModerator(id: number): Promise<ModeratorResult> {
+/** Removes a staff row entirely. Their token stops resolving immediately. */
+export async function deleteModerator(
+  id: number,
+  actorEmail?: string
+): Promise<ModeratorResult> {
   await ensureInitialized();
   const db = getDb();
+
+  const existing = await findModeratorById(id);
+  if (!existing) return { ok: false, error: "Staff account not found." };
+
+  // Owner protection: the owner is environment-defined and can never be deleted
+  // by an ordinary account-management call, including a legacy duplicate row.
+  if (
+    roleForEmail(existing.email) === "owner" ||
+    (process.env.ADMIN_EMAIL &&
+      normalizeEmail(existing.email) === normalizeEmail(process.env.ADMIN_EMAIL))
+  ) {
+    return { ok: false, error: "The owner account cannot be deleted." };
+  }
+  if (actorEmail && roleForEmail(actorEmail) !== "owner") {
+    return { ok: false, error: "Only the owner can delete staff accounts." };
+  }
+
+  try {
+    await revokeAdminSessionsForEmail(existing.email, "account_deleted");
+  } catch {
+    // Deleting the row is the authoritative revocation: it no longer resolves.
+  }
   await db.execute("DELETE FROM moderators WHERE id = ?", [id]);
-  return { ok: true, id };
+  return { ok: true, id, publicId: existing.public_id };
+}
+
+/**
+ * Revokes every outstanding session for a staff account without changing its
+ * password. Rotating the nonce is the authoritative check; the session rows are
+ * marked revoked for the owner's session view/audit trail.
+ */
+export async function revokeModeratorSessions(
+  id: number,
+  actorEmail?: string
+): Promise<ModeratorResult> {
+  await ensureInitialized();
+  const db = getDb();
+  const existing = await findModeratorById(id);
+  if (!existing) return { ok: false, error: "Staff account not found." };
+  if (actorEmail && roleForEmail(actorEmail) !== "owner") {
+    return { ok: false, error: "Only the owner can revoke staff sessions." };
+  }
+
+  const nonce = generateNonce();
+  await db.execute(
+    "UPDATE moderators SET nonce = ?, updated_at = datetime('now') WHERE id = ?",
+    [nonce, id]
+  );
+  try {
+    await revokeAdminSessionsForEmail(existing.email, "owner_revoked_sessions");
+  } catch {
+    // Nonce rotation already invalidated the tokens.
+  }
+  return { ok: true, id, publicId: existing.public_id };
 }
 
 /** Records a successful moderator sign-in (best effort). */
@@ -348,14 +497,19 @@ export async function changeModeratorPassword(
   if (Number(result.rowsAffected) === 0) {
     return { ok: false, error: "Moderator not found." };
   }
+  try {
+    await revokeAdminSessionsForEmail(targetEmail, "password_changed");
+  } catch {
+    // Nonce rotation above is authoritative.
+  }
   return { ok: true };
 }
 
-function dedupePermissions(permissions: AdminPermission[]): AdminPermission[] {
+function dedupePermissions(permissions: readonly PermissionKey[]): PermissionKey[] {
   const seen = new Set<string>();
-  const result: AdminPermission[] = [];
+  const result: PermissionKey[] = [];
   for (const permission of permissions) {
-    if (ALL_ADMIN_PERMISSIONS.includes(permission) && !seen.has(permission)) {
+    if (ALL_PERMISSION_SET_FOR_DEDUPE.has(permission) && !seen.has(permission)) {
       seen.add(permission);
       result.push(permission);
     }
@@ -425,9 +579,10 @@ async function insertLegacyManager(
   const db = getDb();
   await db.execute(
     `INSERT INTO moderators
-       (name, email, password_hash, permissions_json, is_active, status, nonce, created_at, updated_at)
-     VALUES (?, ?, ?, ?, 1, 'active', ?, datetime('now'), datetime('now'))`,
+       (public_id, role, name, email, password_hash, permissions_json, is_active, status, nonce, created_at, updated_at)
+     VALUES (?, 'moderator', ?, ?, ?, ?, 1, 'active', ?, datetime('now'), datetime('now'))`,
     [
+      randomBytes(18).toString("hex"),
       "Manager",
       email,
       passwordHash,

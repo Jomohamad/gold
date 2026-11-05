@@ -72,7 +72,7 @@ export async function POST(request: NextRequest) {
     // - Moderator (a delegated admin): the change becomes a PENDING request that
     //   the owner must approve before it takes effect. The live password is not
     //   touched here.
-    if (role === "moderator") {
+    if (role !== "owner") {
       const requested = await createModeratorPasswordRequest(email, newPassword);
       if (!requested.ok) {
         return NextResponse.json({ error: requested.error }, { status: 400 });

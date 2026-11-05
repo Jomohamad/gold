@@ -14,6 +14,9 @@ const RESERVED_PREFIXES = [
   "/account",
   "/login",
   "/register",
+  // One-time staff credential links must stay readable so the token in the
+  // query string is the only secret involved.
+  "/reset-password",
   "/out",
   "/og",
   "/_next",

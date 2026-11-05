@@ -5,7 +5,7 @@ import { getDb } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "community");
+  const authError = await requirePermission(request, "community:moderate");
   if (authError) return authError;
 
   try {
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await requirePermission(request, "community");
+  const authError = await requirePermission(request, "community:moderate");
   if (authError) return authError;
 
   try {

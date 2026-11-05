@@ -1,9 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requirePermission, ensureDbInit } from "@/lib/admin-auth";
+import {
+  requirePermission,
+  requirePermissionSession,
+  ensureDbInit,
+} from "@/lib/admin-auth";
 import { getDb, normalizeBlockFields } from "@/lib/db";
+import { recordSecurityEvent } from "@/lib/audit";
+import { getClientIp } from "@/lib/rate-limit";
 
+/**
+ * Gold-price administration.
+ *
+ * Reads need `prices:read` (satisfied by the legacy `prices` grant or a write
+ * action); mutations need `prices:write`. Every mutation is audited with the
+ * verified actor, never with a client-supplied role.
+ */
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "prices");
+  const authError = await requirePermission(request, "prices:read");
   if (authError) return authError;
 
   try {
@@ -19,8 +32,8 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await requirePermission(request, "prices");
-  if (authError) return authError;
+  const auth = await requirePermissionSession(request, "prices:write");
+  if (auth instanceof NextResponse) return auth;
 
   try {
     await ensureDbInit();
@@ -38,8 +51,20 @@ export async function POST(request: NextRequest) {
       "INSERT INTO gold_prices (karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, block_mode, block_start, block_end) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
       [karat, name_ar, name_en, buy_price || 0, sell_price || 0, is_active !== undefined ? is_active : 1, sort_order || 0, bf.block_mode, bf.block_start, bf.block_end]
     );
+    const id = Number(result.lastInsertRowid);
 
-    return NextResponse.json({ id: Number(result.lastInsertRowid), message: "Price added" }, { status: 201 });
+    await recordSecurityEvent({
+      eventType: "gold_price_created",
+      actor: auth.email,
+      role: auth.role,
+      ip: getClientIp(request),
+      userAgent: request.headers.get("user-agent") ?? "",
+      success: true,
+      target: String(id),
+      metadata: { karat: String(karat).slice(0, 40), sell_price: Number(sell_price) || 0 },
+    });
+
+    return NextResponse.json({ id, message: "Price added" }, { status: 201 });
   } catch (error) {
     console.error("admin prices POST error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
@@ -47,8 +72,8 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const authError = await requirePermission(request, "prices");
-  if (authError) return authError;
+  const auth = await requirePermissionSession(request, "prices:write");
+  if (auth instanceof NextResponse) return auth;
 
   try {
     await ensureDbInit();
@@ -67,6 +92,17 @@ export async function PUT(request: NextRequest) {
       [karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, bf.block_mode, bf.block_start, bf.block_end, id]
     );
 
+    await recordSecurityEvent({
+      eventType: "gold_price_updated",
+      actor: auth.email,
+      role: auth.role,
+      ip: getClientIp(request),
+      userAgent: request.headers.get("user-agent") ?? "",
+      success: true,
+      target: String(id),
+      metadata: { karat: String(karat ?? "").slice(0, 40), sell_price: Number(sell_price) || 0 },
+    });
+
     return NextResponse.json({ message: "Price updated" });
   } catch (error) {
     console.error("admin prices PUT error:", error);
@@ -75,8 +111,8 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await requirePermission(request, "prices");
-  if (authError) return authError;
+  const auth = await requirePermissionSession(request, "prices:write");
+  if (auth instanceof NextResponse) return auth;
 
   try {
     await ensureDbInit();
@@ -90,6 +126,17 @@ export async function DELETE(request: NextRequest) {
     }
 
     await db.execute("DELETE FROM gold_prices WHERE id = ?", [id]);
+
+    await recordSecurityEvent({
+      eventType: "gold_price_deleted",
+      actor: auth.email,
+      role: auth.role,
+      ip: getClientIp(request),
+      userAgent: request.headers.get("user-agent") ?? "",
+      success: true,
+      target: String(id),
+    });
+
     return NextResponse.json({ message: "Price deleted" });
   } catch (error) {
     console.error("admin prices DELETE error:", error);

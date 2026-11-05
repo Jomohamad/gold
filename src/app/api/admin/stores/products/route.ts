@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db";
 import { sanitizeUrl } from "@/lib/news-content";
 
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "stores");
+  const authError = await requirePermission(request, "stores:write");
   if (authError) return authError;
 
   try {
@@ -30,7 +30,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await requirePermission(request, "stores");
+  const authError = await requirePermission(request, "stores:write");
   if (authError) return authError;
 
   try {
@@ -79,7 +79,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const authError = await requirePermission(request, "stores");
+  const authError = await requirePermission(request, "stores:write");
   if (authError) return authError;
 
   try {
@@ -127,7 +127,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await requirePermission(request, "stores");
+  const authError = await requirePermission(request, "stores:write");
   if (authError) return authError;
 
   try {

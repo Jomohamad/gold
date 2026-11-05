@@ -3,6 +3,7 @@ import { getSetting, setSetting } from "./db";
 import { hashPassword, verifyPassword, generateNonce, validatePasswordStrength } from "./password";
 import { breachErrorForPassword } from "./breach-check";
 import { safeEqual } from "./safe-compare";
+import { revokeAdminSessionsForEmail } from "./admin-sessions";
 
 const JWT_SECRET = process.env.JWT_SECRET || "";
 
@@ -16,12 +17,14 @@ if (!JWT_SECRET) {
 const JWT_ALGORITHM = "HS256" as const;
 const TOKEN_EXPIRY = "24h";
 
-export type AdminRole = "owner" | "moderator";
+export type AdminRole = "owner" | "admin" | "moderator";
 
 export interface JwtPayload {
   email: string;
   role: AdminRole;
   nonce?: string;
+  /** Random, revocable session id. Absent only on pre-upgrade tokens. */
+  sid?: string;
   iat?: number;
   exp?: number;
 }
@@ -32,8 +35,8 @@ const normalize = (email: string) => email.trim().toLowerCase();
  * Role of an email according to server-side configuration only.
  *
  * - OWNER: the account identified by ADMIN_EMAIL (the original account).
- * - MODERATOR: granted from the moderators table only; no environment variable
- *   can ever mint a moderator role.
+ * - ADMIN / MODERATOR: granted from the moderators table only; no environment
+ *   variable can ever mint a staff role.
  * - null: unrecognized account.
  */
 export function roleForEmail(email: string): AdminRole | null {
@@ -48,7 +51,9 @@ export function roleForEmail(email: string): AdminRole | null {
  * Role of an email including the moderators table.
  *
  * The OWNER is always resolved from `ADMIN_EMAIL`, so no moderator row can ever
- * take over the owner account; every other resolved account is a moderator.
+ * take over the owner account; every other resolved account is an `admin` or
+ * `moderator` according to its stored row (unrecognised values fall back to the
+ * least-privileged staff role).
  */
 export async function resolveRoleForEmail(email: string): Promise<AdminRole | null> {
   if (!email) return null;
@@ -59,16 +64,24 @@ export async function resolveRoleForEmail(email: string): Promise<AdminRole | nu
   try {
     const { findModeratorByEmail } = await import("./moderators");
     const moderator = await findModeratorByEmail(email);
-    if (moderator) return "moderator";
+    if (!moderator) return null;
+    return moderator.role === "admin" ? "admin" : "moderator";
   } catch {
-    // Database unavailable: no moderator can sign in.
+    // Database unavailable: no staff account can sign in.
   }
 
   return null;
 }
 
-export function generateToken(email: string, role: AdminRole, nonce = ""): string {
-  return jwt.sign({ email, role, nonce } as JwtPayload, JWT_SECRET, {
+export function generateToken(
+  email: string,
+  role: AdminRole,
+  nonce = "",
+  sessionId?: string
+): string {
+  const payload: JwtPayload = { email, role, nonce };
+  if (sessionId) payload.sid = sessionId;
+  return jwt.sign(payload, JWT_SECRET, {
     expiresIn: TOKEN_EXPIRY,
     algorithm: JWT_ALGORITHM,
   });
@@ -151,7 +164,8 @@ export async function checkAdminCredentials(
     const { findModeratorByEmail, moderatorIsBlocked } = await import("./moderators");
     const moderator = await findModeratorByEmail(email);
     if (!moderator || moderatorIsBlocked(moderator)) return null;
-    return verifyPassword(password, moderator.password_hash) ? "moderator" : null;
+    if (!verifyPassword(password, moderator.password_hash)) return null;
+    return moderator.role === "admin" ? "admin" : "moderator";
   } catch {
     return null;
   }
@@ -184,6 +198,12 @@ export async function updateAdminPassword(
 
   await setSetting("admin_password_hash", hashPassword(newPassword));
   await setSetting("security_token_nonce", generateNonce());
+  try {
+    await revokeAdminSessionsForEmail(actorEmail, "owner_password_changed");
+  } catch {
+    // The nonce rotation above already invalidated every token; session
+    // bookkeeping must not turn a successful password change into a failure.
+  }
   return { ok: true };
 }
 
@@ -206,7 +226,7 @@ export async function getAdminSessionNonce(email: string): Promise<string> {
     // closed instead of treating an unreadable nonce as "no nonce required".
     return (await getSetting("security_token_nonce")) ?? "";
   }
-  if (role === "moderator") {
+  if (role === "admin" || role === "moderator") {
     const { getModeratorNonceByEmail } = await import("./moderators");
     return await getModeratorNonceByEmail(email);
   }
@@ -318,8 +338,8 @@ export async function createModeratorPasswordRequest(
   if (breachError) return { ok: false, error: breachError };
 
   const role = await resolveRoleForEmail(requesterEmail);
-  if (role !== "moderator") {
-    return { ok: false, error: "Only a moderator account can request a password change here." };
+  if (role !== "moderator" && role !== "admin") {
+    return { ok: false, error: "Only a staff account can request a password change here." };
   }
 
   const email = normalize(requesterEmail);
@@ -400,6 +420,12 @@ async function reviewPasswordRequestCore(
         `UPDATE moderators SET password_hash = ?, nonce = ?, updated_at = datetime('now') WHERE email = ?`,
         [String(row.new_password_hash), generateNonce(), normalize(String(row.admin_email))]
       );
+      try {
+        const { revokeAdminSessionsForEmail } = await import("./admin-sessions");
+        await revokeAdminSessionsForEmail(String(row.admin_email), "password_request_approved");
+      } catch {
+        // The nonce rotation above is the authoritative revocation.
+      }
     } else {
       // Legacy second-admin path: the requested password hash was stored on the
       // request row. Rotate only that account's nonce so the OWNER session stays

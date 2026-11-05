@@ -22,7 +22,7 @@ function resolveVerifiedAt(status: string, raw: string | null): string | null {
 }
 
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "prices");
+  const authError = await requirePermission(request, "prices:write");
   if (authError) return authError;
 
   try {
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await requirePermission(request, "prices");
+  const authError = await requirePermission(request, "prices:write");
   if (authError) return authError;
 
   const ip = getClientIp(request) || "unknown";
@@ -120,7 +120,7 @@ export async function POST(request: NextRequest) {
 }
 
 export async function PUT(request: NextRequest) {
-  const authError = await requirePermission(request, "prices");
+  const authError = await requirePermission(request, "prices:write");
   if (authError) return authError;
 
   const ip = getClientIp(request) || "unknown";
@@ -197,7 +197,7 @@ export async function PUT(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await requirePermission(request, "prices");
+  const authError = await requirePermission(request, "prices:write");
   if (authError) return authError;
 
   const ip = getClientIp(request) || "unknown";

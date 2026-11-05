@@ -57,7 +57,7 @@ function parseFaqInput(body: unknown, { requireQuestion }: { requireQuestion: bo
 
 /** All entries, including disabled ones, plus the category list for the form. */
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "faq");
+  const authError = await requirePermission(request, "faq:write");
   if (authError) return authError;
 
   try {
@@ -84,7 +84,7 @@ export async function GET(request: NextRequest) {
 
 /** Adds a new entry. */
 export async function POST(request: NextRequest) {
-  const authError = await requirePermission(request, "faq");
+  const authError = await requirePermission(request, "faq:write");
   if (authError) return authError;
 
   try {
@@ -113,7 +113,7 @@ export async function POST(request: NextRequest) {
 
 /** Updates one entry, or the display order when `order` is supplied. */
 export async function PUT(request: NextRequest) {
-  const authError = await requirePermission(request, "faq");
+  const authError = await requirePermission(request, "faq:write");
   if (authError) return authError;
 
   try {
@@ -159,7 +159,7 @@ export async function PUT(request: NextRequest) {
 
 /** Deletes one entry. */
 export async function DELETE(request: NextRequest) {
-  const authError = await requirePermission(request, "faq");
+  const authError = await requirePermission(request, "faq:write");
   if (authError) return authError;
 
   try {

@@ -18,7 +18,7 @@ const ConfigSchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "settings");
+  const authError = await requirePermission(request, "settings:read");
   if (authError) return authError;
 
   try {
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
 export async function PUT(request: NextRequest) {
   const session = await authenticate(request);
   if (session instanceof NextResponse) return session;
-  const authError = await requirePermission(request, "settings");
+  const authError = await requirePermission(request, "settings:write");
   if (authError) return authError;
 
   const ip = getClientIp(request) || "unknown";

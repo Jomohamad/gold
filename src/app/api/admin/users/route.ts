@@ -1,6 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { ensureDbInit, requirePermission } from "@/lib/admin-auth";
+import {
+  ensureDbInit,
+  requirePermission,
+  requirePermissionSession,
+} from "@/lib/admin-auth";
 import { getDb } from "@/lib/db";
+import { recordSecurityEvent } from "@/lib/audit";
+import { getClientIp } from "@/lib/rate-limit";
 
 /**
  * Member (site user) management - requires the `users` permission.
@@ -73,7 +79,7 @@ async function listUsers(q: string, status: string): Promise<UserListRow[]> {
 }
 
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "users");
+  const authError = await requirePermission(request, "users:read");
   if (authError) return authError;
 
   try {
@@ -91,8 +97,8 @@ export async function GET(request: NextRequest) {
 type UserAction = "activate" | "suspend" | "disable" | "delete";
 
 export async function PATCH(request: NextRequest) {
-  const authError = await requirePermission(request, "users");
-  if (authError) return authError;
+  const auth = await requirePermissionSession(request, "users:write");
+  if (auth instanceof NextResponse) return auth;
 
   try {
     await ensureDbInit();
@@ -168,6 +174,21 @@ export async function PATCH(request: NextRequest) {
         [reason, id] as never[]
       );
     }
+
+    await recordSecurityEvent({
+      eventType: `member_account_${action}`,
+      actor: auth.email,
+      role: auth.role,
+      ip: getClientIp(request),
+      userAgent: request.headers.get("user-agent") ?? "",
+      success: true,
+      target: String(id),
+      metadata: {
+        action,
+        reason: reason.slice(0, 200),
+        suspension_expires_at: expiresAt,
+      },
+    });
 
     return NextResponse.json({ message: "User updated" });
   } catch (error) {

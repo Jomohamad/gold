@@ -19,7 +19,7 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const authError = await requirePermission(request, "announcements");
+  const authError = await requirePermission(request, "announcements:write");
   if (authError) return authError;
   const ip = getClientIp(request);
   if (!(await checkDurableRateLimit(`admin-notifications:patch:${ip}`, 60, 60_000))) {
@@ -62,7 +62,7 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const authError = await requirePermission(request, "announcements");
+  const authError = await requirePermission(request, "announcements:write");
   if (authError) return authError;
   const ip = getClientIp(request);
   if (!(await checkDurableRateLimit(`admin-notifications:del:${ip}`, 60, 60_000))) {

@@ -19,14 +19,14 @@ const NotificationSchema = z.object({
 });
 
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "announcements");
+  const authError = await requirePermission(request, "announcements:write");
   if (authError) return authError;
   const items = await listAllNotifications();
   return NextResponse.json({ notifications: items });
 }
 
 export async function POST(request: NextRequest) {
-  const authError = await requirePermission(request, "announcements");
+  const authError = await requirePermission(request, "announcements:write");
   if (authError) return authError;
   const ip = getClientIp(request);
   if (!(await checkDurableRateLimit(`${RATE_KEY_ADMIN_NOTIFICATIONS}:post:${ip}`, 30, 60_000))) {

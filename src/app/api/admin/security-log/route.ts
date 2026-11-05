@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
  * view it; entries contain no passwords or tokens.
  */
 export async function GET(request: NextRequest) {
-  const denied = await requirePermission(request, "securityLog");
+  const denied = await requirePermission(request, "securityLog:read");
   if (denied) return denied;
 
   try {

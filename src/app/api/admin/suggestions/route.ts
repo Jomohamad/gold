@@ -8,7 +8,7 @@ const ALLOWED_STATUS = new Set(["new", "reviewing", "accepted", "rejected", "arc
 const ADMIN_NOTE_MAX = 2000;
 
 export async function GET(request: NextRequest) {
-  const authError = await requirePermission(request, "suggestions");
+  const authError = await requirePermission(request, "suggestions:write");
   if (authError) return authError;
 
   try {
@@ -53,7 +53,7 @@ export async function GET(request: NextRequest) {
 }
 
 export async function PATCH(request: NextRequest) {
-  const authError = await requirePermission(request, "suggestions");
+  const authError = await requirePermission(request, "suggestions:write");
   if (authError) return authError;
 
   try {
@@ -100,7 +100,7 @@ export async function PATCH(request: NextRequest) {
 }
 
 export async function DELETE(request: NextRequest) {
-  const authError = await requirePermission(request, "suggestions");
+  const authError = await requirePermission(request, "suggestions:write");
   if (authError) return authError;
 
   try {
