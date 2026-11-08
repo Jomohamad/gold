@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureInitialized, getDb } from "@/lib/db";
 import { requireUser } from "@/lib/user-auth";
+import { requireAnyPageDataEnabled } from "@/lib/page-guard";
 import { checkDurableRateLimit } from "@/lib/rate-limit";
 import {
   asHolding,
@@ -25,6 +26,9 @@ export async function PATCH(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireAnyPageDataEnabled(request, ["portfolio", "calculators"]);
+  if (denied) return denied;
+
   const auth = await requireUser();
   if (auth instanceof NextResponse) return auth;
 
@@ -94,6 +98,9 @@ export async function DELETE(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const denied = await requireAnyPageDataEnabled(request, ["portfolio", "calculators"]);
+  if (denied) return denied;
+
   const auth = await requireUser();
   if (auth instanceof NextResponse) return auth;
 

@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/user-auth";
 import { checkDurableRateLimit, getClientIp } from "@/lib/rate-limit";
 import { getDb } from "@/lib/db";
 import { postIsPublic, togglePostLike, countLikes } from "@/lib/community-engagement";
+import { requirePageDataEnabled } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -16,6 +17,9 @@ type Ctx = { params: Promise<{ id: string }> };
  * unique index, so the counter can never be inflated by repeating the request.
  */
 export async function POST(request: NextRequest, context: Ctx) {
+  const denied = await requirePageDataEnabled(request, "community");
+  if (denied) return denied;
+
   const ip = getClientIp(request);
   if (!(await checkDurableRateLimit(`post-like:${ip}`, 60, 60 * 1000))) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
@@ -45,6 +49,9 @@ export async function POST(request: NextRequest, context: Ctx) {
 }
 
 export async function DELETE(request: NextRequest, context: Ctx) {
+  const denied = await requirePageDataEnabled(request, "community");
+  if (denied) return denied;
+
   const auth = await requireUser();
   if (auth instanceof NextResponse) return auth;
   const { user } = auth;

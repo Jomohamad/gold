@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureInitialized, getDb } from "@/lib/db";
+import { isPageEnabled } from "@/lib/page-guard";
 import { excerptFromContent } from "@/lib/news-content";
 import { CURRENCIES } from "@/types";
 
@@ -113,6 +114,16 @@ export async function GET(request: NextRequest) {
   try {
     await ensureInitialized();
     const db = getDb();
+    // The navbar overlay opens from any page, so visibility is enforced per
+    // result group rather than by disabling the whole endpoint: hiding /news
+    // removes the news group (titles and excerpts), hiding /manufacturers or
+    // /compare removes products and those comparison links. Exchange-rate data
+    // stays, because it is rendered on the always-visible homepage anyway.
+    const [newsEnabled, compareEnabled, manufacturersEnabled] = await Promise.all([
+      isPageEnabled("news"),
+      isPageEnabled("compare"),
+      isPageEnabled("manufacturers"),
+    ]);
     const [priceRows, productRows, newsRows] = await Promise.all([
       db.execute(
         "SELECT karat, name_ar, name_en, unit, buy_price, sell_price FROM gold_prices WHERE is_active = 1 ORDER BY sort_order ASC"
@@ -240,7 +251,12 @@ export async function GET(request: NextRequest) {
         subtitle_en: "Exchange rates and changes",
         href: "/currency",
       },
-    ].filter((entry) =>
+    ].filter((entry) => {
+      // Drop links to pages the owner has switched off.
+      if (entry.href === "/compare") return compareEnabled;
+      if (entry.href === "/manufacturers") return manufacturersEnabled;
+      return true;
+    }).filter((entry) =>
       matches([entry.label_ar, entry.label_en, entry.subtitle_ar, entry.subtitle_en], query)
     );
 
@@ -254,8 +270,8 @@ export async function GET(request: NextRequest) {
       ["gold", goldItems],
       ["coins", coinItems],
       ["currencies", currencies],
-      ["products", products],
-      ["news", news],
+      ["products", manufacturersEnabled ? products : []],
+      ["news", newsEnabled ? news : []],
       ["comparisons", comparisons],
     ];
 

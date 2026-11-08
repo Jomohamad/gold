@@ -7,6 +7,7 @@ import {
   getPostEngagement,
   getPostComments,
 } from "@/lib/community-engagement";
+import { requirePageDataEnabled } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +21,9 @@ type Ctx = { params: Promise<{ id: string }> };
  * member's own; it never changes which numbers are returned.
  */
 export async function GET(request: NextRequest, context: Ctx) {
+  const denied = await requirePageDataEnabled(request, "community");
+  if (denied) return denied;
+
   const { id } = await context.params;
   const postId = Number(id);
   if (!Number.isInteger(postId) || postId <= 0) {
@@ -47,6 +51,9 @@ export async function GET(request: NextRequest, context: Ctx) {
 }
 
 export async function POST(request: NextRequest, context: Ctx) {
+  const denied = await requirePageDataEnabled(request, "community");
+  if (denied) return denied;
+
   const ip = getClientIp(request);
   if (!(await checkDurableRateLimit(`post-comment:${ip}`, 20, 10 * 60 * 1000))) {
     return NextResponse.json({ error: "Too many comments. Try again later." }, { status: 429 });

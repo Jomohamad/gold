@@ -11,10 +11,14 @@ import {
 } from "@/lib/community";
 import { richContentToPlainText } from "@/lib/news-content";
 import { getCurrentUser } from "@/lib/user-auth";
+import { requirePageDataEnabled } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: NextRequest) {
+  const denied = await requirePageDataEnabled(request, "community");
+  if (denied) return denied;
+
   try {
     await ensureInitialized();
     const db = getDb();
@@ -58,6 +62,9 @@ export async function GET(request: NextRequest) {
 }
 
 export async function POST(request: NextRequest) {
+  const denied = await requirePageDataEnabled(request, "community");
+  if (denied) return denied;
+
   const ip = getClientIp(request);
   if (!checkRateLimit(`community-create:${ip}`, 5, 15 * 60 * 1000)) {
     return NextResponse.json({ error: "Too many posts. Try again later." }, { status: 429 });

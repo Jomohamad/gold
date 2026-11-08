@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureInitialized, getDb } from "@/lib/db";
 import { requireUser } from "@/lib/user-auth";
+import { requireAnyPageDataEnabled } from "@/lib/page-guard";
 import { checkDurableRateLimit } from "@/lib/rate-limit";
 import {
   asHolding,
@@ -12,7 +13,12 @@ import {
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  // The calculators page renders the Zakat calculator from this data, so it
+  // stays available while either /portfolio or /calculators is visible.
+  const denied = await requireAnyPageDataEnabled(request, ["portfolio", "calculators"]);
+  if (denied) return denied;
+
   const auth = await requireUser();
   if (auth instanceof NextResponse) return auth;
 

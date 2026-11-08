@@ -1,5 +1,6 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { ensureInitialized, getDb } from "@/lib/db";
+import { requireAnyPageDataEnabled } from "@/lib/page-guard";
 import { loadPriceSnapshot } from "@/lib/portfolio";
 import {
   asManufacturer,
@@ -14,7 +15,12 @@ export const dynamic = "force-dynamic";
  * products explicitly marked `is_public = 1` are returned, so an admin can stage
  * a fee before publishing it.
  */
-export async function GET() {
+export async function GET(request: NextRequest) {
+  // Serves both /manufacturers and /compare, so it stays up while either page
+  // is visible.
+  const denied = await requireAnyPageDataEnabled(request, ["manufacturers", "compare"]);
+  if (denied) return denied;
+
   try {
     await ensureInitialized();
     const db = getDb();

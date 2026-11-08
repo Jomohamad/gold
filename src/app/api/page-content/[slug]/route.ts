@@ -1,19 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ensureDbInit } from "@/lib/admin-auth";
 import { getContentPage, resolvePageContent } from "@/lib/page-content";
+import { isToggleablePage } from "@/lib/pages";
+import { requirePageDataEnabled } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
 /**
  * Read-only page content for the public site. Exposes exactly the fields
  * declared in the page registry (which are already rendered on the public
- * pages) and nothing else from the database.
+ * pages) and nothing else from the database. Toggleable pages answer 404 while
+ * they are hidden in Admin -> Pages, so hiding a page also hides its fields.
  */
-export async function GET(_request: NextRequest, context: { params: Promise<{ slug: string }> }) {
+export async function GET(request: NextRequest, context: { params: Promise<{ slug: string }> }) {
   const { slug } = await context.params;
 
   if (!getContentPage(slug)) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
+  }
+  if (isToggleablePage(slug)) {
+    const denied = await requirePageDataEnabled(request, slug);
+    if (denied) return denied;
   }
 
   try {

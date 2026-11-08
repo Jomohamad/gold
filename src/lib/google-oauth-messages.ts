@@ -7,6 +7,10 @@ const MESSAGES: Record<string, { ar: string; en: string }> = {
     ar: "تسجيل الدخول عبر Google غير مُفعّل على هذا الموقع.",
     en: "Google sign-in is not enabled on this site.",
   },
+  google_misconfigured: {
+    ar: "تسجيل الدخول عبر Google معطّل مؤقتًا بسبب إعداد خاطئ في الخادم. جرّب لاحقًا أو استخدم كلمة المرور.",
+    en: "Google sign-in is temporarily misconfigured on the server. Try again later or use your password.",
+  },
   google_cancelled: {
     ar: "تم إلغاء تسجيل الدخول عبر Google.",
     en: "Google sign-in was cancelled.",

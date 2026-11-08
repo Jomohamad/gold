@@ -1,12 +1,16 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { getDb, initDb, seedDefaultData } from "@/lib/db";
 import { excerptFromContent } from "@/lib/news-content";
+import { requirePageDataEnabled } from "@/lib/page-guard";
 
 let initialized = false;
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: NextRequest) {
+  const denied = await requirePageDataEnabled(request, "news");
+  if (denied) return denied;
+
   try {
     if (!initialized) {
       await initDb();

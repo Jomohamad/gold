@@ -6,6 +6,7 @@ import {
   sanitizeVisitorKey,
   getPostEngagement,
 } from "@/lib/community-engagement";
+import { requirePageDataEnabled } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -21,6 +22,9 @@ type Ctx = { params: Promise<{ id: string }> };
  * true stored total, whatever the request did.
  */
 export async function POST(request: NextRequest, context: Ctx) {
+  const denied = await requirePageDataEnabled(request, "community");
+  if (denied) return denied;
+
   const ip = getClientIp(request);
   if (!checkRateLimit(`post-view:${ip}`, 120, 60 * 1000)) {
     return NextResponse.json({ error: "Too many requests" }, { status: 429 });
@@ -56,6 +60,9 @@ export async function POST(request: NextRequest, context: Ctx) {
 
 /** Current recorded counts. Public: reading a post never requires an account. */
 export async function GET(request: NextRequest, context: Ctx) {
+  const denied = await requirePageDataEnabled(request, "community");
+  if (denied) return denied;
+
   const { id } = await context.params;
   const postId = Number(id);
   if (!Number.isInteger(postId) || postId <= 0) {

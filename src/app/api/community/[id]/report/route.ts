@@ -3,12 +3,16 @@ import { getDb, ensureInitialized } from "@/lib/db";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { REPORT_REASON_MAX, sanitizeName, AUTHOR_NAME_MAX } from "@/lib/community";
+import { requirePageDataEnabled } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ id: string }> };
 
 export async function POST(request: NextRequest, { params }: Props) {
+  const denied = await requirePageDataEnabled(request, "community");
+  if (denied) return denied;
+
   const { id } = await params;
   const numId = Number(id);
   if (!Number.isInteger(numId) || numId <= 0) {

@@ -33,6 +33,11 @@ process.env.NEXT_PUBLIC_SITE_URL = "https://egoldlive.test";
 process.env.GOOGLE_CLIENT_ID = "test-client-id.apps.googleusercontent.com";
 process.env.GOOGLE_CLIENT_SECRET = "test-client-secret";
 delete process.env.GOOGLE_REDIRECT_URI;
+// The obfuscation key is read lazily on the first encode/decode call; the
+// sitemap check exercises it and must not depend on a developer shell.
+process.env.URL_OBFUSCATION_SECRET =
+  process.env.URL_OBFUSCATION_SECRET ??
+  "test-only-url-obfuscation-secret-0123456789abcdef";
 
 let passed = 0;
 let failed = 0;
@@ -130,6 +135,8 @@ async function main() {
   const adminAuth = await import("../src/lib/admin-auth.ts");
   const { proxy } = await import("../src/proxy.ts");
   const { NextRequest } = await import("next/server");
+  const pageGuard = await import("../src/lib/page-guard.ts");
+  const obfuscation = await import("../src/lib/url-obfuscation.ts");
 
   await dbMod.ensureInitialized();
   const db = dbMod.getDb();
@@ -420,6 +427,187 @@ async function main() {
   );
 
   /* ------------------------------------------------------------------ */
+  section("Hidden pages do not leak through data APIs");
+
+  const adminCookie = { headers: { cookie: `admin_token=${ownerToken}` } };
+
+  const newsApi = await import("../src/app/api/news/route.ts");
+  const deniedNews = await newsApi.GET(new NextRequest("https://egoldlive.test/api/news"));
+  check(
+    "news API answers 404 while the news page is hidden",
+    deniedNews.status === 404,
+    String(deniedNews.status)
+  );
+  const deniedNewsBody = (await deniedNews.json()) as { code?: string };
+  check("news API 404 carries the not_found body", deniedNewsBody.code === "not_found");
+  check(
+    "hidden news API 404 is never cached",
+    (deniedNews.headers.get("cache-control") ?? "").includes("no-store")
+  );
+  const adminNews = await newsApi.GET(new NextRequest("https://egoldlive.test/api/news", adminCookie));
+  check("a signed-in owner can still read the news API for review", adminNews.status === 200);
+
+  const communityApi = await import("../src/app/api/community/route.ts");
+  await dbMod.setSetting("page_community_enabled", "0");
+  const deniedCommunity = await communityApi.GET(
+    new NextRequest("https://egoldlive.test/api/community")
+  );
+  check("community list answers 404 while the page is hidden", deniedCommunity.status === 404);
+  const adminCommunity = await communityApi.GET(
+    new NextRequest("https://egoldlive.test/api/community", adminCookie)
+  );
+  check("owner keeps access to the hidden community API", adminCommunity.status === 200);
+  await dbMod.setSetting("page_community_enabled", "1");
+
+  const manufacturersApi = await import("../src/app/api/manufacturers/route.ts");
+  const sharedFeedVisible = await manufacturersApi.GET(
+    new NextRequest("https://egoldlive.test/api/manufacturers")
+  );
+  check(
+    "manufacturer feed stays available while /compare is visible",
+    sharedFeedVisible.status === 200
+  );
+  await dbMod.setSetting("page_compare_enabled", "0");
+  const sharedFeedHidden = await manufacturersApi.GET(
+    new NextRequest("https://egoldlive.test/api/manufacturers")
+  );
+  check(
+    "manufacturer feed answers 404 once both consumer pages are hidden",
+    sharedFeedHidden.status === 404
+  );
+  await dbMod.setSetting("page_compare_enabled", "1");
+
+  check(
+    "portfolio feed passes while calculators is enabled",
+    (await pageGuard.requireAnyPageDataEnabled(
+      new NextRequest("https://egoldlive.test/api/portfolio"),
+      ["portfolio", "calculators"]
+    )) === null
+  );
+  await dbMod.setSetting("page_calculators_enabled", "0");
+  const portfolioBlocked = await pageGuard.requireAnyPageDataEnabled(
+    new NextRequest("https://egoldlive.test/api/portfolio"),
+    ["portfolio", "calculators"]
+  );
+  check(
+    "portfolio data is blocked only when both consumer pages are hidden",
+    portfolioBlocked?.status === 404
+  );
+  await dbMod.setSetting("page_calculators_enabled", "1");
+
+  const pageContentApi = await import("../src/app/api/page-content/[slug]/route.ts");
+  await dbMod.setSetting("page_about_enabled", "0");
+  const deniedAbout = await pageContentApi.GET(new NextRequest("https://egoldlive.test/api/page-content/about"), {
+    params: Promise.resolve({ slug: "about" }),
+  });
+  check("hidden page content API answers 404", deniedAbout.status === 404);
+  const adminAbout = await pageContentApi.GET(
+    new NextRequest("https://egoldlive.test/api/page-content/about", adminCookie),
+    { params: Promise.resolve({ slug: "about" }) }
+  );
+  check("owner can still read hidden page content", adminAbout.status === 200);
+  await dbMod.setSetting("page_about_enabled", "1");
+
+  /* Search omits groups whose pages are hidden. */
+  const searchApi = await import("../src/app/api/search/route.ts");
+  await db.execute(
+    `INSERT INTO news (title_ar, title_en, summary_ar, summary_en, content_ar, content_en, is_active)
+     VALUES ('مقالة اختبارية', 'Test Article', 'ملخص', 'Summary', 'محتوى', 'Content', 1)`
+  );
+  const hiddenSearch = await searchApi.GET(
+    new NextRequest("https://egoldlive.test/api/search?q=test%20article")
+  );
+  const hiddenSearchBody = (await hiddenSearch.json()) as {
+    groups: Array<{ type: string; items: Array<{ id: string; href?: string }> }>;
+  };
+  check(
+    "hidden news page removes the news search group",
+    !hiddenSearchBody.groups.some((group) => group.type === "news")
+  );
+  const hiddenManufacturerSearch = await searchApi.GET(
+    new NextRequest("https://egoldlive.test/api/search?q=manufacturer")
+  );
+  const hiddenManufacturerBody = (await hiddenManufacturerSearch.json()) as {
+    groups: Array<{ type: string; items: Array<{ id: string }> }>;
+  };
+  check(
+    "hidden manufacturers page removes products and its comparison link",
+    !hiddenManufacturerBody.groups.some((group) => group.type === "products") &&
+      !hiddenManufacturerBody.groups.some((group) =>
+        group.items.some((item) => item.id === "comparison-manufacturers")
+      )
+  );
+  await dbMod.setSetting("page_news_enabled", "1");
+  await dbMod.setSetting("page_manufacturers_enabled", "1");
+  const openSearch = await searchApi.GET(
+    new NextRequest("https://egoldlive.test/api/search?q=test%20article")
+  );
+  const openSearchBody = (await openSearch.json()) as {
+    groups: Array<{ type: string; items: Array<{ id: string; href?: string }> }>;
+  };
+  check(
+    "re-enabled pages restore their search groups",
+    openSearchBody.groups.some(
+      (group) => group.type === "news" && group.items.some((item) => item.href?.startsWith("/news/"))
+    )
+  );
+  const openManufacturerSearch = await searchApi.GET(
+    new NextRequest("https://egoldlive.test/api/search?q=manufacturer")
+  );
+  const openManufacturerBody = (await openManufacturerSearch.json()) as {
+    groups: Array<{ type: string; items: Array<{ id: string }> }>;
+  };
+  check(
+    "re-enabled manufacturers restore their comparison link",
+    openManufacturerBody.groups.some((group) =>
+      group.items.some((item) => item.id === "comparison-manufacturers")
+    )
+  );
+
+  /* Hidden page enforcement must never block OAuth or plain API routes. */
+  const callbackProbe = await proxy(
+    new NextRequest("https://egoldlive.test/api/auth/google/callback?code=x&state=y")
+  );
+  check(
+    "hidden pages never redirect the Google OAuth callback",
+    callbackProbe.status !== 307
+  );
+  const apiPassProbe = await proxy(new NextRequest("https://egoldlive.test/api/news"));
+  check("hidden pages do not redirect API routes", apiPassProbe.status !== 307);
+
+  /* The sitemap never advertises a hidden page or its sub-URLs. */
+  const sitemapMod = await import("../src/app/sitemap.ts");
+  const sitemapPaths = (entries: Array<{ url: string }>) =>
+    entries.map((entry) => {
+      const pathname = new URL(entry.url).pathname;
+      return obfuscation.decodeTokenPathname(pathname) ?? pathname;
+    });
+  await dbMod.setSetting("page_faq_enabled", "1");
+  const openSitemap = await sitemapMod.default();
+  const openPaths = sitemapPaths(openSitemap);
+  check(
+    "sitemap lists news URLs while news is enabled",
+    openPaths.some((path) => path === "/news" || path.startsWith("/news/"))
+  );
+  check("sitemap lists faq while enabled", openPaths.some((path) => path === "/faq"));
+
+  await dbMod.setSetting("page_news_enabled", "0");
+  await dbMod.setSetting("page_faq_enabled", "0");
+  const closedSitemap = await sitemapMod.default();
+  const closedPaths = sitemapPaths(closedSitemap);
+  check(
+    "hidden news page disappears from the sitemap with its sub-URLs",
+    !closedPaths.some((path) => path === "/news" || path.startsWith("/news/"))
+  );
+  check("hidden faq disappears from the sitemap", !closedPaths.some((path) => path === "/faq"));
+  check(
+    "sitemap keeps unrelated pages while others are hidden",
+    closedPaths.some((path) => path.startsWith("/about"))
+  );
+  await dbMod.setSetting("page_news_enabled", "1");
+  await dbMod.setSetting("page_faq_enabled", "1");
+
+  /* ------------------------------------------------------------------ */
   section("Unknown routes: pages redirect, APIs 404");
 
   check("unknown public route is not reserved", !unknownRoute.isReservedUnknownRoute("/product/nope"));
@@ -456,6 +644,113 @@ async function main() {
     "analytics does not use the 1-second live price poll",
     analyticsSource.includes("usePrices({ live: false })")
   );
+
+  /* ------------------------------------------------------------------ */
+  section("Google callback URL is environment-locked");
+
+  const savedNodeEnv = process.env.NODE_ENV;
+  const savedSiteUrl = process.env.NEXT_PUBLIC_SITE_URL;
+  const savedExplicitRedirect = process.env.GOOGLE_REDIRECT_URI;
+  // next-env.d.ts marks NODE_ENV read-only; runtime writes are still allowed.
+  const env = process.env as { NODE_ENV?: string } & Record<string, string | undefined>;
+  delete env.GOOGLE_REDIRECT_URI;
+  delete env.NEXT_PUBLIC_SITE_URL;
+
+  try {
+    // Development may keep localhost callbacks for Google's authorized origins.
+    env.NODE_ENV = "development";
+    const devDefault = google.resolveGoogleRedirectUri();
+    check(
+      "development without configuration defaults to localhost:3000",
+      devDefault.ok && devDefault.redirectUri === "http://localhost:3000/api/auth/google/callback"
+    );
+    env.NEXT_PUBLIC_SITE_URL = savedSiteUrl ?? "https://egoldlive.test";
+    const devDerived = google.resolveGoogleRedirectUri();
+    check(
+      "development derives the callback from the configured site URL",
+      devDerived.ok && devDerived.redirectUri === "https://egoldlive.test/api/auth/google/callback"
+    );
+
+    // Production must be explicit: https and never local.
+    env.NODE_ENV = "production";
+    env.NEXT_PUBLIC_SITE_URL = "https://egoldlive.com";
+    const prodDerived = google.resolveGoogleRedirectUri();
+    check(
+      "production derives https://egoldlive.com/api/auth/google/callback",
+      prodDerived.ok && prodDerived.redirectUri === "https://egoldlive.com/api/auth/google/callback"
+    );
+    check(
+      "production with a valid site URL reports sign-in enabled",
+      google.googleOAuthConfig().configured === true
+    );
+
+    env.NEXT_PUBLIC_SITE_URL = "http://localhost:3000";
+    const prodLocal = google.resolveGoogleRedirectUri();
+    check(
+      "production never derives a localhost callback",
+      prodLocal.ok === false && prodLocal.reason === "local_site_url"
+    );
+    env.NEXT_PUBLIC_SITE_URL = "http://egoldlive.com";
+    const prodInsecure = google.resolveGoogleRedirectUri();
+    check(
+      "production rejects a plain-http site URL",
+      prodInsecure.ok === false && prodInsecure.reason === "insecure_site_url"
+    );
+    check(
+      "production with a localhost site URL disables sign-in",
+      google.googleOAuthConfig().configured === false
+    );
+
+    delete env.NEXT_PUBLIC_SITE_URL;
+    const prodMissing = google.resolveGoogleRedirectUri();
+    check(
+      "production without a site URL refuses to guess (no header fallback)",
+      prodMissing.ok === false && prodMissing.reason === "missing_site_url"
+    );
+    check(
+      "unresolved production callback disables sign-in instead of defaulting to localhost",
+      google.googleOAuthEnabled() === false
+    );
+
+    env.GOOGLE_REDIRECT_URI = "http://localhost:3000/api/auth/google/callback";
+    const prodExplicitLocal = google.resolveGoogleRedirectUri();
+    check(
+      "production refuses a localhost GOOGLE_REDIRECT_URI",
+      prodExplicitLocal.ok === false && prodExplicitLocal.reason === "local_redirect_uri"
+    );
+    check(
+      "misconfigured redirect disables sign-in end to end",
+      google.googleOAuthEnabled() === false
+    );
+
+    delete env.NEXT_PUBLIC_SITE_URL;
+    env.GOOGLE_REDIRECT_URI = "https://egoldlive.com/api/auth/google/callback";
+    const prodExplicitOk = google.resolveGoogleRedirectUri();
+    check(
+      "production accepts an explicit https callback verbatim",
+      prodExplicitOk.ok && prodExplicitOk.redirectUri === "https://egoldlive.com/api/auth/google/callback"
+    );
+
+    env.NODE_ENV = "development";
+    env.GOOGLE_REDIRECT_URI = "http://localhost:1907/api/auth/google/callback";
+    const devExplicit = google.resolveGoogleRedirectUri();
+    check(
+      "development may set a custom explicit callback",
+      devExplicit.ok && devExplicit.redirectUri === "http://localhost:1907/api/auth/google/callback"
+    );
+
+    check(
+      "misconfigured callback has a user-readable message",
+      messages.googleAuthErrorMessage("google_misconfigured", "en").toLowerCase().includes("misconfigured")
+    );
+  } finally {
+    if (savedNodeEnv === undefined) delete env.NODE_ENV;
+    else env.NODE_ENV = savedNodeEnv;
+    if (savedSiteUrl === undefined) delete env.NEXT_PUBLIC_SITE_URL;
+    else env.NEXT_PUBLIC_SITE_URL = savedSiteUrl;
+    if (savedExplicitRedirect === undefined) delete env.GOOGLE_REDIRECT_URI;
+    else env.GOOGLE_REDIRECT_URI = savedExplicitRedirect;
+  }
 
   /* ------------------------------------------------------------------ */
   section("Unconfigured Google is graceful");

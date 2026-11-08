@@ -36,22 +36,36 @@ const CLOCK_SKEW_SECONDS = 60;
 
 export const GOOGLE_STATE_COOKIE = "google_oauth_state";
 
+export type GoogleRedirectIssue =
+  | "missing_site_url"
+  | "insecure_site_url"
+  | "local_site_url"
+  | "invalid_redirect_uri"
+  | "insecure_redirect_uri"
+  | "local_redirect_uri";
 export interface GoogleOAuthConfig {
   clientId: string;
   clientSecret: string;
   redirectUri: string | null;
+  /** Credentials present, even if the callback URL is unusable. */
+  credentialsConfigured: boolean;
+  /** Non-null only when the resolved callback URL is not safe to use. */
+  redirectIssue: GoogleRedirectIssue | null;
   configured: boolean;
 }
 
 export function googleOAuthConfig(): GoogleOAuthConfig {
   const clientId = process.env.GOOGLE_CLIENT_ID?.trim() ?? "";
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() ?? "";
-  const redirectUri = process.env.GOOGLE_REDIRECT_URI?.trim() || null;
+  const redirect = resolveGoogleRedirectUri();
+  const credentialsConfigured = Boolean(clientId && clientSecret);
   return {
     clientId,
     clientSecret,
-    redirectUri,
-    configured: Boolean(clientId && clientSecret),
+    credentialsConfigured,
+    redirectUri: redirect.ok ? redirect.redirectUri : null,
+    redirectIssue: redirect.ok ? null : redirect.reason,
+    configured: credentialsConfigured && redirect.ok,
   };
 }
 
@@ -59,13 +73,96 @@ export function googleOAuthEnabled(): boolean {
   return googleOAuthConfig().configured;
 }
 
-/** Stable callback URL used by both the start route and the token exchange. */
-export function resolveGoogleRedirectUri(requestOrigin: string): string {
-  const config = googleOAuthConfig();
-  if (config.redirectUri) return config.redirectUri;
-  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "");
-  const origin = site || requestOrigin;
-  return `${origin}/api/auth/google/callback`;
+/** Development fallback (never used in production). */
+const DEV_REDIRECT_URI = "http://localhost:3000/api/auth/google/callback";
+
+/** Hosts that must never receive an OAuth callback from a production deployment. */
+const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "0.0.0.0", "::1"]);
+
+function hostIsLocal(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  return (
+    LOCAL_HOSTS.has(host) || host.endsWith(".localhost") || host.endsWith(".local")
+  );
+}
+
+export type GoogleRedirectUriResult =
+  | { ok: true; redirectUri: string }
+  | { ok: false; reason: GoogleRedirectIssue };
+
+interface CallbackUrlIssues {
+  malformed: GoogleRedirectIssue;
+  insecure: GoogleRedirectIssue;
+  local: GoogleRedirectIssue;
+}
+
+const SITE_URL_ISSUES: CallbackUrlIssues = {
+  malformed: "invalid_redirect_uri",
+  insecure: "insecure_site_url",
+  local: "local_site_url",
+};
+
+const EXPLICIT_URI_ISSUES: CallbackUrlIssues = {
+  malformed: "invalid_redirect_uri",
+  insecure: "insecure_redirect_uri",
+  local: "local_redirect_uri",
+};
+
+function validateCallbackUrl(
+  raw: string,
+  production: boolean,
+  issues: CallbackUrlIssues
+): GoogleRedirectUriResult {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return { ok: false, reason: issues.malformed };
+  }
+  // Locality is the more specific violation, so it wins over the scheme check.
+  if (production && hostIsLocal(url.hostname)) {
+    return { ok: false, reason: issues.local };
+  }
+  if (production && url.protocol !== "https:") {
+    return { ok: false, reason: issues.insecure };
+  }
+  return { ok: true, redirectUri: raw };
+}
+
+/**
+ * The single source of the Google callback URL. The exact same value is used in
+ * the authorization request (start route) and the token exchange (callback
+ * route, via the stored attempt), so Google always sees one redirect URI.
+ *
+ * Resolution is environment-driven and header-independent:
+ *  1. `GOOGLE_REDIRECT_URI`, verbatim, when explicitly set.
+ *  2. `NEXT_PUBLIC_SITE_URL` + `/api/auth/google/callback`.
+ *  3. Development fallback `http://localhost:3000/api/auth/google/callback`.
+ *
+ * The request origin is never consulted: a spoofed Host/X-Forwarded-Host header
+ * must not be able to point the OAuth handshake somewhere else.
+ *
+ * In production the resolved URL must be https and non-local, so a deployment
+ * can never send users (or the code) to localhost - the `ERR_CONNECTION_REFUSED`
+ * this module exists to prevent. When production cannot produce a valid URL,
+ * sign-in is reported as disabled (`configured: false`) with a `redirectIssue`
+ * instead of guessing.
+ */
+export function resolveGoogleRedirectUri(): GoogleRedirectUriResult {
+  const production = process.env.NODE_ENV === "production";
+  const explicit = process.env.GOOGLE_REDIRECT_URI?.trim() || null;
+  const site = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, "") || null;
+
+  if (explicit) {
+    return validateCallbackUrl(explicit, production, EXPLICIT_URI_ISSUES);
+  }
+  if (site) {
+    return validateCallbackUrl(`${site}/api/auth/google/callback`, production, SITE_URL_ISSUES);
+  }
+  if (production) {
+    return { ok: false, reason: "missing_site_url" };
+  }
+  return { ok: true, redirectUri: DEV_REDIRECT_URI };
 }
 
 function base64Url(buffer: Buffer): string {

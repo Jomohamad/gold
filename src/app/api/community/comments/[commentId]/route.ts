@@ -3,6 +3,7 @@ import { getDb } from "@/lib/db";
 import { getCurrentUser } from "@/lib/user-auth";
 import { authenticate } from "@/lib/admin-auth";
 import { getPostEngagement, getPostComments } from "@/lib/community-engagement";
+import { requirePageDataEnabled } from "@/lib/page-guard";
 
 export const dynamic = "force-dynamic";
 
@@ -77,6 +78,9 @@ async function resolveAuthorizer(
 
 /** Edit a comment's text. The author only; admins moderate via the admin API. */
 export async function PATCH(request: NextRequest, context: Ctx) {
+  const denied = await requirePageDataEnabled(request, "community");
+  if (denied) return denied;
+
   const { commentId: raw } = await context.params;
   const commentId = Number(raw);
   if (!Number.isInteger(commentId) || commentId <= 0) {
@@ -134,6 +138,9 @@ export async function PATCH(request: NextRequest, context: Ctx) {
  * comment. Replies are removed with their parent via the cascade.
  */
 export async function DELETE(request: NextRequest, context: Ctx) {
+  const denied = await requirePageDataEnabled(request, "community");
+  if (denied) return denied;
+
   const { commentId: raw } = await context.params;
   const commentId = Number(raw);
   if (!Number.isInteger(commentId) || commentId <= 0) {

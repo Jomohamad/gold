@@ -49,7 +49,9 @@ export async function GET(request: NextRequest) {
     return redirect(request, "/login", "google_rate_limited");
   }
 
-  if (!googleOAuthConfig().configured) {
+  // Credentials are all the callback needs - the redirect URI it used was
+  // resolved once by the start route and is stored with the attempt.
+  if (!googleOAuthConfig().credentialsConfigured) {
     return redirect(request, "/login", "google_unconfigured");
   }
 

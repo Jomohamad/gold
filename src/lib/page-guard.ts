@@ -1,6 +1,6 @@
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { authenticateToken } from "@/lib/admin-auth";
 import { ADMIN_COOKIE_NAME } from "@/lib/admin-cookie";
 import { getSetting } from "@/lib/db";
@@ -74,4 +74,62 @@ export async function getDisabledPageSlugs(slugs: readonly string[]): Promise<Se
     if (!(await isPageEnabled(slug))) disabled.add(slug);
   }
   return disabled;
+}
+
+/**
+ * JSON 404 for public data APIs whose only consumers live on a toggleable
+ * page. Route handlers cannot call `notFound()`, and `requirePageEnabled`
+ * reads cookies through `next/headers`, which is unavailable in route
+ * handlers run outside a request scope, so the same rule is re-checked here
+ * against the incoming request.
+ *
+ * Returns null when the request may proceed. Non-admin visitors receive a
+ * 404 body (never a redirect) so search engines and scrapers learn nothing
+ * about the page beyond its absence.
+ */
+export async function requirePageDataEnabled(
+  request: NextRequest,
+  slug: string
+): Promise<NextResponse | null> {
+  return requireAnyPageDataEnabled(request, [slug]);
+}
+
+/**
+ * Same as `requirePageDataEnabled`, but for shared data feeds: they stay
+ * available while at least one of the pages that render them is enabled.
+ */
+export async function requireAnyPageDataEnabled(
+  request: NextRequest,
+  slugs: readonly string[]
+): Promise<NextResponse | null> {
+  for (const slug of slugs) {
+    if (await isPageEnabled(slug)) return null;
+  }
+  if (await hasVerifiedAdminRequest(request)) return null;
+  return hiddenDataResponse();
+}
+
+function hiddenDataResponse(): NextResponse {
+  return NextResponse.json(
+    { error: "Not found", code: "not_found" },
+    {
+      status: 404,
+      headers: {
+        "Cache-Control": "no-store, max-age=0, s-maxage=0, must-revalidate",
+      },
+    }
+  );
+}
+
+/** True when the request carries a token the server still accepts. */
+async function hasVerifiedAdminRequest(request: NextRequest): Promise<boolean> {
+  try {
+    const token = request.cookies.get(ADMIN_COOKIE_NAME)?.value ?? null;
+    if (!token) return false;
+    const session = await authenticateToken(token);
+    return !(session instanceof NextResponse);
+  } catch (error) {
+    console.error("[page-guard] failed to verify admin session for hidden data route:", error);
+    return false;
+  }
 }
