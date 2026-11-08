@@ -47,6 +47,8 @@ const GUARDED_PATHS: Record<string, string> = {
   "/contact": "contact",
   "/privacy": "privacy",
   "/terms": "terms",
+  "/portfolio": "portfolio",
+  "/manufacturers": "manufacturers",
 };
 
 const FONT_FACE_CSS = `
@@ -58,36 +60,7 @@ const FONT_FACE_CSS = `
   font-display: swap;
 }`;
 
-const DISABLED_PAGE_HTML = `<!DOCTYPE html>
-<html lang="ar" dir="rtl">
-<head>
-<meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
-<meta name="robots" content="noindex" />
-<title>الصفحة غير متاحة</title>
-<style>${FONT_FACE_CSS}
-  :root { color-scheme: light; }
-  body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-         background: #ffffff; color: #1d1d1f;
-         font-family: "Arabic UI Display Black", system-ui, sans-serif; padding: 24px; }
-  main { text-align: center; }
-  .code { font-size: 56px; font-weight: 600; color: #1d1d1f; line-height: 1; margin: 0 0 12px; }
-  h1 { font-size: 20px; margin: 0 0 10px; }
-  p { color: #707070; max-width: 420px; margin: 0 auto 24px; line-height: 1.8; }
-  a { display: inline-block; background: #0071e3; color: #ffffff; text-decoration: none;
-      font-weight: 600; padding: 10px 22px; border-radius: 9999px; }
-</style>
-</head>
-<body>
-  <main>
-    <p class="code">404</p>
-    <h1>الصفحة غير متاحة</h1>
-    <p>هذه الصفحة غير متاحة حاليًا. يمكنك العودة إلى الصفحة الرئيسية أو تصفح باقي الأقسام.</p>
-    <a href="/">العودة للرئيسية</a>
-  </main>
-</body>
-</html>
-`;
+const DISABLED_PAGE_REDIRECT_PATH = "/";
 
 const ADMIN_403_HTML = `<!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -416,6 +389,37 @@ async function isVerifiedOwner(request: NextRequest): Promise<boolean> {
   }
 }
 
+/** Any live admin session (owner or moderator) may preview a hidden page. */
+async function hasVerifiedAdminSession(request: NextRequest): Promise<boolean> {
+  const token = request.cookies.get(ADMIN_COOKIE_NAME)?.value || null;
+  if (!token) return false;
+
+  try {
+    const session = await authenticateToken(token);
+    return !(session instanceof NextResponse);
+  } catch (error) {
+    console.error("[proxy] failed to verify admin session for page bypass:", error);
+    return false;
+  }
+}
+
+/**
+ * Hidden public pages redirect to the homepage. Returning a redirect (instead
+ * of a styled 404 body) keeps the page out of public navigation, prevents the
+ * disabled content from being cached or indexed, and gives the visitor a usable
+ * landing page. API/static/auth paths never reach this branch.
+ */
+function hiddenPageRedirect(request: NextRequest): NextResponse {
+  const destination = request.nextUrl.clone();
+  destination.pathname = DISABLED_PAGE_REDIRECT_PATH;
+  destination.search = "";
+  const response = NextResponse.redirect(destination, 307);
+  response.headers.set("Cache-Control", "no-store, max-age=0, must-revalidate");
+  response.headers.set("Pragma", "no-cache");
+  response.headers.set("X-Robots-Tag", "noindex, nofollow");
+  return response;
+}
+
 /**
  * Returns a 503 response when maintenance is active and the request is not
  * exempt, or null when the request may continue. Returns null on a database
@@ -638,19 +642,17 @@ export async function proxy(request: NextRequest) {
     }
 
     if (blocked) {
-      // Next.js strips the RSC and prefetch headers before proxy runs, so this
-      // response also answers client-side navigations to a switched-off page.
-      // The App Router turns a 404 into a hard navigation to the same URL, so
-      // the visitor lands on this page instead of a blank router state. Menu
-      // links to disabled pages are removed separately in the navbar/footer.
-      return new NextResponse(DISABLED_PAGE_HTML, {
-        status: 404,
-        headers: {
-          "Content-Type": "text/html; charset=utf-8",
-          "Cache-Control": "no-store, max-age=0, must-revalidate",
-          "X-Robots-Tag": "noindex, nofollow",
-        },
-      });
+      // A verified admin session may still preview a hidden page (the admin
+      // shell links to them so they can be reviewed before re-enabling). Every
+      // other visitor is redirected server-side to the homepage, with no-store
+      // headers so the hidden response is never cached or indexed, and never
+      // reaches the page component that would render its content or metadata.
+      if (!(await hasVerifiedAdminSession(request))) {
+        // Next.js strips the RSC and prefetch headers before proxy runs, so this
+        // redirect also answers client-side navigations to a switched-off page.
+        // Menu links to disabled pages are removed separately in the navbar/footer.
+        return hiddenPageRedirect(request);
+      }
     }
   }
 

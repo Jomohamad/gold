@@ -1,12 +1,20 @@
 import { NextResponse } from "next/server";
 import { contentBlockHiddenSql, getDb, initDb, seedDefaultData, expireTransientSettings } from "@/lib/db";
-import { getPricingFreshnessIndicator } from "@/lib/pricing/read";
+import { getPricingFreshnessSnapshot } from "@/lib/pricing/read";
 import { schedulePriceCollection } from "@/lib/pricing/route-helpers";
 import { isPublicSettingKey, PUBLIC_SETTING_KEYS } from "@/lib/settings-keys";
 
 let initialized = false;
 
 export const dynamic = "force-dynamic";
+
+/**
+ * Cap the legacy history series per karat instead of shipping the newest 10,000
+ * rows on every poll. The homepage chart only needs a bounded series, and the
+ * unbounded read made the hot public endpoint progressively slower as history
+ * accumulated.
+ */
+const LEGACY_HISTORY_PER_KARAT = 240;
 
 export async function GET() {
   try {
@@ -36,7 +44,7 @@ export async function GET() {
         ? `SELECT key, value FROM settings WHERE key IN (${publicKeys.map(() => "?").join(", ")})`
         : "SELECT key, value FROM settings WHERE 1 = 0";
 
-    const [pricesResult, settingsResult, announcementsResult, sectionsResult, blocksResult, historyResult] =
+    const [pricesResult, settingsResult, announcementsResult, sectionsResult, blocksResult, historyResult, freshness] =
       await Promise.all([
         db.execute(
           `SELECT id, karat, name_ar, name_en, buy_price, sell_price, is_active, sort_order, unit, updated_at FROM gold_prices WHERE is_active = 1 ${notBlocked} ORDER BY sort_order ASC`,
@@ -55,7 +63,18 @@ export async function GET() {
           `SELECT * FROM homepage_blocks WHERE is_active = 1 ${notBlocked} ORDER BY sort_order ASC`,
           [nowIso, nowIso]
         ),
-        db.execute("SELECT id, karat, buy_price, sell_price, unit, recorded_at FROM price_history ORDER BY recorded_at DESC LIMIT 10000"),
+        db.execute(
+          `SELECT id, karat, buy_price, sell_price, unit, recorded_at
+             FROM (
+               SELECT id, karat, buy_price, sell_price, unit, recorded_at,
+                      ROW_NUMBER() OVER (PARTITION BY karat ORDER BY recorded_at DESC, id DESC) AS rn
+                 FROM price_history
+             )
+            WHERE rn <= ?
+            ORDER BY recorded_at DESC`,
+          [LEGACY_HISTORY_PER_KARAT]
+        ),
+        getPricingFreshnessSnapshot().catch(() => null),
       ]);
 
     // This endpoint is public and unauthenticated. The settings table also holds
@@ -78,13 +97,13 @@ export async function GET() {
       if (maxUpdated) lastUpdate = maxUpdated;
     }
 
-    const staleMs = 60_000;
-    const legacyStale = pricesResult.rows.length === 0 || Date.now() - new Date(lastUpdate).getTime() > staleMs;
     // Once the first-party snapshot layer has data it owns freshness. The old
     // 60-second heuristic would flag normal provider cadence as stale.
-    const pricingFresh = await getPricingFreshnessIndicator().catch(() => null);
-    const stale = pricesResult.rows.length === 0 ? true : pricingFresh === null ? legacyStale : !pricingFresh;
+    const pricingFreshness = freshness?.state ?? "legacy";
+    const stale = pricesResult.rows.length === 0 ? true : freshness ? freshness.stale : false;
 
+    // The response is never cached: a visitor must always receive the latest
+    // valid stored price and the real collection/observation timestamps.
     return NextResponse.json(
       {
         prices: pricesResult.rows,
@@ -95,7 +114,20 @@ export async function GET() {
         priceHistory: historyResult.rows,
         lastUpdate,
         stale,
-        pricingFreshness: pricingFresh === null ? "legacy" : pricingFresh ? "fresh" : "stale",
+        pricingFreshness,
+        freshness: {
+          state: pricingFreshness,
+          stale,
+          checkedAt: freshness?.checkedAt ?? new Date().toISOString(),
+          lastObservedAt: freshness?.lastObservedAt ?? null,
+          lastSuccessfulCollectionAt: freshness?.lastSuccessfulCollectionAt ?? null,
+          lastCollectionAttemptAt: freshness?.lastCollectionAttemptAt ?? null,
+          lastPriceUpdatedAt: freshness?.lastPriceUpdatedAt ?? lastUpdate,
+          nextCollectionAt: freshness?.nextCollectionAt ?? null,
+          collectionRunning: freshness?.collectionRunning ?? false,
+          collectionError: freshness?.collectionError ?? null,
+          consecutiveFailures: freshness?.consecutiveFailures ?? 0,
+        },
       },
       {
         headers: {

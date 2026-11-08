@@ -25,6 +25,7 @@ import { useHydrated } from "@/hooks/use-hydration";
 import { trackEvent } from "@/lib/analytics";
 import { getPublicShareUrl } from "@/lib/url-obfuscation-client";
 import { parseTimestamp } from "@/lib/daily-report-core";
+import { buildShareText } from "@/lib/share-text";
 import { priceDirection, signedNumber } from "@/lib/price-direction";
 import { cn } from "@/lib/utils";
 
@@ -56,7 +57,7 @@ export interface SharePoint {
  */
 export interface ShareTarget {
   id: string;
-  kind: "overview" | "karat" | "coin" | "currency" | "product" | "page";
+  kind: "overview" | "karat" | "coin" | "currency" | "product" | "page" | "report";
   label_ar: string;
   label_en: string;
   href: string;
@@ -90,6 +91,11 @@ interface SharePriceImageProps {
    * supported currency from the same dialog.
    */
   currencyTargets?: ShareTarget[];
+  /** Controlled dialog state, for a three-dot menu / report share action. */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  /** Hide the standalone trigger when another control opens the dialog. */
+  hideTrigger?: boolean;
 }
 
 /** Arabic-Indic digits for Arabic, Latin digits otherwise. */
@@ -244,12 +250,21 @@ export function SharePriceImage({
   history,
   current,
   currencyTargets,
+  open,
+  onOpenChange,
+  hideTrigger,
 }: SharePriceImageProps) {
   const { lang, t } = useLanguage();
   const isAr = lang === "ar";
   const locale = isAr ? "ar-EG" : "en-US";
   const cardRef = useRef<HTMLDivElement>(null);
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const isControlled = open !== undefined;
+  const dialogOpen = isControlled ? open : internalOpen;
+  const setDialogOpen = (next: boolean) => {
+    if (!isControlled) setInternalOpen(next);
+    onOpenChange?.(next);
+  };
   const [selectedId, setSelectedId] = useState(current?.id ?? "overview");
   const [generating, setGenerating] = useState<"download" | "share" | null>(null);
   const [copied, setCopied] = useState(false);
@@ -314,7 +329,7 @@ export function SharePriceImage({
     setSelectedId(current?.id ?? targets[0]?.id ?? "overview");
     setCopied(false);
     setCopyFailed(false);
-    setOpen(true);
+    setDialogOpen(true);
   };
 
   const generate = async (): Promise<Blob> => {
@@ -364,22 +379,15 @@ export function SharePriceImage({
     }
   };
 
-  const copyLink = async () => {
-    if (!selected) return;
-    const url = await canonicalUrl(selected.href);
-    if (!url) return;
-    setLinkPreview(url);
-    setCopyFailed(false);
+  const copyText = async (text: string): Promise<boolean> => {
     try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1600);
-      toast.success(isAr ? "تم نسخ الرابط" : "Link copied");
+      await navigator.clipboard.writeText(text);
+      return true;
     } catch {
       // Fallback for insecure contexts or denied clipboard permission.
       try {
         const textarea = document.createElement("textarea");
-        textarea.value = url;
+        textarea.value = text;
         textarea.setAttribute("readonly", "");
         textarea.style.position = "fixed";
         textarea.style.opacity = "0";
@@ -387,18 +395,34 @@ export function SharePriceImage({
         textarea.select();
         const ok = document.execCommand("copy");
         textarea.remove();
-        if (!ok) throw new Error("copy command rejected");
-        setCopied(true);
-        setTimeout(() => setCopied(false), 1600);
-        toast.success(isAr ? "تم نسخ الرابط" : "Link copied");
+        return ok;
       } catch {
-        setCopyFailed(true);
-        toast.error(
-          isAr
-            ? "تعذّر نسخ الرابط تلقائياً. يمكنك نسخه من الحقل الظاهر."
-            : "Could not copy automatically. Copy it from the field shown."
-        );
+        return false;
       }
+    }
+  };
+
+  /** Share text contains only the selected target's real stored values. */
+  const shareTextFor = (target: ShareTarget): string =>
+    buildShareText({ target, isAr, locale, lastUpdate });
+
+  const copyLink = async () => {
+    if (!selected) return;
+    const url = await canonicalUrl(selected.href);
+    if (!url) return;
+    setLinkPreview(url);
+    setCopyFailed(false);
+    if (await copyText(url)) {
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+      toast.success(isAr ? "تم نسخ الرابط" : "Link copied");
+    } else {
+      setCopyFailed(true);
+      toast.error(
+        isAr
+          ? "تعذّر نسخ الرابط تلقائياً. يمكنك نسخه من الحقل الظاهر."
+          : "Could not copy automatically. Copy it from the field shown."
+      );
     }
   };
 
@@ -409,9 +433,7 @@ export function SharePriceImage({
     try {
       const url = await canonicalUrl(selected.href);
       const title = `${isAr ? selected.label_ar : selected.label_en} | egoldlive.com`;
-      const text = isAr
-        ? `${selected.label_ar} — بيانات محدثة من egoldlive.com`
-        : `${selected.label_en} — updated data from egoldlive.com`;
+      const text = shareTextFor(selected);
 
       const blob = await generate();
       const file = new File([blob], fileName(selected), { type: "image/png" });
@@ -428,7 +450,17 @@ export function SharePriceImage({
         return;
       }
 
-      // No native sharing: download the image and say exactly what happened.
+      // No native sharing: copy the real text plus canonical link. Only if the
+      // clipboard is unavailable do we fall back to downloading the image.
+      if (url && (await copyText(`${text}\n${url}`))) {
+        toast.success(
+          isAr
+            ? "المشاركة غير مدعومة هنا — تم نسخ النص والرابط."
+            : "Sharing is not supported here — the text and link were copied."
+        );
+        return;
+      }
+
       saveBlob(blob, fileName(selected));
       toast.success(
         isAr
@@ -449,6 +481,7 @@ export function SharePriceImage({
   };
 
   if (targets.length === 0) {
+    if (hideTrigger) return null;
     return (
       <Button variant="outline" size="sm" disabled>
         <ImageIcon className="size-4" />
@@ -472,12 +505,14 @@ export function SharePriceImage({
 
   return (
     <>
-      <Button variant="outline" size="sm" onClick={openDialog}>
-        <Share2 className="size-4" />
-        {t("share.share")}
-      </Button>
+      {!hideTrigger && (
+        <Button variant="outline" size="sm" onClick={openDialog}>
+          <Share2 className="size-4" />
+          {t("share.share")}
+        </Button>
+      )}
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{isAr ? "مشاركة أو تنزيل" : "Share or download"}</DialogTitle>
@@ -526,9 +561,13 @@ export function SharePriceImage({
                             ? isAr
                               ? "سعر الصرف"
                               : "Exchange rate"
-                            : isAr
-                              ? "هذه الصفحة"
-                              : "Current page"}
+                            : target.kind === "report"
+                              ? isAr
+                                ? "تقرير محفوظ"
+                                : "Stored report"
+                              : isAr
+                                ? "هذه الصفحة"
+                                : "Current page"}
                     </span>
                   </span>
                   <span
@@ -741,9 +780,13 @@ export function SharePriceImage({
                             ? isAr
                               ? "السعر"
                               : "Rate"
-                            : isAr
-                              ? "سعر البيع"
-                              : "Sell price"}
+                            : selected.kind === "report"
+                              ? isAr
+                                ? "القيمة الحالية"
+                                : "Current value"
+                              : isAr
+                                ? "سعر البيع"
+                                : "Sell price"}
                         </div>
                         <div style={{ fontSize: 28, fontWeight: 600, color: "#0071e3" }}>
                           {formatNum(selected.value.sell, isAr, 2)}{" "}
@@ -755,7 +798,7 @@ export function SharePriceImage({
                         </div>
                       </div>
                     )}
-                    {selected.value.buy !== undefined && selected.kind !== "currency" && (
+                    {selected.value.buy !== undefined && selected.kind !== "currency" && selected.kind !== "report" && (
                       <div
                         style={{
                           border: "1px solid rgba(255,255,255,0.12)",

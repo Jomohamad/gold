@@ -797,6 +797,38 @@ export async function initDb(): Promise<void> {
   // so tokens issued before this column existed stay valid until the first
   // password change. Additive and non-destructive.
   await ensureColumn(db, "users", "session_version", "session_version INTEGER NOT NULL DEFAULT 0");
+  // Google sign-in is additive and optional. `google_sub` stores Google's stable
+  // subject claim (never the email), and `email_verified` records whether the
+  // provider verified the address. Existing password accounts keep a NULL
+  // google_sub and cannot be linked automatically by email.
+  await ensureColumn(db, "users", "google_sub", "google_sub TEXT");
+  await ensureColumn(
+    db,
+    "users",
+    "email_verified",
+    "email_verified INTEGER NOT NULL DEFAULT 0"
+  );
+  await db.execute(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_google_sub ON users(google_sub) WHERE google_sub IS NOT NULL"
+  );
+
+  // Short-lived OAuth handshake rows. `state` binds the callback to the browser
+  // that started the flow; `nonce` binds the ID token to this attempt; the PKCE
+  // verifier is never exposed to the browser. Expired rows are deleted on use
+  // and on every new attempt.
+  await db.execute(`CREATE TABLE IF NOT EXISTS oauth_attempts (
+    state TEXT PRIMARY KEY,
+    provider TEXT NOT NULL DEFAULT 'google',
+    code_verifier TEXT NOT NULL,
+    nonce TEXT NOT NULL,
+    redirect_uri TEXT NOT NULL,
+    next_path TEXT NOT NULL DEFAULT '/account',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    expires_at TEXT NOT NULL
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_oauth_attempts_expires ON oauth_attempts(expires_at)"
+  );
 
   await db.execute(`CREATE TABLE IF NOT EXISTS moderators (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -31,6 +31,33 @@ interface PricesApiResponse {
   sections: Section[];
   blocks: HomepageBlock[];
   stale?: boolean;
+  pricingFreshness?: "fresh" | "stale" | "unavailable" | "legacy";
+  freshness?: PricingFreshnessMeta;
+}
+
+/**
+ * Freshness metadata returned by `/api/prices`.
+ *
+ * These timestamps mean different things and are never interchangeable:
+ * - lastObservedAt: when the provider observed the price.
+ * - lastSuccessfulCollectionAt: when a collection run last succeeded (a 304
+ *   counts).
+ * - lastPriceUpdatedAt: when the stored value actually changed.
+ * - checkedAt: when this response was generated (a browser read), not a price
+ *   time.
+ */
+export interface PricingFreshnessMeta {
+  state: "fresh" | "stale" | "unavailable" | "legacy";
+  stale: boolean;
+  checkedAt: string;
+  lastObservedAt: string | null;
+  lastSuccessfulCollectionAt: string | null;
+  lastCollectionAttemptAt: string | null;
+  lastPriceUpdatedAt: string | null;
+  nextCollectionAt: string | null;
+  collectionRunning: boolean;
+  collectionError: string | null;
+  consecutiveFailures: number;
 }
 
 const DEFAULT_REFRESH_MS = 1_000;
@@ -44,7 +71,8 @@ function refreshIntervalFrom(data: PricesApiResponse | undefined): number {
   return DEFAULT_REFRESH_MS;
 }
 
-export function usePrices() {
+export function usePrices(options: { live?: boolean } = {}) {
+  const live = options.live !== false;
   return useQuery({
     queryKey: ["prices"],
     queryFn: async () => {
@@ -62,9 +90,9 @@ export function usePrices() {
         throw error;
       }
     },
-    staleTime: DEFAULT_REFRESH_MS,
-    refetchInterval: (query) => refreshIntervalFrom(query.state.data),
-    refetchIntervalInBackground: true,
+    staleTime: live ? DEFAULT_REFRESH_MS : 60_000,
+    refetchInterval: live ? (query) => refreshIntervalFrom(query.state.data) : false,
+    refetchIntervalInBackground: live,
   });
 }
 
@@ -92,37 +120,64 @@ export function useGoldPrices() {
   });
 }
 
+export type RefreshOutcome = "updated" | "unchanged" | "stale" | "failed";
+
 export interface RefreshResult {
   ok: boolean;
+  outcome: RefreshOutcome;
   stale: boolean;
   updated: boolean;
   lastUpdate: string | null;
+  lastObservedAt: string | null;
+  lastSuccessfulCollectionAt: string | null;
+  checkedAt: string | null;
+  collectionStatus?: string;
   error?: string;
 }
 
 /**
- * Asks the public prices endpoint for fresh data.
+ * Asks the server to check whether a collection is due and then re-reads the
+ * stored prices.
  *
- * `/api/prices` kicks off the upstream fetch in the background, so this waits a
- * moment and reads again. It reports what actually happened (new timestamp,
- * still stale, or failed) instead of assuming the refresh succeeded. The
- * restricted `/api/fetch-prices` route is intentionally not called from here:
- * in production it only accepts the cron secret or an authenticated admin.
+ * The spinner is driven by the caller's own request state. This function
+ * reports what actually happened:
+ * - `updated`   a stored price value changed,
+ * - `unchanged` the check succeeded, there is simply no newer price,
+ * - `stale`     the last known price could not be refreshed and is retained,
+ * - `failed`    the refresh request itself failed.
+ *
+ * It never invents a timestamp and never forces an upstream request; the server
+ * route only collects when the provider cadence and lease allow it.
  */
 export function useRefreshLivePrices() {
   const queryClient = useQueryClient();
   return useCallback(async (): Promise<RefreshResult> => {
     const before = queryClient.getQueryData<PricesApiResponse>(["prices"]);
     try {
+      const { data } = await api.post<{
+        freshness?: PricingFreshnessMeta;
+        collectionStatus?: string;
+      }>("/prices/refresh");
+
       await queryClient.refetchQueries({ queryKey: ["prices"], exact: true, type: "active" });
-      await new Promise((resolve) => setTimeout(resolve, 1200));
-      await queryClient.refetchQueries({ queryKey: ["prices"], exact: true, type: "active" });
+
       const after = queryClient.getQueryData<PricesApiResponse>(["prices"]);
+      const meta = data?.freshness ?? after?.freshness;
+      const beforePrice = before?.freshness?.lastPriceUpdatedAt ?? before?.lastUpdate ?? null;
+      const afterPrice = after?.freshness?.lastPriceUpdatedAt ?? after?.lastUpdate ?? null;
+      const updated = Boolean(afterPrice && afterPrice !== beforePrice);
+      const stale = meta?.stale ?? after?.stale ?? true;
+
       return {
-        ok: Boolean(after),
-        stale: after?.stale !== false,
-        updated: Boolean(after?.lastUpdate && after.lastUpdate !== before?.lastUpdate),
-        lastUpdate: after?.lastUpdate ?? null,
+        ok: true,
+        outcome: stale ? "stale" : updated ? "updated" : "unchanged",
+        stale,
+        updated,
+        lastUpdate: afterPrice,
+        lastObservedAt: meta?.lastObservedAt ?? null,
+        lastSuccessfulCollectionAt: meta?.lastSuccessfulCollectionAt ?? null,
+        checkedAt: meta?.checkedAt ?? null,
+        collectionStatus: data?.collectionStatus,
       };
     } catch (error) {
       console.error("[refreshLivePrices] Failed to refresh prices:", {
@@ -131,9 +186,14 @@ export function useRefreshLivePrices() {
       });
       return {
         ok: false,
+        outcome: "failed",
         stale: true,
         updated: false,
-        lastUpdate: before?.lastUpdate ?? null,
+        lastUpdate:
+          before?.freshness?.lastPriceUpdatedAt ?? before?.lastUpdate ?? null,
+        lastObservedAt: before?.freshness?.lastObservedAt ?? null,
+        lastSuccessfulCollectionAt: before?.freshness?.lastSuccessfulCollectionAt ?? null,
+        checkedAt: null,
         error: (error as Error).message,
       };
     }

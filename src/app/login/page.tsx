@@ -1,16 +1,30 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, LogIn, ShieldCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Card, CardContent } from "@/components/ui/card";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { useLanguage } from "@/contexts/language-context";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
+import { googleAuthErrorMessage } from "@/lib/google-oauth-messages";
 import { useUserLogin, useUserMfaLogin, errorMessage } from "@/hooks/use-user";
+
+/**
+ * Reads the OAuth `?error=` code without an effect. `useSyncExternalStore`
+ * renders the server snapshot during hydration and then the client snapshot,
+ * so the message appears without a hydration mismatch or a cascading setState.
+ */
+const subscribeToNothing = () => () => {};
+const noOAuthError = () => "";
+function readOAuthError(): string {
+  return new URLSearchParams(window.location.search).get("error") ?? "";
+}
 
 /**
  * Member sign-in.
@@ -26,6 +40,11 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const oauthErrorCode = useSyncExternalStore(
+    subscribeToNothing,
+    readOAuthError,
+    noOAuthError
+  );
   const [challenge, setChallenge] = useState<{ challengeId: string; email?: string } | null>(null);
   const [code, setCode] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
@@ -35,6 +54,8 @@ export default function LoginPage() {
   const turnstileConfigured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY);
   const login = useUserLogin();
   const mfaLogin = useUserMfaLogin();
+  const displayError =
+    error || (oauthErrorCode ? googleAuthErrorMessage(oauthErrorCode, lang === "ar" ? "ar" : "en") : "");
 
   // Read the redirect target from the URL directly so the page stays statically
   // renderable (no `useSearchParams` suspense requirement).
@@ -129,9 +150,9 @@ export default function LoginPage() {
                 />
               </div>
 
-              {error && (
+              {displayError && (
                 <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">
-                  {error}
+                  {displayError}
                 </p>
               )}
 
@@ -176,14 +197,15 @@ export default function LoginPage() {
                 <label htmlFor="login-password" className="text-sm font-medium text-foreground">
                   {lang === "ar" ? "كلمة المرور" : "Password"}
                 </label>
-                <Input
+                <PasswordInput
                   id="login-password"
-                  type="password"
                   dir="ltr"
                   autoComplete="current-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
+                  showLabel={lang === "ar" ? "إظهار كلمة المرور" : "Show password"}
+                  hideLabel={lang === "ar" ? "إخفاء كلمة المرور" : "Hide password"}
                 />
               </div>
 
@@ -196,9 +218,9 @@ export default function LoginPage() {
                 />
               )}
 
-              {error && (
+              {displayError && (
                 <p role="alert" className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-400">
-                  {error}
+                  {displayError}
                 </p>
               )}
 
@@ -207,6 +229,12 @@ export default function LoginPage() {
                 {lang === "ar" ? "دخول" : "Sign in"}
               </Button>
             </form>
+          )}
+
+          {!challenge && (
+            <div className="mt-4">
+              <GoogleSignInButton next={nextPath()} />
+            </div>
           )}
 
           <p className="mt-4 text-center text-sm text-muted-foreground">

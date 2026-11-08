@@ -1,6 +1,7 @@
 ﻿"use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   Loader2,
@@ -652,12 +653,12 @@ export default function SettingsPage() {
               label={t("admin.settings.passwordChangeLink")}
               hint={t("admin.settings.passwordChangeLinkHint")}
             >
-              <a
+              <Link
                 href="/admin/security/change-password"
                 className="inline-flex w-fit items-center rounded-lg border border-input px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
               >
                 {t("admin.settings.openChangePassword")}
-              </a>
+              </Link>
             </Field>
           </Section>
 

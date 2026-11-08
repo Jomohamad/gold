@@ -1,4 +1,8 @@
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { NextResponse } from "next/server";
+import { authenticateToken } from "@/lib/admin-auth";
+import { ADMIN_COOKIE_NAME } from "@/lib/admin-cookie";
 import { getSetting } from "@/lib/db";
 import { isToggleablePage } from "@/lib/pages";
 
@@ -35,10 +39,29 @@ export async function isPageEnabled(slug: string): Promise<boolean> {
 /**
  * Call at the top of a page's server component. Renders the standard 404 when
  * the owner has switched the page off.
+ *
+ * A verified admin session is allowed through so an owner/moderator can review
+ * a hidden page. The proxy already applies the same rule; this is the second
+ * server-side layer for direct RSC/data requests.
  */
 export async function requirePageEnabled(slug: string): Promise<void> {
   if (await isPageEnabled(slug)) return;
+  if (await hasVerifiedAdminSession()) return;
   notFound();
+}
+
+/** True only when the request carries a token the server still accepts. */
+async function hasVerifiedAdminSession(): Promise<boolean> {
+  try {
+    const cookieStore = await cookies();
+    const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value ?? null;
+    if (!token) return false;
+    const session = await authenticateToken(token);
+    return !(session instanceof NextResponse);
+  } catch (error) {
+    console.error("[page-guard] failed to verify admin session for hidden page:", error);
+    return false;
+  }
 }
 
 /**

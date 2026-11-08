@@ -28,8 +28,10 @@ export async function generateMetadata(): Promise<Metadata> {
  * `/analytics` address permanently redirects here.
  */
 export default async function NewsAnalyticsPage() {
-  await requirePageEnabled("news");
-  await requirePageEnabled("analytics");
+  await Promise.all([
+    requirePageEnabled("news"),
+    requirePageEnabled("analytics"),
+  ]);
 
   return (
     <>

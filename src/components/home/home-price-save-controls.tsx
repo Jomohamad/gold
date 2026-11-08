@@ -2,21 +2,35 @@
 
 import { useState } from "react";
 import toast from "react-hot-toast";
-import { Heart, Loader2, Pin } from "lucide-react";
+import { EllipsisVertical, Heart, Loader2, Pin, Share2 } from "lucide-react";
 import { useLanguage } from "@/contexts/language-context";
 import { useSavedItems } from "@/hooks/use-personalization";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { SharePriceImage, type ShareTarget } from "@/components/share/share-price-image";
 import { cn } from "@/lib/utils";
 import type { SavedItemInput } from "@/lib/user-saved-items";
 
+interface HomePriceSaveControlsProps {
+  item: SavedItemInput;
+  /** The exact karat/coin this menu belongs to; sharing never widens scope. */
+  shareTarget: ShareTarget;
+}
+
 /**
- * Compact favourite + pin controls drawn over a homepage price card.
+ * One accessible three-dot menu per homepage price card.
  *
- * They sit outside the card's link so tapping one never navigates. The two
- * actions are independent: the heart only adds/removes a favourite and the pin
- * only pins/unpins, so an item can be pinned without being favourited and the
- * other way round. Failures are reported and never shown as success.
+ * Favourite, pin and share live in the menu instead of three permanent buttons
+ * over the price. Favourite and pin stay independent: each action only changes
+ * its own flag, so an item can be pinned without being favourited. The share
+ * action opens a dialog whose only target is this card's karat/coin.
  */
-export function HomePriceSaveControls({ item }: { item: SavedItemInput }) {
+export function HomePriceSaveControls({ item, shareTarget }: HomePriceSaveControlsProps) {
   const { lang } = useLanguage();
   const isAr = lang === "ar";
   const { isSaved, add, remove, setPinned, items } = useSavedItems();
@@ -26,6 +40,7 @@ export function HomePriceSaveControls({ item }: { item: SavedItemInput }) {
       candidate.item_type === item.item_type && candidate.item_key === item.item_key
   );
   const [busy, setBusy] = useState<"save" | "pin" | null>(null);
+  const [shareOpen, setShareOpen] = useState(false);
 
   const run = async (kind: "save" | "pin", action: () => Promise<void>) => {
     if (busy) return;
@@ -51,6 +66,7 @@ export function HomePriceSaveControls({ item }: { item: SavedItemInput }) {
       await setPinned(item, !entry?.pinned);
     });
 
+  const menuLabel = isAr ? "خيارات العيار" : "Karat options";
   const saveLabel = saved
     ? isAr
       ? "إزالة من المفضلة"
@@ -65,49 +81,76 @@ export function HomePriceSaveControls({ item }: { item: SavedItemInput }) {
     : isAr
       ? "تثبيت"
       : "Pin";
+  const shareLabel = isAr ? "مشاركة" : "Share";
 
   return (
-    <div className="absolute end-2.5 top-2.5 z-10 flex items-center gap-1">
-      <button
-        type="button"
-        onClick={onSave}
-        disabled={busy !== null}
-        aria-pressed={saved}
-        aria-label={saveLabel}
-        title={saveLabel}
-        className={cn(
-          "flex size-7 items-center justify-center rounded-full border bg-background/85 backdrop-blur transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-          saved
-            ? "border-[var(--apple-blue)]/50 text-[var(--apple-blue)]"
-            : "border-border text-muted-foreground hover:text-foreground"
-        )}
-      >
-        {busy === "save" ? (
-          <Loader2 className="size-3.5 animate-spin" />
-        ) : (
-          <Heart className={cn("size-3.5", saved && "fill-current")} />
-        )}
-      </button>
-      <button
-        type="button"
-        onClick={onPin}
-        disabled={busy !== null}
-        aria-pressed={Boolean(entry?.pinned)}
-        aria-label={pinLabel}
-        title={pinLabel}
-        className={cn(
-          "flex size-7 items-center justify-center rounded-full border bg-background/85 backdrop-blur transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50",
-          entry?.pinned
-            ? "border-[var(--apple-blue)]/50 text-[var(--apple-blue)]"
-            : "border-border text-muted-foreground hover:text-foreground"
-        )}
-      >
-        {busy === "pin" ? (
-          <Loader2 className="size-3.5 animate-spin" />
-        ) : (
-          <Pin className={cn("size-3.5", entry?.pinned && "fill-current")} />
-        )}
-      </button>
+    <div className="absolute end-2.5 top-2.5 z-10">
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          type="button"
+          aria-label={menuLabel}
+          title={menuLabel}
+          disabled={busy !== null}
+          className="flex size-7 items-center justify-center rounded-full border border-border bg-background/85 text-muted-foreground backdrop-blur transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 disabled:opacity-60"
+        >
+          {busy ? (
+            <Loader2 className="size-3.5 animate-spin" />
+          ) : (
+            <EllipsisVertical className="size-4" />
+          )}
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-44">
+          <DropdownMenuItem
+            disabled={busy !== null}
+            onClick={() => {
+              void onSave();
+            }}
+          >
+            <Heart className={cn("size-4", saved && "fill-current text-[var(--apple-blue)]")} />
+            <span>{saveLabel}</span>
+            {saved && (
+              <span className="ms-auto text-[11px] text-muted-foreground">
+                {isAr ? "مفضّل" : "Saved"}
+              </span>
+            )}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            disabled={busy !== null}
+            onClick={() => {
+              void onPin();
+            }}
+          >
+            <Pin className={cn("size-4", entry?.pinned && "fill-current text-[var(--apple-blue)]")} />
+            <span>{pinLabel}</span>
+            {entry?.pinned && (
+              <span className="ms-auto text-[11px] text-muted-foreground">
+                {isAr ? "مثبّت" : "Pinned"}
+              </span>
+            )}
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
+          <DropdownMenuItem
+            onClick={() => {
+              setShareOpen(true);
+            }}
+          >
+            <Share2 className="size-4" />
+            <span>{shareLabel}</span>
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+
+      {/* The dialog is mounted once per card but only renders its hidden capture
+          surface after mount; its only target is this card's own item. */}
+      <SharePriceImage
+        prices={[]}
+        current={shareTarget}
+        lastUpdate={shareTarget.value?.updatedAt ?? null}
+        stale={shareTarget.value?.stale}
+        open={shareOpen}
+        onOpenChange={setShareOpen}
+        hideTrigger
+      />
     </div>
   );
 }

@@ -1,6 +1,6 @@
 ﻿"use client"
 
-import { useMemo } from "react"
+import { useMemo, useState } from "react"
 import Link from "next/link"
 import { useQuery } from "@tanstack/react-query"
 import { motion } from "framer-motion"
@@ -19,6 +19,7 @@ import { CURRENCIES, KARATS } from "@/types"
 import { useLanguage } from "@/contexts/language-context"
 import { SharePriceImage, type ShareTarget } from "@/components/share/share-price-image"
 import { priceDirection, signedNumber } from "@/lib/price-direction"
+import { parseTimestamp } from "@/lib/daily-report-core"
 
 interface HomeCurrencyRates {
   rates?: Record<string, number>
@@ -27,8 +28,9 @@ interface HomeCurrencyRates {
 }
 
 export default function Home() {
-  const { data, isLoading, error, isFetching } = useGoldPrices()
+  const { data, isLoading, error } = useGoldPrices()
   const refreshLivePrices = useRefreshLivePrices()
+  const [isRefreshing, setIsRefreshing] = useState(false)
   const { lang, t } = useLanguage()
   const prices = useMemo(() => data?.prices ?? [], [data?.prices])
   const { pinned: pinnedItems } = useSavedItems()
@@ -101,22 +103,38 @@ export default function Home() {
   }, [currencyData])
 
   const handleRefresh = async () => {
-    const result = await refreshLivePrices()
-    if (!result.ok) {
-      toast.error(lang === "ar" ? "تعذر تحديث الأسعار" : "Could not refresh prices")
-    } else if (result.updated && !result.stale) {
-      toast.success(lang === "ar" ? "تم تحديث الأسعار" : "Prices updated")
-    } else if (result.stale) {
-      toast(
-        lang === "ar"
-          ? "لا توجد أسعار أحدث الآن — نعرض آخر أسعار محفوظة."
-          : "No newer prices right now — showing the last stored prices.",
-        { icon: "⏳" }
-      )
-    } else {
-      toast(lang === "ar" ? "الأسعار محدثة بالفعل" : "Prices are already up to date", { icon: "✓" })
+    if (isRefreshing) return
+    setIsRefreshing(true)
+    try {
+      const result = await refreshLivePrices()
+      if (!result.ok) {
+        toast.error(lang === "ar" ? "تعذر التحقق من الأسعار" : "Could not check prices")
+      } else if (result.outcome === "updated") {
+        toast.success(lang === "ar" ? "تم تحديث السعر المخزن" : "Stored price updated")
+      } else if (result.outcome === "unchanged") {
+        toast(
+          lang === "ar"
+            ? "لا توجد أسعار أحدث الآن — نعرض آخر سعر محفوظ."
+            : "No newer prices right now — showing the last stored price.",
+          { icon: "⏳" }
+        )
+      } else if (result.outcome === "stale") {
+        toast(
+          lang === "ar"
+            ? "تعذر تحديث السعر الآن — نعرض آخر سعر صالح محفوظ."
+            : "Could not refresh the price now — showing the last valid stored price.",
+          { icon: "⚠️" }
+        )
+      }
+    } finally {
+      setIsRefreshing(false)
     }
   }
+
+  const observedAt =
+    data?.freshness?.lastObservedAt ?? data?.freshness?.lastSuccessfulCollectionAt ?? data?.lastUpdate ?? null
+  const checkedAt = data?.freshness?.checkedAt ?? null
+  const isStale = data?.stale === true
 
   return (
     <div className="flex flex-col">
@@ -162,23 +180,47 @@ export default function Home() {
               history={data?.priceHistory}
               currencyTargets={currencyTargets}
             />
-            <Button variant="outline" size="sm" onClick={() => handleRefresh()}>
-              <RefreshCw className={`size-4 ${isFetching ? "animate-spin" : ""}`} />
-              {t("common.refresh")}
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => handleRefresh()}
+              disabled={isRefreshing}
+              aria-busy={isRefreshing}
+            >
+              <RefreshCw className={`size-4 ${isRefreshing ? "animate-spin" : ""}`} />
+              {isRefreshing ? t("home.checking") : t("common.refresh")}
             </Button>
           </motion.div>
 
-          {showPrices && data?.lastUpdate && (
-            <p className="mt-6 flex items-center justify-center gap-2 text-[12px] font-medium text-muted-foreground">
-              <span
-                aria-hidden
-                className={`size-1.5 rounded-full ${
-                  isFetching ? "animate-pulse bg-[var(--apple-pricing-blue)]" : "bg-emerald-500"
-                }`}
-              />
-              {isFetching ? t("home.updating") : t("home.liveUpdated")}
-              {!isFetching && `: ${new Date(data.lastUpdate).toLocaleString(locale)}`}
-            </p>
+          {showPrices && data && (
+            <div className="mt-6 space-y-1 text-center">
+              <p
+                className="flex items-center justify-center gap-2 text-[12px] font-medium text-muted-foreground"
+                aria-live="polite"
+              >
+                <span
+                  aria-hidden
+                  className={`size-1.5 rounded-full ${
+                    isRefreshing
+                      ? "animate-pulse bg-[var(--apple-pricing-blue)]"
+                      : isStale
+                        ? "bg-amber-500"
+                        : "bg-emerald-500"
+                  }`}
+                />
+                {isRefreshing
+                  ? t("home.checking")
+                  : isStale
+                    ? t("home.staleNotice")
+                    : t("home.lastObserved")}
+                {!isRefreshing && observedAt && `: ${new Date(observedAt).toLocaleString(locale)}`}
+              </p>
+              {!isRefreshing && checkedAt && (
+                <p className="text-[11px] text-muted-foreground/80" dir={lang === "ar" ? "rtl" : "ltr"}>
+                  {t("home.lastChecked")}: {new Date(checkedAt).toLocaleString(locale)}
+                </p>
+              )}
+            </div>
           )}
         </div>
       </section>
@@ -218,8 +260,14 @@ export default function Home() {
                     <p className="max-w-md text-center text-[14px] text-muted-foreground">
                       {t("home.loadErrorDesc")}
                     </p>
-                    <Button variant="outline" size="sm" className="mt-4" onClick={() => handleRefresh()}>
-                      <RefreshCw className="size-4" />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-4"
+                      onClick={() => handleRefresh()}
+                      disabled={isRefreshing}
+                    >
+                      <RefreshCw className={`size-4 ${isRefreshing ? "animate-spin" : ""}`} />
                       {t("common.retry")}
                     </Button>
                   </CardContent>
@@ -246,8 +294,14 @@ export default function Home() {
                   <CardContent className="flex flex-col items-center justify-center py-16">
                     <Coins className="mb-4 size-10 text-muted-foreground/40" />
                     <p className="text-muted-foreground">{t("home.noPrices")}</p>
-                    <Button variant="outline" size="sm" className="mt-4" onClick={() => handleRefresh()}>
-                      <RefreshCw className="size-4" />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-4"
+                      onClick={() => handleRefresh()}
+                      disabled={isRefreshing}
+                    >
+                      <RefreshCw className={`size-4 ${isRefreshing ? "animate-spin" : ""}`} />
                       {t("common.refresh")}
                     </Button>
                   </CardContent>
@@ -269,6 +323,39 @@ export default function Home() {
                             : "text-muted-foreground"
                       const savedNameAr = karatInfo?.name_ar ?? price.name_ar
                       const savedNameEn = karatInfo?.name_en ?? price.name_en
+                      const isCoin = price.unit === "coin"
+                      const shareTarget: ShareTarget = {
+                        id: `price-${price.karat}`,
+                        kind: isCoin ? "coin" : "karat",
+                        label_ar: savedNameAr,
+                        label_en: savedNameEn,
+                        href: `/item/${price.karat}`,
+                        value: {
+                          buy: price.buy_price,
+                          sell: price.sell_price,
+                          unit_ar: isCoin ? "للقطعة" : "للجرام",
+                          unit_en: isCoin ? "per coin" : "per gram",
+                          updatedAt:
+                            price.updated_at ??
+                            data?.freshness?.lastObservedAt ??
+                            data?.lastUpdate ??
+                            null,
+                          stale: data?.stale,
+                        },
+                        series: (data?.priceHistory ?? [])
+                          .filter((row) => row.karat === price.karat)
+                          .map((row) => ({
+                            t: parseTimestamp(row.recorded_at) ?? NaN,
+                            v: Number(row.sell_price),
+                          }))
+                          .filter(
+                            (point) =>
+                              Number.isFinite(point.t) &&
+                              Number.isFinite(point.v) &&
+                              point.v > 0
+                          )
+                          .sort((a, b) => a.t - b.t),
+                      }
                       return (
                         <motion.div
                           key={price.karat}
@@ -373,6 +460,7 @@ export default function Home() {
                               label_en: savedNameEn,
                               href: `/item/${price.karat}`,
                             }}
+                            shareTarget={shareTarget}
                           />
                         </motion.div>
                       )

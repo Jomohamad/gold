@@ -468,6 +468,176 @@ async function main() {
   check("repeat collection succeeds", repeatRun.status === "success");
   check("republished unchanged quote is deduped", countAfter === countBefore, `${countBefore} -> ${countAfter}`);
 
+  /* ------------------------------------------------------------------ */
+  console.log("\n[Unchanged prices never advance timestamps]");
+
+  // Simulate the old "heartbeat": the stored row and its last history entry are
+  // older than 60 seconds. A repeated identical collection must still leave
+  // both untouched. This is the regression guard against fake freshness.
+  const fiveMinutesAgo = minutesAgo(5);
+  await db.execute("UPDATE gold_prices SET updated_at = ?", [fiveMinutesAgo]);
+  await db.execute("UPDATE price_history SET recorded_at = ?", [fiveMinutesAgo]);
+  const stableBefore = await db.execute(
+    "SELECT updated_at FROM gold_prices WHERE karat = '21K'"
+  );
+  const stableTimestamp = String(stableBefore.rows[0]?.updated_at ?? "");
+  const stableHistoryBefore = Number(
+    (
+      await db.execute("SELECT COUNT(*) AS count FROM price_history WHERE karat = '21K'")
+    ).rows[0]?.count ?? 0
+  );
+  const fetchesBeforeStable = fetchCalls.length;
+
+  const stableRun = await collector.collectPrices({
+    triggeredBy: "test_unchanged",
+    force: true,
+  });
+  check("unchanged collection succeeds", stableRun.status === "success", stableRun.status);
+  check(
+    "unchanged collection still checks upstream",
+    fetchCalls.length > fetchesBeforeStable,
+    `${fetchesBeforeStable} -> ${fetchCalls.length}`
+  );
+
+  const stableAfter = await db.execute(
+    "SELECT updated_at FROM gold_prices WHERE karat = '21K'"
+  );
+  check(
+    "unchanged price leaves gold_prices.updated_at untouched",
+    String(stableAfter.rows[0]?.updated_at ?? "") === stableTimestamp,
+    stableTimestamp
+  );
+  const stableHistoryAfter = Number(
+    (
+      await db.execute("SELECT COUNT(*) AS count FROM price_history WHERE karat = '21K'")
+    ).rows[0]?.count ?? 0
+  );
+  check(
+    "unchanged price does not append a history heartbeat",
+    stableHistoryAfter === stableHistoryBefore,
+    `${stableHistoryBefore} -> ${stableHistoryAfter}`
+  );
+
+  /* ------------------------------------------------------------------ */
+  console.log("\n[Freshness snapshot and visitor refresh]");
+
+  const snapshotOne = await read.getPricingFreshnessSnapshot();
+  const snapshotTwo = await read.getPricingFreshnessSnapshot();
+  check("freshness snapshot reports a fresh state", snapshotOne.state === "fresh", snapshotOne.state);
+  check(
+    "freshness distinguishes observation from collection time",
+    Boolean(snapshotOne.lastObservedAt) &&
+      Boolean(snapshotOne.lastSuccessfulCollectionAt) &&
+      Boolean(snapshotOne.lastPriceUpdatedAt)
+  );
+  check(
+    "freshness exposes the stored-price update time",
+    snapshotOne.lastPriceUpdatedAt === stableTimestamp,
+    String(snapshotOne.lastPriceUpdatedAt)
+  );
+  check(
+    "a read never advances the price timestamps",
+    snapshotOne.lastObservedAt === snapshotTwo.lastObservedAt &&
+      snapshotOne.lastSuccessfulCollectionAt === snapshotTwo.lastSuccessfulCollectionAt &&
+      snapshotOne.lastPriceUpdatedAt === snapshotTwo.lastPriceUpdatedAt
+  );
+  check(
+    "checkedAt is a separate read timestamp",
+    snapshotOne.checkedAt !== snapshotOne.lastPriceUpdatedAt
+  );
+
+  // Visitor refresh must not force upstream collection when the provider
+  // cadence has not elapsed.
+  const future = new Date(Date.now() + 10 * 60_000).toISOString();
+  await db.execute(
+    "UPDATE price_collection_state SET next_allowed_at = ?, lease_owner = NULL, lease_expires_at = NULL WHERE id = 1",
+    [future]
+  );
+  const refreshRoute = await import("../src/app/api/prices/refresh/route.ts");
+  const { NextRequest: RefreshRequest } = await import("next/server");
+  const fetchesBeforeRefresh = fetchCalls.length;
+  const notDueResponse = await refreshRoute.POST(
+    new RefreshRequest("http://localhost/api/prices/refresh", { method: "POST" })
+  );
+  const notDueBody = (await notDueResponse.json()) as {
+    collected?: boolean;
+    collectionStatus?: string;
+    freshness?: { checkedAt?: string; lastPriceUpdatedAt?: string };
+  };
+  check(
+    "visitor refresh waits for the provider cadence",
+    notDueResponse.status === 200 &&
+      notDueBody.collected === false &&
+      notDueBody.collectionStatus === "not_due",
+    `${notDueResponse.status}/${notDueBody.collectionStatus}`
+  );
+  check(
+    "visitor refresh performs no upstream request",
+    fetchCalls.length === fetchesBeforeRefresh,
+    `${fetchesBeforeRefresh} -> ${fetchCalls.length}`
+  );
+  check(
+    "visitor refresh response is never cached",
+    (notDueResponse.headers.get("cache-control") ?? "").includes("no-store")
+  );
+  check(
+    "visitor refresh returns real freshness metadata",
+    notDueBody.freshness?.lastPriceUpdatedAt === stableTimestamp
+  );
+
+  // A running lease steps the visitor refresh aside instead of queuing a second
+  // upstream request.
+  await db.execute(
+    "UPDATE price_collection_state SET lease_owner = 'pricing-test', lease_expires_at = ? WHERE id = 1",
+    [future]
+  );
+  const fetchesBeforeRunning = fetchCalls.length;
+  const runningResponse = await refreshRoute.POST(
+    new RefreshRequest("http://localhost/api/prices/refresh", { method: "POST" })
+  );
+  const runningBody = (await runningResponse.json()) as { collectionStatus?: string };
+  check(
+    "visitor refresh steps aside from an active lease",
+    runningBody.collectionStatus === "running",
+    String(runningBody.collectionStatus)
+  );
+  check(
+    "a running lease causes no upstream request",
+    fetchCalls.length === fetchesBeforeRunning
+  );
+  await db.execute(
+    "UPDATE price_collection_state SET lease_owner = NULL, lease_expires_at = NULL, next_allowed_at = NULL WHERE id = 1"
+  );
+
+  const pricesRoute = await import("../src/app/api/prices/route.ts");
+  const publicPricesResponse = await pricesRoute.GET();
+  const publicPricesBody = (await publicPricesResponse.json()) as {
+    freshness?: Record<string, unknown>;
+    priceHistory?: Array<{ karat: string }>;
+  };
+  check(
+    "public prices are served with no-store headers",
+    (publicPricesResponse.headers.get("cache-control") ?? "").includes("no-store")
+  );
+  for (const key of [
+    "checkedAt",
+    "lastObservedAt",
+    "lastSuccessfulCollectionAt",
+    "lastPriceUpdatedAt",
+    "nextCollectionAt",
+  ]) {
+    check(`public prices expose freshness.${key}`, key in (publicPricesBody.freshness ?? {}));
+  }
+  const historyPerKarat = new Map<string, number>();
+  for (const row of publicPricesBody.priceHistory ?? []) {
+    historyPerKarat.set(row.karat, (historyPerKarat.get(row.karat) ?? 0) + 1);
+  }
+  check(
+    "public history is capped per karat",
+    [...historyPerKarat.values()].every((count) => count <= 240),
+    String(Math.max(0, ...historyPerKarat.values()))
+  );
+
   const snapshotRead = await read.getMarketSnapshot();
   const apiResponse = api.marketToApi(snapshotRead);
   const gold21 = apiResponse.data.find((quote: { asset: string }) => quote.asset === "gold:21k");

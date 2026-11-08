@@ -110,7 +110,7 @@ function MiniSparkline({ data, color = "#0071e3" }: { data: number[]; color?: st
 }
 
 export default function AnalyticsContent() {
-  const { data: pricesData, isLoading } = usePrices();
+  const { data: pricesData, isLoading } = usePrices({ live: false });
   const { t, lang } = useLanguage();
 
   const activePrices = useMemo(

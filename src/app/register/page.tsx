@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { Loader2, UserPlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { PasswordInput } from "@/components/ui/password-input";
 import { Card, CardContent } from "@/components/ui/card";
 import { BrandLogo } from "@/components/layout/BrandLogo";
 import { useLanguage } from "@/contexts/language-context";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
+import { GoogleSignInButton } from "@/components/auth/google-sign-in-button";
 import { useRegister, errorMessage } from "@/hooks/use-user";
 
 /**
@@ -123,14 +125,15 @@ export default function RegisterPage() {
               <label htmlFor="reg-password" className="text-sm font-medium text-foreground">
                 {lang === "ar" ? "كلمة المرور" : "Password"}
               </label>
-              <Input
+              <PasswordInput
                 id="reg-password"
-                type="password"
                 dir="ltr"
                 autoComplete="new-password"
                 required
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
+                showLabel={lang === "ar" ? "إظهار كلمة المرور" : "Show password"}
+                hideLabel={lang === "ar" ? "إخفاء كلمة المرور" : "Hide password"}
               />
               <p className="text-[11px] text-muted-foreground">
                 {lang === "ar"
@@ -143,14 +146,15 @@ export default function RegisterPage() {
               <label htmlFor="reg-confirm" className="text-sm font-medium text-foreground">
                 {lang === "ar" ? "تأكيد كلمة المرور" : "Confirm password"}
               </label>
-              <Input
+              <PasswordInput
                 id="reg-confirm"
-                type="password"
                 dir="ltr"
                 autoComplete="new-password"
                 required
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
+                showLabel={lang === "ar" ? "إظهار كلمة المرور" : "Show password"}
+                hideLabel={lang === "ar" ? "إخفاء كلمة المرور" : "Hide password"}
               />
             </div>
 
@@ -178,6 +182,10 @@ export default function RegisterPage() {
               {lang === "ar" ? "إنشاء الحساب" : "Create account"}
             </Button>
           </form>
+
+          <div className="mt-4">
+            <GoogleSignInButton next={nextPath()} />
+          </div>
 
           <p className="mt-4 text-center text-sm text-muted-foreground">
             {lang === "ar" ? "لديك حساب بالفعل؟" : "Already have an account?"}{" "}

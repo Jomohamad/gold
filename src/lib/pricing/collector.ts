@@ -857,15 +857,29 @@ async function updateLegacyTables(quotes: Map<string, AssetQuote>): Promise<numb
   const history: Array<{ sql: string; args: Array<string | number | null> }> = [];
   let updated = 0;
 
-  const lastHistoryResult = await db.execute(
-    "SELECT karat, sell_price, recorded_at FROM price_history WHERE id IN (SELECT MAX(id) FROM price_history GROUP BY karat)"
-  );
-  const lastHistory = new Map<string, { sell: number; at: number }>();
+  const [currentResult, lastHistoryResult] = await Promise.all([
+    db.execute("SELECT karat, buy_price, sell_price, unit FROM gold_prices"),
+    db.execute(
+      "SELECT karat, buy_price, sell_price FROM price_history WHERE id IN (SELECT MAX(id) FROM price_history GROUP BY karat)"
+    ),
+  ]);
+
+  const currentPrices = new Map<string, { buy: number; sell: number; unit: string }>();
+  for (const raw of currentResult.rows) {
+    const row = raw as Row;
+    currentPrices.set(String(row.karat), {
+      buy: Number(row.buy_price),
+      sell: Number(row.sell_price),
+      unit: String(row.unit ?? ""),
+    });
+  }
+
+  const lastHistory = new Map<string, { buy: number; sell: number }>();
   for (const raw of lastHistoryResult.rows) {
     const row = raw as Row;
     lastHistory.set(String(row.karat), {
+      buy: Number(row.buy_price),
       sell: Number(row.sell_price),
-      at: parseMs(row.recorded_at) ?? 0,
     });
   }
 
@@ -880,19 +894,34 @@ async function updateLegacyTables(quotes: Map<string, AssetQuote>): Promise<numb
     const sell = roundPrice(quote.sell.price);
     const unit = legacyUnitFor(asset.key);
 
-    updates.push({
-      sql: `UPDATE gold_prices
-               SET buy_price = ?, sell_price = ?, unit = ?, updated_at = ?
-             WHERE karat = ?`,
-      args: [buy, sell, unit, now, asset.legacyKarat],
-    });
-    updated += 1;
+    // `gold_prices.updated_at` is the "stored price changed" timestamp the UI
+    // shows. A collection that returns the same value must not advance it: that
+    // would make an unchanged price look newer than it is.
+    const current = currentPrices.get(asset.legacyKarat);
+    const priceChanged =
+      !current ||
+      Math.abs(current.buy - buy) > 0.01 ||
+      Math.abs(current.sell - sell) > 0.01 ||
+      current.unit !== unit;
 
+    if (priceChanged) {
+      updates.push({
+        sql: `UPDATE gold_prices
+                 SET buy_price = ?, sell_price = ?, unit = ?, updated_at = ?
+               WHERE karat = ?`,
+        args: [buy, sell, unit, now, asset.legacyKarat],
+      });
+      updated += 1;
+    }
+
+    // History is an event log, not a heartbeat: a row is appended only when a
+    // price actually changes. Repeated identical collections never add rows.
     const previous = lastHistory.get(asset.legacyKarat);
-    const nowMs = Date.now();
-    const changed = !previous || Math.abs(previous.sell - sell) > 0.01;
-    const heartbeat = !previous || nowMs - previous.at >= 60_000;
-    if (changed || heartbeat) {
+    const changed =
+      !previous ||
+      Math.abs(previous.buy - buy) > 0.01 ||
+      Math.abs(previous.sell - sell) > 0.01;
+    if (changed) {
       history.push({
         sql: `INSERT INTO price_history
                 (karat, buy_price, sell_price, unit, recorded_at, source_provider,

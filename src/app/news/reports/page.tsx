@@ -30,9 +30,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * an item that has no recorded data yet.
  */
 export default async function NewsReportsPage() {
-  await requirePageEnabled("news");
-
-  const stored = await listPersistentItemReports();
+  // The guard and the stored report read are independent; running them together
+  // avoids serialising two database round-trips on every navigation.
+  const [, stored] = await Promise.all([
+    requirePageEnabled("news"),
+    listPersistentItemReports(),
+  ]);
   const byKey = new Map(stored.map((report) => [`${report.kind}:${report.key}`, report]));
 
   const resolve = (kind: "gold" | "currency"): PersistentItemReport[] =>

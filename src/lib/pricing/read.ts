@@ -474,12 +474,95 @@ export async function marketHasFreshQuotes(): Promise<boolean> {
  * written (callers then fall back to the legacy 60-second heuristic).
  */
 export async function getPricingFreshnessIndicator(): Promise<boolean | null> {
+  const snapshot = await getPricingFreshnessSnapshot();
+  return snapshot.state === "legacy" ? null : snapshot.state !== "stale" && snapshot.state !== "unavailable";
+}
+
+/**
+ * Everything the public UI needs to describe freshness without guessing.
+ *
+ * The four timestamps are deliberately separate:
+ *
+ *  - `lastObservedAt` is when the provider said the price was observed.
+ *  - `lastSuccessfulCollectionAt` is when our collector last completed a
+ *    successful upstream run (including an ETag 304).
+ *  - `lastPriceUpdatedAt` is when the stored legacy value actually changed.
+ *  - `checkedAt` is when this response was generated, i.e. the browser's
+ *    refresh completed. It is NOT a price time.
+ *
+ * A frontend poll must never advance any of the first three.
+ */
+export interface PricingFreshnessSnapshot {
+  state: "fresh" | "stale" | "unavailable" | "legacy";
+  stale: boolean;
+  checkedAt: string;
+  lastObservedAt: string | null;
+  lastSuccessfulCollectionAt: string | null;
+  lastCollectionAttemptAt: string | null;
+  lastPriceUpdatedAt: string | null;
+  nextCollectionAt: string | null;
+  collectionRunning: boolean;
+  leaseExpiresAt: string | null;
+  collectionError: string | null;
+  consecutiveFailures: number;
+}
+
+export async function getPricingFreshnessSnapshot(
+  nowMs = Date.now()
+): Promise<PricingFreshnessSnapshot> {
   await ensureInitialized();
   const db = getDb();
-  const countResult = await db.execute("SELECT COUNT(*) AS count FROM price_snapshots");
-  const count = Number((countResult.rows[0] as Row | undefined)?.count ?? 0);
-  if (count === 0) return null;
-  return marketHasFreshQuotes();
+  const [{ quotes }, collection, snapshotCountResult] = await Promise.all([
+    loadCurrentQuotes(nowMs),
+    getCollectionState(),
+    db.execute("SELECT COUNT(*) AS count FROM price_snapshots"),
+  ]);
+
+  const values = ASSET_DEFINITIONS.map((asset) => quotes.get(asset.key)).filter(
+    (quote): quote is AssetQuote => Boolean(quote)
+  );
+
+  const observed = values
+    .map((quote) => quote.observedAt)
+    .filter((value): value is string => typeof value === "string" && value !== "")
+    .sort();
+
+  const legacyUpdateResult = await db.execute("SELECT MAX(updated_at) AS at FROM gold_prices");
+  const lastPriceUpdatedAt =
+    typeof (legacyUpdateResult.rows[0] as Row | undefined)?.at === "string"
+      ? String((legacyUpdateResult.rows[0] as Row).at)
+      : null;
+
+  const hasSnapshots = Number((snapshotCountResult.rows[0] as Row | undefined)?.count ?? 0) > 0;
+  const freshCount = values.filter((quote) => quote.freshness.state === "fresh").length;
+  const staleCount = values.filter((quote) => quote.freshness.state === "stale").length;
+
+  const state: PricingFreshnessSnapshot["state"] = !hasSnapshots
+    ? "legacy"
+    : freshCount > 0
+      ? "fresh"
+      : staleCount > 0
+        ? "stale"
+        : "unavailable";
+
+  const leaseMs = collection.leaseExpiresAt
+    ? (parseIsoTimestamp(collection.leaseExpiresAt) ?? 0)
+    : 0;
+
+  return {
+    state,
+    stale: state !== "fresh" && state !== "legacy",
+    checkedAt: new Date(nowMs).toISOString(),
+    lastObservedAt: observed.at(-1) ?? null,
+    lastSuccessfulCollectionAt: collection.lastSuccessAt,
+    lastCollectionAttemptAt: collection.lastAttemptAt,
+    lastPriceUpdatedAt,
+    nextCollectionAt: collection.nextAllowedAt,
+    collectionRunning: leaseMs > nowMs,
+    leaseExpiresAt: collection.leaseExpiresAt,
+    collectionError: collection.lastError,
+    consecutiveFailures: collection.consecutiveFailures,
+  };
 }
 
 /** The last collection summary stored by a run (not a provider quote). */
