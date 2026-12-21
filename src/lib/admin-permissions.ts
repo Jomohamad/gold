@@ -28,6 +28,7 @@ export const ADMIN_PERMISSION_KEYS = [
   "securityLog",
   "users",
   "moderators",
+  "automation",
 ] as const;
 
 export type AdminPermission = (typeof ADMIN_PERMISSION_KEYS)[number];
@@ -63,6 +64,8 @@ export const ADMIN_ACTION_KEYS = [
   "contact:write",
   "analytics:read",
   "securityLog:read",
+  "automation:review",
+  "automation:write",
 ] as const;
 
 export type AdminAction = (typeof ADMIN_ACTION_KEYS)[number];
@@ -188,6 +191,7 @@ export const PERMISSION_LABELS: Record<AdminPermission, { ar: string; en: string
   securityLog: { ar: "سجل الوصول", en: "Access log" },
   users: { ar: "مستخدمو الموقع", en: "Site users" },
   moderators: { ar: "حسابات المشرفين", en: "Moderator accounts" },
+  automation: { ar: "مركز الأتمتة بالذكاء الاصطناعي", en: "AI Automation Center" },
 };
 
 /** Labels for the optional fine-grained action grants. */
@@ -213,6 +217,8 @@ export const ACTION_PERMISSION_LABELS: Record<AdminAction, { ar: string; en: str
   "contact:write": { ar: "رسائل التواصل: تعديل", en: "Contact: write" },
   "analytics:read": { ar: "التحليلات: قراءة", en: "Analytics: read" },
   "securityLog:read": { ar: "سجل الوصول: قراءة", en: "Access log: read" },
+  "automation:review": { ar: "الأتمتة: مراجعة الطابور", en: "Automation: review queue" },
+  "automation:write": { ar: "الأتمتة: الإعدادات", en: "Automation: settings" },
 };
 
 /** Exact admin page → permission. Detail routes also match their parent. */
@@ -239,6 +245,11 @@ const EXACT_PAGE_PERMISSION: Record<string, AdminPermission> = {
   "/admin/analytics": "analytics",
   "/admin/security/access-log": "securityLog",
   "/admin/users": "users",
+  "/admin/automation": "automation",
+  "/admin/automation/queue": "automation",
+  "/admin/automation/faq": "faq",
+  "/admin/automation/settings": "automation",
+  "/admin/automation/audit": "automation",
 };
 
 /** Prefix matches for detail routes that inherit a parent page's permission. */
@@ -292,6 +303,7 @@ const MARKET_PAGE_SETTING_KEYS = new Set([
 
 export function permissionForSettingKey(key: string): AdminPermission {
   if (key === "admin_analytics_enabled") return "analytics";
+  if (key.startsWith("automation_")) return "automation";
   if (key === "page_calculators_enabled" || (key.startsWith("calculator_") && key.endsWith("_enabled"))) {
     return "calculators";
   }

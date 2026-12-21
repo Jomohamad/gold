@@ -709,6 +709,10 @@ export interface FaqEntry {
   sort_order: number;
   is_active: number;
   audience: string;
+  /** JSON array of alternate phrasings used by the automation matcher. */
+  alternates_json?: string;
+  used_count?: number;
+  last_used_at?: string | null;
 }
 
 export interface FaqEntryInput {
@@ -720,6 +724,7 @@ export interface FaqEntryInput {
   sort_order?: number;
   is_active: number;
   audience?: string;
+  alternates_json?: string;
 }
 
 /**

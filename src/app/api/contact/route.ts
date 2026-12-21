@@ -9,6 +9,7 @@ import {
   sanitizeName,
   AUTHOR_NAME_MAX,
 } from "@/lib/community";
+import { safeEnqueueAutomationJob } from "@/lib/automation/queue";
 
 export const dynamic = "force-dynamic";
 
@@ -101,11 +102,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: true, duplicate: true }, { status: 200 });
     }
 
-    await db.execute(
+    const contactInsert = await db.execute(
       `INSERT INTO contact_messages (user_id, name, email, subject, message, is_read, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, 0, datetime('now'), datetime('now'))`,
       [user ? user.id : null, name, email, cleanSubject, cleanMessage]
     );
+
+    // Queue for async classification + summary/draft; never blocks the send.
+    await safeEnqueueAutomationJob("contact", Number(contactInsert.lastInsertRowid), 6);
 
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (error) {

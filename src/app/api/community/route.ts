@@ -12,6 +12,7 @@ import {
 import { richContentToPlainText } from "@/lib/news-content";
 import { getCurrentUser } from "@/lib/user-auth";
 import { requirePageDataEnabled } from "@/lib/page-guard";
+import { safeEnqueueAutomationJob } from "@/lib/automation/queue";
 
 export const dynamic = "force-dynamic";
 
@@ -122,6 +123,9 @@ export async function POST(request: NextRequest) {
        VALUES (?, ?, ?, ?, ?, 0, datetime('now'), datetime('now'))`,
       [title, content, author, account ? account.id : null, status]
     );
+
+    // Queue for async classification; a queue failure never fails the post.
+    await safeEnqueueAutomationJob("post", Number(result.lastInsertRowid), 5);
 
     return NextResponse.json(
       { id: Number(result.lastInsertRowid), status, message: moderationOn ? "Post submitted for review." : "Post published." },

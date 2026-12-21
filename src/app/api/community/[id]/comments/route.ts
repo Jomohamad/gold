@@ -8,6 +8,7 @@ import {
   getPostComments,
 } from "@/lib/community-engagement";
 import { requirePageDataEnabled } from "@/lib/page-guard";
+import { safeEnqueueAutomationJob } from "@/lib/automation/queue";
 
 export const dynamic = "force-dynamic";
 
@@ -126,6 +127,9 @@ export async function POST(request: NextRequest, context: Ctx) {
       "INSERT INTO post_comments (post_id, user_id, parent_id, content, status, created_at, updated_at) VALUES (?, ?, ?, ?, 'approved', datetime('now'), datetime('now'))",
       [postId, user.id, parentId, content]
     );
+
+    // Queue for async classification; a queue failure never fails the comment.
+    await safeEnqueueAutomationJob("comment", Number(result.lastInsertRowid), 5);
 
     const [engagement, comments] = await Promise.all([
       getPostEngagement(postId, user.id),

@@ -41,6 +41,7 @@ import {
   Factory,
   Scale,
   PanelBottom,
+  Bot,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { BrandLogo } from "@/components/layout/BrandLogo";
@@ -108,6 +109,16 @@ const NAV_GROUPS: { labelKey: string; items: AdminNavItem[] }[] = [
       { href: "/admin/community", labelKey: "admin.nav.community", icon: MessagesSquare, permission: "community" },
       { href: "/admin/suggestions", labelKey: "admin.nav.suggestions", icon: Lightbulb, permission: "suggestions" },
       { href: "/admin/contact", labelKey: "admin.nav.contact", icon: Mail, permission: "contact" },
+    ],
+  },
+  {
+    labelKey: "admin.nav.groupAutomation",
+    items: [
+      { href: "/admin/automation", labelKey: "admin.nav.automationOverview", icon: Bot, permission: "automation" },
+      { href: "/admin/automation/queue", labelKey: "admin.nav.automationQueue", icon: Inbox, permission: "automation" },
+      { href: "/admin/automation/faq", labelKey: "admin.nav.automationFaq", icon: HelpCircle, permission: "faq" },
+      { href: "/admin/automation/settings", labelKey: "admin.nav.automationSettings", icon: Settings, permission: "automation" },
+      { href: "/admin/automation/audit", labelKey: "admin.nav.automationAudit", icon: ScrollText, permission: "automation" },
     ],
   },
   {

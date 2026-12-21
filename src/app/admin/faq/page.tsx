@@ -38,6 +38,7 @@ const EMPTY: FaqEntryInput = {
   category: "gold_prices",
   is_active: 1,
   audience: "public",
+  alternates_json: "[]",
 };
 
 const TEXTAREA =
@@ -99,6 +100,7 @@ export default function AdminFaqPage() {
       category: item.category,
       is_active: item.is_active,
       audience: item.audience,
+      alternates_json: item.alternates_json ?? "[]",
     });
     setShowForm(true);
   }
@@ -126,6 +128,7 @@ export default function AdminFaqPage() {
           sort_order: item.sort_order,
           is_active: item.is_active === 1 ? 0 : 1,
           audience: item.audience,
+          alternates_json: item.alternates_json ?? "[]",
         },
       });
     } catch (error) {
@@ -147,6 +150,7 @@ export default function AdminFaqPage() {
           sort_order: item.sort_order,
           is_active: item.is_active,
           audience: item.audience === "internal" ? "public" : "internal",
+          alternates_json: item.alternates_json ?? "[]",
         },
       });
     } catch (error) {
@@ -503,6 +507,22 @@ export default function AdminFaqPage() {
                   className={TEXTAREA}
                 />
               </div>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
+              <label className="text-xs font-medium text-muted-foreground">
+                {isAr
+                  ? "بدائل صياغة السؤال (JSON array — تساعد الأتمتة على المطابقة)"
+                  : "Alternate phrasings (JSON array — helps automation match)"}
+              </label>
+              <textarea
+                dir="ltr"
+                rows={2}
+                value={form.alternates_json ?? "[]"}
+                onChange={(e) => setForm((f) => ({ ...f, alternates_json: e.target.value }))}
+                placeholder='["alternative question 1", "alternative question 2"]'
+                className={TEXTAREA}
+              />
             </div>
 
             <label className="flex items-center gap-2 text-sm text-foreground">

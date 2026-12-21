@@ -3,6 +3,7 @@ import { getDb, ensureInitialized } from "@/lib/db";
 import { verifyTurnstileToken } from "@/lib/turnstile";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { SUGGESTION_CONTENT_MAX, sanitizeName, AUTHOR_NAME_MAX } from "@/lib/community";
+import { safeEnqueueAutomationJob } from "@/lib/automation/queue";
 
 export const dynamic = "force-dynamic";
 
@@ -39,11 +40,14 @@ export async function POST(request: NextRequest) {
     }
 
     const db = getDb();
-    await db.execute(
+    const suggestionInsert = await db.execute(
       `INSERT INTO suggestions (author_name, content, status, admin_note, created_at, updated_at)
        VALUES (?, ?, 'new', '', datetime('now'), datetime('now'))`,
       [cleanAuthor, cleanContent]
     );
+
+    // Queue for async classification; a queue failure never fails the submit.
+    await safeEnqueueAutomationJob("suggestion", Number(suggestionInsert.lastInsertRowid), 3);
 
     return NextResponse.json(
       { message: "Thank you! Your suggestion has been submitted for review." },

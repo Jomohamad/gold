@@ -10,7 +10,8 @@
     "test": "node --experimental-strip-types --test scripts/test-core.mjs",
     "test:pricing": "node scripts/run-pricing-tests.mjs",
     "test:security": "node scripts/run-security-tests.mjs",
-    "test:improvements": "node scripts/run-improvements-tests.mjs"
+    "test:improvements": "node scripts/run-improvements-tests.mjs",
+    "test:automation": "node scripts/run-automation-tests.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

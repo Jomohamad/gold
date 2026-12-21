@@ -4,6 +4,7 @@ import {
   createFaqItem,
   deleteFaqItem,
   listFaqItems,
+  normalizeFaqAlternates,
   normalizeFaqAudience,
   normalizeFaqCategory,
   normalizeFaqText,
@@ -39,6 +40,15 @@ function parseFaqInput(body: unknown, { requireQuestion }: { requireQuestion: bo
   const sortOrderRaw = Number(record.sort_order);
   const sortOrder = Number.isFinite(sortOrderRaw) ? Math.trunc(sortOrderRaw) : 0;
 
+  // Alternate phrasings are validated by normalizeFaqAlternates (bounded JSON
+  // array of short strings); malformed input degrades to "[]", never throws.
+  const alternates =
+    typeof record.alternates_json === "string"
+      ? normalizeFaqAlternates(record.alternates_json)
+      : Array.isArray(record.alternates)
+        ? normalizeFaqAlternates(JSON.stringify(record.alternates))
+        : undefined;
+
   return {
     ok: true,
     value: {
@@ -51,6 +61,7 @@ function parseFaqInput(body: unknown, { requireQuestion }: { requireQuestion: bo
       sort_order: Math.max(-100000, Math.min(100000, sortOrder)),
       is_active: record.is_active === false || record.is_active === 0 || record.is_active === "0" ? 0 : 1,
       audience: normalizeFaqAudience(record.audience),
+      ...(alternates !== undefined ? { alternates_json: alternates } : {}),
     },
   };
 }

@@ -1174,6 +1174,163 @@ export async function initDb(): Promise<void> {
     "CREATE INDEX IF NOT EXISTS idx_price_history_recorded ON price_history(recorded_at DESC)"
   );
 
+  // ---------------------------------------------------------------------
+  // AI Automation Center (additive only; no existing table is modified
+  // beyond the two ensureColumn calls below).
+  //
+  // Everything here starts inert: SHADOW mode records decisions without
+  // touching live content, and every switch lives in `settings` under an
+  // `automation_*` key that is deliberately NOT in DEFAULT_SETTINGS so it
+  // is never exposed to anonymous clients.
+  // ---------------------------------------------------------------------
+
+  // One row per classified subject. The UNIQUE key makes classification
+  // idempotent: replaying the queue for the same subject + classifier
+  // version can never create a duplicate decision.
+  await db.execute(`CREATE TABLE IF NOT EXISTS automation_classifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_type TEXT NOT NULL,
+    subject_id INTEGER NOT NULL,
+    category TEXT NOT NULL DEFAULT 'other',
+    confidence REAL,
+    reason TEXT NOT NULL DEFAULT '',
+    signals_json TEXT NOT NULL DEFAULT '[]',
+    classifier_type TEXT NOT NULL DEFAULT 'rule',
+    classifier_version TEXT NOT NULL DEFAULT '1.0',
+    proposed_action TEXT NOT NULL DEFAULT 'allow',
+    final_action TEXT NOT NULL DEFAULT 'allow',
+    status TEXT NOT NULL DEFAULT 'recorded',
+    mode TEXT NOT NULL DEFAULT 'shadow',
+    summary TEXT NOT NULL DEFAULT '',
+    urgency TEXT NOT NULL DEFAULT 'normal',
+    draft_response TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    processed_at TEXT,
+    UNIQUE(subject_type, subject_id, classifier_version)
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_automation_classifications_subject ON automation_classifications (subject_type, subject_id)"
+  );
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_automation_classifications_created ON automation_classifications (created_at DESC)"
+  );
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_automation_classifications_category ON automation_classifications (category, created_at DESC)"
+  );
+
+  // Durable work queue. Rows are claimed with a status flip (pending ->
+  // processing) so concurrent drains cannot double-process an item, and
+  // `attempts` bounds retries before the row parks in `failed`.
+  await db.execute(`CREATE TABLE IF NOT EXISTS automation_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_type TEXT NOT NULL,
+    subject_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    priority INTEGER NOT NULL DEFAULT 0,
+    last_error TEXT NOT NULL DEFAULT '',
+    available_at TEXT NOT NULL DEFAULT (datetime('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(subject_type, subject_id)
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_automation_queue_pending ON automation_queue (status, available_at, priority DESC, id)"
+  );
+
+  // Level-C review items: conservative decisions that need a human.
+  await db.execute(`CREATE TABLE IF NOT EXISTS automation_review_queue (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    classification_id INTEGER NOT NULL UNIQUE,
+    subject_type TEXT NOT NULL,
+    subject_id INTEGER NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open',
+    resolved_action TEXT NOT NULL DEFAULT '',
+    resolved_by TEXT NOT NULL DEFAULT '',
+    resolution_note TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    resolved_at TEXT
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_automation_review_status ON automation_review_queue (status, created_at DESC)"
+  );
+
+  // Append-only audit trail for every automation action. previous/resulting
+  // state snapshots make each entry reversible; rows are never deleted.
+  await db.execute(`CREATE TABLE IF NOT EXISTS automation_audit_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL,
+    subject_type TEXT NOT NULL DEFAULT '',
+    subject_id INTEGER NOT NULL DEFAULT 0,
+    previous_state TEXT NOT NULL DEFAULT '{}',
+    resulting_state TEXT NOT NULL DEFAULT '{}',
+    reversible INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_automation_audit_created ON automation_audit_log (created_at DESC)"
+  );
+
+  // Which approved FAQ answer was sent where. The thread hash is what
+  // prevents a duplicate auto-reply to the same conversation.
+  await db.execute(`CREATE TABLE IF NOT EXISTS automation_faq_usage (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    faq_id INTEGER NOT NULL,
+    subject_type TEXT NOT NULL DEFAULT '',
+    subject_id INTEGER NOT NULL DEFAULT 0,
+    thread_hash TEXT NOT NULL DEFAULT '',
+    matched_question TEXT NOT NULL DEFAULT '',
+    match_score REAL NOT NULL DEFAULT 0,
+    source TEXT NOT NULL DEFAULT 'auto',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(faq_id, thread_hash)
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_automation_faq_usage_faq ON automation_faq_usage (faq_id, created_at DESC)"
+  );
+
+  // Questions the matcher could not answer, kept for manual KB expansion.
+  await db.execute(`CREATE TABLE IF NOT EXISTS automation_unanswered (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    subject_type TEXT NOT NULL DEFAULT '',
+    subject_id INTEGER NOT NULL DEFAULT 0,
+    question TEXT NOT NULL DEFAULT '',
+    lang TEXT NOT NULL DEFAULT 'ar',
+    occurrences INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(subject_type, subject_id)
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_automation_unanswered_updated ON automation_unanswered (updated_at DESC)"
+  );
+
+  // One row per drain run: status, timing, counts and the failure message.
+  // Mirrors price_collection_runs so ops reads feel identical.
+  await db.execute(`CREATE TABLE IF NOT EXISTS automation_runs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    status TEXT NOT NULL DEFAULT 'running',
+    processed INTEGER NOT NULL DEFAULT 0,
+    succeeded INTEGER NOT NULL DEFAULT 0,
+    failed INTEGER NOT NULL DEFAULT 0,
+    mode TEXT NOT NULL DEFAULT 'shadow',
+    triggered_by TEXT NOT NULL DEFAULT '',
+    error TEXT NOT NULL DEFAULT '',
+    started_at TEXT NOT NULL DEFAULT (datetime('now')),
+    finished_at TEXT,
+    duration_ms INTEGER
+  )`);
+  await db.execute(
+    "CREATE INDEX IF NOT EXISTS idx_automation_runs_started ON automation_runs (started_at DESC)"
+  );
+
+  // FAQ knowledge-base extensions. Existing rows keep working untouched:
+  // alternates default to empty, counters to zero.
+  await ensureColumn(db, "faq_items", "alternates_json", "alternates_json TEXT NOT NULL DEFAULT '[]'");
+  await ensureColumn(db, "faq_items", "used_count", "used_count INTEGER NOT NULL DEFAULT 0");
+  await ensureColumn(db, "faq_items", "last_used_at", "last_used_at TEXT");
+
   await seedDefaultFooter(db);
   await seedVerifiedManufacturers(db);
 }
@@ -1452,6 +1609,10 @@ export interface FaqRow {
   sort_order: number;
   is_active: number;
   audience: string;
+  /** JSON string array of alternate phrasings for matching; may be "[]". */
+  alternates_json: string;
+  used_count: number;
+  last_used_at: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -1466,6 +1627,8 @@ export interface FaqInput {
   is_active: number;
   /** Optional so the shipped seed stays valid; defaults to "public". */
   audience?: string;
+  /** Optional JSON array of alternate question phrasings for matching. */
+  alternates_json?: string;
 }
 
 /** Longest single FAQ field, used to reject oversized payloads early. */
@@ -1488,6 +1651,28 @@ export function normalizeFaqText(value: unknown, max = MAX_FAQ_TEXT): string {
   return value.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, max);
 }
 
+/**
+ * Validates the alternate-question list before it reaches the matcher: a
+ * bounded JSON array of non-empty strings, each capped at 300 chars. Any
+ * malformed input degrades to an empty list instead of throwing, so a bad
+ * admin payload can never break FAQ reads.
+ */
+export function normalizeFaqAlternates(value: unknown): string {
+  if (typeof value !== "string" || value.trim() === "") return "[]";
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return "[]";
+    const cleaned = parsed
+      .filter((item): item is string => typeof item === "string")
+      .map((item) => item.replace(/[\u0000-\u001f\u007f]/g, "").trim().slice(0, 300))
+      .filter(Boolean)
+      .slice(0, 50);
+    return JSON.stringify(cleaned);
+  } catch {
+    return "[]";
+  }
+}
+
 function rowToFaq(row: AnyRecord): FaqRow {
   return {
     id: Number(row.id),
@@ -1499,6 +1684,9 @@ function rowToFaq(row: AnyRecord): FaqRow {
     sort_order: Number(row.sort_order ?? 0),
     is_active: Number(row.is_active ?? 1),
     audience: normalizeFaqAudience(row.audience),
+    alternates_json: String(row.alternates_json ?? "[]"),
+    used_count: Number(row.used_count ?? 0),
+    last_used_at: row.last_used_at === null || row.last_used_at === undefined ? null : String(row.last_used_at),
     created_at: String(row.created_at ?? ""),
     updated_at: String(row.updated_at ?? ""),
   };
@@ -1564,8 +1752,8 @@ export async function createFaqItem(input: FaqInput): Promise<number> {
   await ensureInitialized();
   const db = getDb();
   const result = await db.execute(
-    `INSERT INTO faq_items (question_ar, question_en, answer_ar, answer_en, category, sort_order, is_active, audience)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    `INSERT INTO faq_items (question_ar, question_en, answer_ar, answer_en, category, sort_order, is_active, audience, alternates_json)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     [
       input.question_ar,
       input.question_en,
@@ -1575,6 +1763,7 @@ export async function createFaqItem(input: FaqInput): Promise<number> {
       input.sort_order,
       input.is_active,
       normalizeFaqAudience(input.audience),
+      normalizeFaqAlternates(input.alternates_json),
     ]
   );
   return Number(result.lastInsertRowid);
@@ -1583,10 +1772,15 @@ export async function createFaqItem(input: FaqInput): Promise<number> {
 export async function updateFaqItem(id: number, input: FaqInput): Promise<void> {
   await ensureInitialized();
   const db = getDb();
+  // When the caller does not send alternates at all (legacy payloads), keep
+  // the stored list instead of resetting it to "[]".
+  const alternates =
+    input.alternates_json !== undefined ? normalizeFaqAlternates(input.alternates_json) : null;
   await db.execute(
     `UPDATE faq_items SET
        question_ar = ?, question_en = ?, answer_ar = ?, answer_en = ?,
-       category = ?, sort_order = ?, is_active = ?, audience = ?, updated_at = datetime('now')
+       category = ?, sort_order = ?, is_active = ?, audience = ?,
+       alternates_json = COALESCE(?, alternates_json), updated_at = datetime('now')
      WHERE id = ?`,
     [
       input.question_ar,
@@ -1597,6 +1791,7 @@ export async function updateFaqItem(id: number, input: FaqInput): Promise<void> 
       input.sort_order,
       input.is_active,
       normalizeFaqAudience(input.audience),
+      alternates,
       id,
     ]
   );

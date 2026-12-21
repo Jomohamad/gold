@@ -4,6 +4,7 @@ import { verifyTurnstileToken } from "@/lib/turnstile";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 import { REPORT_REASON_MAX, sanitizeName, AUTHOR_NAME_MAX } from "@/lib/community";
 import { requirePageDataEnabled } from "@/lib/page-guard";
+import { safeEnqueueAutomationJob } from "@/lib/automation/queue";
 
 export const dynamic = "force-dynamic";
 
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest, { params }: Props) {
       return NextResponse.json({ error: "Post not found" }, { status: 404 });
     }
 
-    await db.execute(
+    const reportInsert = await db.execute(
       "INSERT INTO community_reports (post_id, reason, author_name, created_at) VALUES (?, ?, ?, datetime('now'))",
       [numId, cleanReason, cleanAuthor.slice(0, AUTHOR_NAME_MAX)]
     );
@@ -60,6 +61,9 @@ export async function POST(request: NextRequest, { params }: Props) {
       "UPDATE community_posts SET report_count = report_count + 1, updated_at = datetime('now') WHERE id = ?",
       [numId]
     );
+
+    // Queue the report for classification; a queue failure never fails it.
+    await safeEnqueueAutomationJob("report", Number(reportInsert.lastInsertRowid), 8);
 
     return NextResponse.json({ message: "Report submitted. Thank you for helping keep the community safe." }, { status: 201 });
   } catch (error) {
