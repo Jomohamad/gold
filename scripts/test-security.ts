@@ -83,6 +83,7 @@ async function main() {
   const perms = await import("../src/lib/admin-permissions.ts");
   const csrf = await import("../src/lib/csrf.ts");
   const audit = await import("../src/lib/audit.ts");
+  const mfa = await import("../src/lib/mfa.ts");
 
   await dbMod.ensureInitialized();
   const db = dbMod.getDb();
@@ -487,6 +488,65 @@ async function main() {
     !String(entry?.metadata_json ?? "").includes("must-not-persist") &&
       String(entry?.metadata_json ?? "").includes('"action":"ok"')
   );
+
+  /* ------------------------------------------------------------------ */
+  console.log("\n[MFA is opt-in — never forced]");
+
+  // Even with the legacy policy keys flipped ON, no role may be forced into
+  // enrolling: only an ACTIVE enrollment demands the second step at login.
+  const prevOwnerReq = await dbMod.getSetting("mfa_required_for_owner");
+  const prevModReq = await dbMod.getSetting("mfa_required_for_moderators");
+  await dbMod.setSetting("mfa_required_for_owner", "1");
+  await dbMod.setSetting("mfa_required_for_moderators", "1");
+
+  const freshOwner = "mfa.fresh.owner@security-test.example";
+  const freshAdmin = "mfa.fresh.admin@security-test.example";
+  const freshMod = "mfa.fresh.mod@security-test.example";
+  check(
+    "fresh owner is not MFA-required even with the legacy key on",
+    (await mfa.loginMfaDecision("owner", freshOwner)).required === false
+  );
+  check(
+    "fresh admin and moderator are not MFA-required either",
+    (await mfa.loginMfaDecision("admin", freshAdmin)).required === false &&
+      (await mfa.loginMfaDecision("moderator", freshMod)).required === false
+  );
+  check(
+    "fresh member is not MFA-required",
+    (await mfa.loginMfaDecision("user", "mfa.fresh.user@security-test.example")).required === false
+  );
+
+  const freshStatus = await mfa.getMfaStatus("owner", freshOwner);
+  check("MFA status carries no forcing flag", !("required" in freshStatus));
+
+  const ownerStart = await mfa.startMfaEnrollment("owner", freshOwner);
+  check("voluntary owner enrollment starts", ownerStart.ok === true, ownerStart.ok ? "" : ownerStart.error);
+  if (ownerStart.ok) {
+    const ownerCode = mfa.currentTotp(ownerStart.setup.secret);
+    check(
+      "pending enrollment does not demand a step yet",
+      (await mfa.loginMfaDecision("owner", freshOwner)).required === false
+    );
+    check(
+      "confirm activates the enrollment",
+      (await mfa.confirmMfaEnrollment("owner", freshOwner, ownerCode)).ok === true
+    );
+    check(
+      "enrolled owner must pass the second step at login",
+      (await mfa.loginMfaDecision("owner", freshOwner)).required === true
+    );
+    check(
+      "owner may disable their own enrollment at any time",
+      (await mfa.disableMfa("owner", freshOwner, ownerCode)).ok === true
+    );
+    check(
+      "disabled owner signs in with the password alone",
+      (await mfa.loginMfaDecision("owner", freshOwner)).required === false
+    );
+  }
+
+  await dbMod.setSetting("mfa_required_for_owner", prevOwnerReq ?? "1");
+  await dbMod.setSetting("mfa_required_for_moderators", prevModReq ?? "0");
 
   /* ------------------------------------------------------------------ */
   console.log("\n[Existing data compatibility]");

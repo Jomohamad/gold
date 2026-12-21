@@ -12,9 +12,10 @@ import {
   resetDurableRateLimit,
   shouldRequireTurnstile,
 } from "@/lib/rate-limit";
-import { createMfaChallenge, loginMfaDecision, startMfaEnrollment } from "@/lib/mfa";
+import { createMfaChallenge, loginMfaDecision } from "@/lib/mfa";
 import { describeSecretProblems } from "@/lib/env";
 import { recordAdminLoginAttempt } from "@/lib/audit";
+import { ensureDeviceId } from "@/lib/device-id";
 
 const WINDOW_MS = 15 * 60 * 1000;
 const CAPTCHA_THRESHOLD = 3;
@@ -45,6 +46,9 @@ export async function POST(request: NextRequest) {
 
   const ip = getClientIp(request);
   const userAgent = request.headers.get("user-agent") || "";
+  // Mint (or reuse) this browser's random first-party device id before any
+  // outcome is recorded, so even rate-limited and CAPTCHA failures carry it.
+  const deviceId = await ensureDeviceId();
 
   try {
     await ensureDbInit();
@@ -63,6 +67,7 @@ export async function POST(request: NextRequest) {
         role: null,
         ip,
         userAgent,
+        deviceId,
         success: false,
         reason: "rate_limited",
       });
@@ -92,6 +97,7 @@ export async function POST(request: NextRequest) {
           role: null,
           ip,
           userAgent,
+        deviceId,
           success: false,
           reason: "turnstile",
         });
@@ -111,6 +117,7 @@ export async function POST(request: NextRequest) {
         role: null,
         ip,
         userAgent,
+        deviceId,
         success: false,
         reason: "invalid_credentials",
       });
@@ -118,54 +125,25 @@ export async function POST(request: NextRequest) {
     }
 
     // A valid password only stages the login; the session token is issued on
-    // the MFA step. The OWNER always needs MFA (enrolling on first login when
-    // it has not been set up yet); moderators only when they opted in or the
-    // `mfa_required_for_moderators` setting is on.
+    // the MFA step — but only for accounts that opted into 2FA themselves.
+    // Nothing is ever forced: a fresh owner/admin/moderator signs in with the
+    // password alone, and can enable 2FA later from Security settings.
     const decision = await loginMfaDecision(role, email);
-    if (decision.required) {
-      let challengeId: string;
-      if (decision.enrolled) {
-        challengeId = await createMfaChallenge(role, email, "verify");
-        await recordAdminLoginAttempt({
-          email: normalizedEmail,
-          role,
-          ip,
-          userAgent,
-          success: false,
-          reason: "mfa_pending",
-        });
-        return NextResponse.json({
-          mfaRequired: true,
-          mfaEnrolled: true,
-          challengeId,
-          email: normalizedEmail,
-          role,
-        });
-      }
-
-      // Forced first-login enrollment for the owner (or a moderator when MFA is
-      // required): the pending secret and one-time recovery codes are returned
-      // exactly once; the /api/admin/login/mfa step activates them on success.
-      const started = await startMfaEnrollment(role, email);
-      if (!started.ok) {
-        return NextResponse.json({ error: started.error }, { status: 500 });
-      }
-      challengeId = await createMfaChallenge(role, email, "enroll");
+    if (decision.enrolled) {
+      const challengeId = await createMfaChallenge(role, email, "verify");
       await recordAdminLoginAttempt({
         email: normalizedEmail,
         role,
         ip,
         userAgent,
+        deviceId,
         success: false,
         reason: "mfa_pending",
       });
       return NextResponse.json({
         mfaRequired: true,
-        mfaEnrolled: false,
+        mfaEnrolled: true,
         challengeId,
-        secret: started.setup.secret,
-        otpauthUri: started.setup.otpauthUri,
-        recoveryCodes: started.setup.recoveryCodes,
         email: normalizedEmail,
         role,
       });
@@ -185,6 +163,7 @@ export async function POST(request: NextRequest) {
       role,
       ip,
       userAgent,
+      deviceId,
       success: true,
       reason: "ok",
     });

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { ensureInitialized, getDb, getSetting } from "./db";
+import { ensureInitialized, getDb } from "./db";
 import { generateNonce, sha256 } from "./password";
 import { decryptSecret, encryptSecret } from "./mfa-crypto";
 import { randomBase32Secret, totpToken, verifyTotp } from "./totp";
@@ -7,12 +7,14 @@ import { randomBase32Secret, totpToken, verifyTotp } from "./totp";
 /**
  * Multi-factor authentication (TOTP, RFC 6238) for admin accounts and members.
  *
- * - The OWNER account follows an owner-controlled policy: by default 2FA is
- *   required (a first login forces enrollment), and only the owner can switch
- *   that requirement off from Admin -> Security. When the owner has switched it
- *   off the account behaves like any optional account.
- * - MODERATORs are optional unless `mfa_required_for_moderators` is enabled.
- * - USER (member) accounts are optional per account.
+ * MFA is strictly opt-in for EVERY account type (owner, admin, moderator and
+ * member): nothing is ever forced at registration or on a first login. An
+ * account that has enrolled must pass the second step on every sign-in; an
+ * account that has not signs in with its password alone and can enable (or
+ * disable) 2FA at any time from Security settings. The legacy
+ * `mfa_required_for_owner` / `mfa_required_for_moderators` settings are kept
+ * for compatibility but are no longer consulted — they can never force an
+ * enrollment.
  *
  * Secrets are encrypted at rest (AES-256-GCM) and recovery codes are stored as
  * single-use SHA-256 hashes. Login is two-step: `/login` returns a short-lived
@@ -26,22 +28,16 @@ export type MfaAccountType = "owner" | "admin" | "moderator" | "user";
 export const MFA_ISSUER = "Gold Prices";
 export const RECOVERY_CODE_COUNT = 8;
 
-/** Settings key that controls whether the owner MUST pass an MFA step. */
+/**
+ * Legacy settings keys. They still exist (owner-writable, seeded by
+ * DEFAULT_SETTINGS) so old rows and integrations keep working, but the login
+ * policy no longer reads them: no role can be forced into 2FA anymore.
+ */
 export const OWNER_MFA_REQUIRED_SETTING = "mfa_required_for_owner";
-/** Settings key that forces MFA for every moderator account. */
 export const MODERATOR_MFA_REQUIRED_SETTING = "mfa_required_for_moderators";
 
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 const CHALLENGE_MAX_FAILURES = 5;
-
-/** Owner MFA is on unless the owner has explicitly switched it off ("0"). */
-async function ownerMfaRequired(): Promise<boolean> {
-  return (await getSetting(OWNER_MFA_REQUIRED_SETTING)) !== "0";
-}
-
-async function moderatorMfaRequired(): Promise<boolean> {
-  return (await getSetting(MODERATOR_MFA_REQUIRED_SETTING)) === "1";
-}
 
 function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
@@ -99,8 +95,6 @@ export async function isMfaEnrolled(
 export interface MfaStatus {
   enrolled: boolean;
   pending: boolean;
-  /** Whether a login MUST pass an MFA step for this account. */
-  required: boolean;
 }
 
 export async function getMfaStatus(
@@ -110,28 +104,21 @@ export async function getMfaStatus(
   const enrolled = await isMfaEnrolled(accountType, email);
   const active = await loadMfaRow(accountType, email, true);
   const pending = active === null ? (await loadMfaRow(accountType, email, false)) !== null : false;
-  const required =
-    (accountType === "owner" && (await ownerMfaRequired())) ||
-    ((accountType === "moderator" || accountType === "admin") &&
-      (await moderatorMfaRequired()));
-  return { enrolled, pending, required };
+  return { enrolled, pending };
 }
 
-/** Decision the login routes need: must an MFA step be completed, and is one set up? */
+/**
+ * Decision the login routes need: must an MFA step be completed, and is one set up?
+ *
+ * Nothing is ever forced: the second step is demanded only when the account
+ * has an ACTIVE enrollment that it enabled itself. A fresh owner, admin,
+ * moderator or member signs in with the password alone.
+ */
 export async function loginMfaDecision(
   accountType: MfaAccountType,
   email: string
 ): Promise<{ required: boolean; enrolled: boolean }> {
   const enrolled = await isMfaEnrolled(accountType, email);
-
-  if (accountType === "owner") {
-    const forced = await ownerMfaRequired();
-    return forced ? { required: true, enrolled } : { required: enrolled, enrolled };
-  }
-  if (accountType === "moderator" || accountType === "admin") {
-    const forced = await moderatorMfaRequired();
-    return forced ? { required: true, enrolled } : { required: enrolled, enrolled };
-  }
   return { required: enrolled, enrolled };
 }
 
@@ -284,23 +271,14 @@ export async function verifyMfaCode(
  * Disables MFA for the account. A current code (TOTP or an unused recovery
  * code) must be supplied, so a hijacked session alone cannot turn 2FA off.
  *
- * The owner account can only be disabled once the owner has switched the
- * "require 2FA for the owner" policy off in Security settings. While that
- * requirement is on the call is refused, so the guarantee cannot be removed by
- * a compromised request.
+ * Every account type — including the owner — may disable its own enrollment:
+ * 2FA is opt-in, never forced, so there is no policy gate to clear first.
  */
 export async function disableMfa(
   accountType: MfaAccountType,
   email: string,
   code: string
 ): Promise<MfaResult> {
-  if (accountType === "owner" && (await ownerMfaRequired())) {
-    return {
-      ok: false,
-      error:
-        "Two-factor authentication is required for the owner account. Switch the requirement off in Security settings first.",
-    };
-  }
   if (!(await verifyMfaCode(accountType, email, code))) {
     return { ok: false, error: "Invalid verification code." };
   }

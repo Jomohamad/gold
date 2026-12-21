@@ -5,18 +5,28 @@ import { motion } from "framer-motion"
 import { Globe, Calculator, BarChart3, Scale, History, ArrowRight, ArrowLeft } from "lucide-react"
 import { SectionHeading } from "@/components/ui/section-heading"
 import { useLanguage } from "@/contexts/language-context"
+import { useGoldPrices } from "@/hooks/use-gold"
+import { pageEnabled } from "@/lib/pages"
 import { CURRENCIES } from "@/types"
 
 export function HomeQuickTools() {
   const { lang, t } = useLanguage()
   const isRtl = lang === "ar"
+  // Hidden pages must not be reachable from homepage quick links either:
+  // each tool is dropped as soon as its page toggle is switched off.
+  const { data } = useGoldPrices()
+  const settings = data?.settings
+  const currencyEnabled = pageEnabled(settings, "currency")
 
   const tools = [
-    { href: "/calculators", label: t("home.toolsCalculators"), icon: Calculator },
-    { href: "/charts", label: t("home.toolsCharts"), icon: BarChart3 },
-    { href: "/compare", label: t("home.toolsCompare"), icon: Scale },
-    { href: "/history", label: t("home.toolsHistory"), icon: History },
-  ]
+    { slug: "calculators", href: "/calculators", label: t("home.toolsCalculators"), icon: Calculator },
+    { slug: "charts", href: "/charts", label: t("home.toolsCharts"), icon: BarChart3 },
+    { slug: "compare", href: "/compare", label: t("home.toolsCompare"), icon: Scale },
+    { slug: "history", href: "/history", label: t("home.toolsHistory"), icon: History },
+  ].filter((tool) => pageEnabled(settings, tool.slug))
+
+  // Nothing left to show (every tool and the currency page are hidden).
+  if (tools.length === 0 && !currencyEnabled) return null
 
   return (
     <motion.section
@@ -34,7 +44,8 @@ export function HomeQuickTools() {
       />
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <div className="rounded-[28px] border border-border bg-card p-7">
+        {currencyEnabled && (
+          <div className="rounded-[28px] border border-border bg-card p-7">
           <div className="mb-5 flex items-center gap-2.5">
             <div className="flex size-9 items-center justify-center rounded-full bg-secondary">
               <Globe className="size-4 text-foreground" aria-hidden="true" />
@@ -63,9 +74,11 @@ export function HomeQuickTools() {
               </li>
             ))}
           </ul>
-        </div>
+          </div>
+        )}
 
-        <div className="rounded-[28px] border border-border bg-card p-7">
+        {tools.length > 0 && (
+          <div className="rounded-[28px] border border-border bg-card p-7">
           <div className="mb-5 flex items-center gap-2.5">
             <div className="flex size-9 items-center justify-center rounded-full bg-secondary">
               <Calculator className="size-4 text-foreground" aria-hidden="true" />
@@ -92,6 +105,7 @@ export function HomeQuickTools() {
               </li>
             ))}
           </ul>
+          {currencyEnabled && (
           <div className="mt-5 border-t border-border pt-4">
             <Link
               href="/currency"
@@ -101,7 +115,9 @@ export function HomeQuickTools() {
               <span aria-hidden>{isRtl ? "←" : "→"}</span>
             </Link>
           </div>
-        </div>
+          )}
+          </div>
+        )}
       </div>
     </motion.section>
   )

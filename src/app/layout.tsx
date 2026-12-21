@@ -131,7 +131,7 @@ export default function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen bg-background font-sans antialiased">
+      <body className="min-h-dvh bg-background font-sans antialiased">
         <Providers initialTokens={INITIAL_PUBLIC_TOKENS}>
           <SiteShell>{children}</SiteShell>
         </Providers>

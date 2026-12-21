@@ -362,6 +362,16 @@ export async function initDb(): Promise<void> {
   await db.execute(`CREATE INDEX IF NOT EXISTS idx_analytics_events_path_created ON analytics_events (path, created_at)`);
   await db.execute(`CREATE INDEX IF NOT EXISTS idx_analytics_sessions_last_seen ON analytics_sessions (last_seen_at)`);
 
+  // Range scans for the admin analytics overview: every figure is filtered by
+  // `created_at`, sessions are bucketed by `started_at`, and unique visitors
+  // group on `anon_id` / `session_key`. Without these the overview runs full
+  // table scans on every refresh.
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_analytics_events_created ON analytics_events (created_at)`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_analytics_events_session ON analytics_events (session_key, created_at)`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_analytics_events_anon ON analytics_events (anon_id)`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_analytics_sessions_started ON analytics_sessions (started_at)`);
+  await db.execute(`CREATE INDEX IF NOT EXISTS idx_analytics_sessions_anon ON analytics_sessions (anon_id)`);
+
   await db.execute(`CREATE TABLE IF NOT EXISTS admin_password_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     admin_email TEXT NOT NULL,
@@ -449,6 +459,36 @@ export async function initDb(): Promise<void> {
   await db.execute(
     "CREATE INDEX IF NOT EXISTS idx_admin_sessions_expiry ON admin_sessions(expires_at)"
   );
+
+  // ---------------------------------------------------------------------
+  // Known admin sign-in devices (first-party, random id from a cookie).
+  //
+  // A row is inserted only when a sign-in *succeeds*, so a failed attempt
+  // can never pre-burn the "new device" signal of a later real sign-in.
+  // Rows are never deleted: first_seen_at / last_seen_at are the audit trail.
+  // ---------------------------------------------------------------------
+  await db.execute(`CREATE TABLE IF NOT EXISTS admin_login_devices (
+    device_id TEXT NOT NULL,
+    email TEXT NOT NULL,
+    first_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_seen_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (device_id, email)
+  )`);
+
+  // ---------------------------------------------------------------------
+  // Per-admin "reviewed up to here" cursors for the sidebar badges.
+  //
+  // One row per admin per scope. The cursor only ever moves through an
+  // explicit POST to /api/admin/badges — reading a badge never marks it
+  // reviewed. Rows are never deleted (reviewed_at is the audit trail).
+  // ---------------------------------------------------------------------
+  await db.execute(`CREATE TABLE IF NOT EXISTS admin_review_state (
+    admin_email TEXT NOT NULL,
+    scope TEXT NOT NULL,
+    last_seen_id INTEGER NOT NULL DEFAULT 0,
+    reviewed_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY (admin_email, scope)
+  )`);
 
   // ---------------------------------------------------------------------
   // One-time protected links / tokens.
@@ -607,6 +647,22 @@ export async function initDb(): Promise<void> {
     created_at TEXT NOT NULL DEFAULT (datetime('now')),
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   )`);
+
+  // Contact Us inbox. `user_id` is set only from the trusted server-side member
+  // session; guests provide their own name/email. `is_read` is a shared inbox
+  // flag: marking a message read is a team action, not a per-admin one.
+  await db.execute(`CREATE TABLE IF NOT EXISTS contact_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    user_id INTEGER,
+    name TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL DEFAULT '',
+    message TEXT NOT NULL DEFAULT '',
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  )`);
+  await db.execute("CREATE INDEX IF NOT EXISTS idx_contact_messages_read ON contact_messages(is_read, created_at)");
 
   // Site-wide notifications for members and visitors. Content is stored in
   // both Arabic and English so each visitor sees it in their site language.
@@ -1644,6 +1700,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   page_analytics_enabled: "1",
   admin_analytics_enabled: "1",
   community_moderation_enabled: "0",
+  // Legacy keys: kept for compatibility with existing rows, but MFA policy no
+  // longer reads them — 2FA is opt-in for every role and can never be forced.
   mfa_required_for_moderators: "0",
   mfa_required_for_owner: "1",
   security_copy_protection_enabled: "1",

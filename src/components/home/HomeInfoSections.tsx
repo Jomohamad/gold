@@ -10,11 +10,16 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion"
 import { useLanguage } from "@/contexts/language-context"
-import { usePublicFaq } from "@/hooks/use-gold"
+import { useGoldPrices, usePublicFaq } from "@/hooks/use-gold"
+import { pageEnabled } from "@/lib/pages"
 
 export function HomeInfoSections() {
   const { t, lang } = useLanguage()
   const { data: faqItems } = usePublicFaq()
+  // The full FAQ page may be hidden; its homepage teaser keeps the answers but
+  // must not link to a route that would redirect away.
+  const { data: priceData } = useGoldPrices()
+  const faqLinkEnabled = pageEnabled(priceData?.settings, "faq")
 
   // The homepage stays a summary: at most five published questions. The full,
   // grouped list remains on /faq (linked below and in the footer), and the FAQ
@@ -115,9 +120,11 @@ export function HomeInfoSections() {
           >
             {t("home.faqHeading")}
           </h2>
-          <Link href="/faq" className="apple-link text-[13px] font-medium">
-            {lang === "ar" ? "كل الأسئلة" : "All questions"}
-          </Link>
+          {faqLinkEnabled && (
+            <Link href="/faq" className="apple-link text-[13px] font-medium">
+              {lang === "ar" ? "كل الأسئلة" : "All questions"}
+            </Link>
+          )}
         </div>
         {faqs.length > 0 ? (
           <Accordion className="px-2 pb-2 sm:px-4 sm:pb-4">

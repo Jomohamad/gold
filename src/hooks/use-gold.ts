@@ -22,7 +22,7 @@ import type {
   FooterSectionKey,
 } from "@/lib/footer";
 
-interface PricesApiResponse {
+export interface PricesApiResponse {
   prices: GoldPrice[];
   priceHistory: PriceHistory[];
   lastUpdate: string;
@@ -92,7 +92,10 @@ export function usePrices(options: { live?: boolean } = {}) {
     },
     staleTime: live ? DEFAULT_REFRESH_MS : 60_000,
     refetchInterval: live ? (query) => refreshIntervalFrom(query.state.data) : false,
-    refetchIntervalInBackground: live,
+    // A hidden tab must not keep polling the hot endpoint; returning to the tab
+    // refetches immediately instead (below), so freshness is not lost.
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: live,
   });
 }
 
@@ -116,7 +119,9 @@ export function useGoldPrices() {
     },
     refetchInterval: (query) => refreshIntervalFrom(query.state.data),
     staleTime: DEFAULT_REFRESH_MS,
-    refetchIntervalInBackground: true,
+    // Hidden tabs stop polling; the first focus/visibility return refreshes.
+    refetchIntervalInBackground: false,
+    refetchOnWindowFocus: true,
   });
 }
 
@@ -830,14 +835,13 @@ export function useFooterConfig() {
   return useQuery({
     queryKey: ["footer"],
     queryFn: async () => {
-      const { data } = await api.get<PublicFooterConfig>("/footer", {
-        params: { t: Date.now() },
-      });
+      const { data } = await api.get<PublicFooterConfig>("/footer");
       return data;
     },
-    staleTime: 0,
-    refetchOnMount: "always",
-    refetchOnWindowFocus: true,
+    // The footer changes rarely and the admin save path invalidates this exact
+    // key, so an owner's edit is visible immediately without every page mount
+    // and every window focus paying for a fresh request.
+    staleTime: 60 * 1000,
   });
 }
 

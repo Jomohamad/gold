@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/language-context";
 import { useSavedItems } from "@/hooks/use-personalization";
 import { pinQueryParam } from "@/lib/search-pins";
-import { trackEvent } from "@/lib/analytics";
+import { trackSearch } from "@/lib/analytics";
 import { cn } from "@/lib/utils";
 
 const STORAGE_KEY = "gold_recent_searches";
@@ -103,16 +103,10 @@ export default function SearchContent({ initialQuery = "" }: { initialQuery?: st
       setGroups(Array.isArray(data.groups) ? data.groups : []);
       saveRecent(trimmed);
       setRecent(readRecent());
-      trackEvent({
-        name: "search_performed",
-        path: "/search",
-        meta: {
-          query: trimmed,
-          query_length: trimmed.length,
-          has_results: (data.groups ?? []).some((group) => group.items.length > 0),
-          source: "search_page",
-        },
-      });
+      // trackSearch collapses the per-keystroke debounce fires into one event
+      // per term per minute, so a single typed search is no longer counted once
+      // per pause in typing.
+      trackSearch(trimmed, "search_page", (data.groups ?? []).some((group) => group.items.length > 0), "/search");
     } catch (err) {
       if (controller.signal.aborted) return;
       if (requestId !== requestRef.current) return;

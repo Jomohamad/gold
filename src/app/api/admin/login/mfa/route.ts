@@ -6,12 +6,16 @@ import { ADMIN_COOKIE_NAME, adminCookieOptions } from "@/lib/admin-cookie";
 import { verifyChallengeCode } from "@/lib/mfa";
 import { checkDurableRateLimit, getClientIp, recordDurableHit, resetDurableRateLimit } from "@/lib/rate-limit";
 import { recordAdminLoginAttempt } from "@/lib/audit";
+import { ensureDeviceId } from "@/lib/device-id";
 
 export const dynamic = "force-dynamic";
 
 export async function POST(request: NextRequest) {
   const ip = getClientIp(request);
   const userAgent = request.headers.get("user-agent") || "";
+  // The password step already set this cookie; reuse it so the MFA step
+  // attributes the completed sign-in to the same browser.
+  const deviceId = await ensureDeviceId();
 
   try {
     await ensureDbInit();
@@ -47,6 +51,7 @@ export async function POST(request: NextRequest) {
         role: null,
         ip,
         userAgent,
+        deviceId,
         success: false,
         reason: "mfa_invalid",
       });
@@ -75,6 +80,7 @@ export async function POST(request: NextRequest) {
       role,
       ip,
       userAgent,
+      deviceId,
       success: true,
       reason: "ok",
     });

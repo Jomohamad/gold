@@ -56,7 +56,7 @@ No SQL injection, no exposed Server Actions (none exist), and no unauthenticated
 
 | Role | Capabilities |
 |---|---|
-| **owner** | Every permission, every page, owner-only settings and screens. Identified **only** by `ADMIN_EMAIL` server-side. MFA required by default (owner-switchable). |
+| **owner** | Every permission, every page, owner-only settings and screens. Identified **only** by `ADMIN_EMAIL` server-side. MFA is optional (opt-in from Security settings; never forced at registration or first login). |
 | **moderator** | Exactly the keys stored in `moderators.permissions_json`. No owner inheritance. Suspended/disabled/expired accounts lose access on the next request. |
 | **user** | Own account, own portfolio, own saved items, own comments/likes; public content. |
 | **guest** | Public content only. |
@@ -113,7 +113,9 @@ The role is **never** taken from a request body, query string, header, or localS
 - Login, MFA challenge, Turnstile, and durable per-IP/per-account rate limiting preserved.
 - **Session fixation:** a new token is minted after authentication; the pre-login challenge is short-lived and single-purpose.
 - **Revocation:** rotating `security_token_nonce` (owner) or a moderator nonce immediately invalidates existing tokens; suspensions/disabled/expired moderator accounts are rejected on the next request. Password changes bump `users.session_version`, revoking other member sessions.
-- MFA secrets are encrypted; recovery codes are single-use SHA-256 hashes; owner MFA cannot be disabled while the owner requirement is on.
+- MFA secrets are encrypted; recovery codes are single-use SHA-256 hashes; MFA is
+  opt-in for every role — no account (not even the owner) is ever forced to
+  enroll, and any enrolled account can disable it with a live code.
 
 ---
 
@@ -223,7 +225,7 @@ Generate secrets with `openssl rand -base64 48` (JWT) and `openssl rand -hex 32`
 7. IDOR on user-owned resources (read/update/delete as another member).
 8. HTTP method manipulation (only the exported verbs; 405 otherwise).
 9. Expired, revoked, suspended, and deactivated sessions.
-10. MFA enforcement, encrypted storage, hashed recovery codes, one-time use, owner policy.
+10. MFA opt-in (never forced), encrypted storage, hashed recovery codes, one-time use.
 11. Private resource existence hiding (404 through the real route, body leaks nothing).
 12. Sensitive data leakage (settings allowlists, public user projection).
 13. Durable rate limiting.

@@ -19,7 +19,10 @@ export function SiteShell({ children }: { children: React.ReactNode }) {
   const isAdmin = pathname === "/admin" || pathname.startsWith("/admin/")
 
   if (isAdmin) {
-    return <div className="min-h-screen bg-background">{children}</div>;
+    // dvh (not vh): the admin shell is a fixed-height app frame, so every link
+    // in the chain must track the *visible* viewport or the document grows
+    // past the shell and reveals the empty page background below it.
+    return <div className="min-h-dvh bg-background">{children}</div>;
   }
 
   return <PublicSite>{children}</PublicSite>

@@ -7,6 +7,9 @@ import { AlertCircle, ArrowUpRight, Heart, Loader2, Pin, Search, X } from "lucid
 import { useLanguage } from "@/contexts/language-context";
 import { Button } from "@/components/ui/button";
 import { useSavedItems } from "@/hooks/use-personalization";
+import { useGoldPrices } from "@/hooks/use-gold";
+import { trackSearch } from "@/lib/analytics";
+import { pageEnabled } from "@/lib/pages";
 import { pinQueryParam } from "@/lib/search-pins";
 import { navigateToPublicHref } from "@/lib/url-obfuscation-client";
 import { cn } from "@/lib/utils";
@@ -29,7 +32,7 @@ interface SearchGroup {
   items: SearchItem[];
 }
 
-const QUICK_LINKS: SearchItem[] = [
+const QUICK_LINKS: Array<SearchItem & { slug?: string }> = [
   {
     id: "quick-gold",
     label_ar: "أسعار الذهب",
@@ -40,6 +43,7 @@ const QUICK_LINKS: SearchItem[] = [
   },
   {
     id: "quick-currency",
+    slug: "currency",
     label_ar: "أسعار العملات",
     label_en: "Currency rates",
     href: "/currency",
@@ -48,6 +52,7 @@ const QUICK_LINKS: SearchItem[] = [
   },
   {
     id: "quick-manufacturers",
+    slug: "manufacturers",
     label_ar: "المصنّعون",
     label_en: "Manufacturers",
     href: "/manufacturers",
@@ -56,6 +61,7 @@ const QUICK_LINKS: SearchItem[] = [
   },
   {
     id: "quick-news",
+    slug: "news",
     label_ar: "الأخبار",
     label_en: "News",
     href: "/news",
@@ -97,6 +103,13 @@ export function SiteSearch() {
     : ["Search 21K or 24K gold", "Search a currency such as USD", "Search a manufacturer or product", "Search news and daily reports"];
 
   const pins = useMemo(() => pinQueryParam(pinned), [pinned]);
+
+  // Quick links must never point at a page the owner has hidden.
+  const { data: priceData } = useGoldPrices();
+  const quickLinks = useMemo(
+    () => QUICK_LINKS.filter((item) => !item.slug || pageEnabled(priceData?.settings, item.slug)),
+    [priceData?.settings]
+  );
 
   const savedShortcuts = useMemo<SearchItem[]>(() => {
     const seen = new Set<string>();
@@ -254,11 +267,14 @@ export function SiteSearch() {
 
   const goTo = useCallback(
     (item: SearchItem) => {
+      // A committed search (the visitor acted on a result) is a real search
+      // event; empty terms (quick links) are skipped by trackSearch itself.
+      trackSearch(query, "header_search", flatItems.length > 0, "/search");
       close();
       setQuery("");
       void navigateToPublicHref(router, item.href);
     },
-    [close, router]
+    [close, router, query, flatItems.length]
   );
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
@@ -275,6 +291,9 @@ export function SiteSearch() {
       if (activeIndex >= 0 && flatItems[activeIndex]) {
         goTo(flatItems[activeIndex]);
       } else if (query.trim()) {
+        // The /search page records the same term as well; trackSearch's
+        // per-term window keeps this to a single event.
+        trackSearch(query, "header_search", flatItems.length > 0, "/search");
         close();
         void navigateToPublicHref(
           router,
@@ -452,10 +471,12 @@ export function SiteSearch() {
                     ))}
                   </>
                 )}
+                {quickLinks.length > 0 && (
+                  <>
                 <p className="px-2 pb-1 pt-3 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70">
                   {isAr ? "روابط سريعة" : "Quick links"}
                 </p>
-                {QUICK_LINKS.map((item) => (
+                {quickLinks.map((item) => (
                   <button
                     key={item.id}
                     type="button"
@@ -471,6 +492,8 @@ export function SiteSearch() {
                     <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground" />
                   </button>
                 ))}
+                  </>
+                )}
               </div>
             ) : loading && groups.length === 0 ? (
               <div className="flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground">

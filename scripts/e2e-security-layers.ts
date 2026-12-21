@@ -1,7 +1,7 @@
 // E2E verification for the four security layers:
 //   1. Durable (server-side, cross-instance) adaptive rate limiting
 //   2. Adaptive Cloudflare Turnstile gating after repeated failures
-//   3. TOTP MFA (owner mandatory) with encrypted secrets + single-use recovery
+//   3. TOTP MFA (opt-in for every role, never forced) with encrypted secrets + single-use recovery
 //   4. Password strength + privacy-preserving (k-anonymity) breach checks
 //
 // This environment cannot serve DB-backed HTTP requests (libsql + Turbopack on
@@ -186,7 +186,7 @@ async function main() {
   check("4b round-trips the secret", decryptSecret(sealed) === plain);
   check("4c tampered payload returns null", decryptSecret(sealed.slice(0, -2) + "00") === null);
 
-  console.log("\n[5] Owner MFA enrollment (mandatory)");
+  console.log("\n[5] Owner MFA enrollment (voluntary)");
 
   const ownerStart = await startMfaEnrollment("owner", OWNER);
   if (!ownerStart.ok) {
@@ -194,20 +194,20 @@ async function main() {
     failed += 1;
     return;
   }
-  const ownerSecret = ownerStart.setup.secret;
+  let ownerSecret = ownerStart.setup.secret;
   const ownerCodes = ownerStart.setup.recoveryCodes;
   check("5a enrollment returns 8 recovery codes", ownerCodes.length === 8);
   check("5b otpauth URI is well-formed", ownerStart.setup.otpauthUri.startsWith("otpauth://totp/"));
   check("5c not active until confirmed", (await isMfaEnrolled("owner", OWNER)) === false);
   const ownerStatusPending = await getMfaStatus("owner", OWNER);
-  check("5d status reports pending + required", ownerStatusPending.pending && ownerStatusPending.required && !ownerStatusPending.enrolled);
+  check("5d status reports pending (never forced)", ownerStatusPending.pending && !ownerStatusPending.enrolled);
 
   check("5e confirm with wrong code refused", (await confirmMfaEnrollment("owner", OWNER, "000000")).ok === false);
   check("5f confirm with live code succeeds", (await confirmMfaEnrollment("owner", OWNER, currentTotp(ownerSecret))).ok === true);
   check("5g now active", (await isMfaEnrolled("owner", OWNER)) === true);
   check("5h re-enrollment refused once active", (await startMfaEnrollment("owner", OWNER)).ok === false);
 
-  check("5i owner decision always requires MFA", (await loginMfaDecision("owner", OWNER)).required === true);
+  check("5i enrolled owner decision requires MFA at login", (await loginMfaDecision("owner", OWNER)).required === true);
 
   console.log("\n[6] Verification + single-use recovery codes");
 
@@ -217,11 +217,22 @@ async function main() {
   check("6d spent recovery code is rejected", (await verifyMfaCode("owner", OWNER, ownerCodes[0])) === false);
   check("6e recovery codes are hashed, not stored raw", hashRecoveryCode(ownerCodes[1]) === sha256(normalizeRecoveryCode(ownerCodes[1])));
 
-  console.log("\n[7] Owner 2FA cannot be disabled");
+  console.log("\n[7] Owner 2FA is voluntary (never forced, always disableable)");
 
   const ownerDisable = await disableMfa("owner", OWNER, currentTotp(ownerSecret));
-  check("7a owner disable refused even with a valid code", ownerDisable.ok === false);
-  check("7b owner still enrolled", (await isMfaEnrolled("owner", OWNER)) === true);
+  check("7a owner may disable with a valid code", ownerDisable.ok === true);
+  check("7b owner no longer enrolled after disable", (await isMfaEnrolled("owner", OWNER)) === false);
+  check(
+    "7c disabled owner signs in without a second step",
+    (await loginMfaDecision("owner", OWNER)).required === false
+  );
+  const ownerRestart = await startMfaEnrollment("owner", OWNER);
+  if (ownerRestart.ok) ownerSecret = ownerRestart.setup.secret;
+  check(
+    "7d owner re-enrollment confirmed",
+    ownerRestart.ok &&
+      (await confirmMfaEnrollment("owner", OWNER, currentTotp(ownerSecret))).ok === true
+  );
 
   console.log("\n[8] Login challenge flow + anti-replay");
 
@@ -268,7 +279,10 @@ async function main() {
   );
 
   await setSetting("mfa_required_for_moderators", "1");
-  check("9e global switch forces MFA for non-enrolled moderators", (await loginMfaDecision("moderator", "e2e.mfa.none@example.com")).required === true);
+  check(
+    "9e legacy switch never forces MFA for non-enrolled moderators",
+    (await loginMfaDecision("moderator", "e2e.mfa.none@example.com")).required === false
+  );
   await setSetting("mfa_required_for_moderators", "0");
   check("9f switch restored to default", (await getSetting("mfa_required_for_moderators")) === "0");
 
@@ -388,40 +402,51 @@ async function main() {
   check("14b otpauth URI encodes issuer + label", otpauthUri("owner", OWNER, "ABCD").includes(encodeURIComponent(OWNER)));
   check("14c normalizeRecoveryCode strips separators", normalizeRecoveryCode("AB-CD-EF-01") === "abcdef01");
 
-  // [15] Owner-controllable 2FA policy (default required; owner may opt out).
-  console.log("\n[15] Owner-controllable 2FA policy");
-  check("15a owner policy defaults to required", (await getSetting(OWNER_MFA_REQUIRED_SETTING)) === "1");
+  // [15] MFA is never forced: the legacy policy keys stay inert.
+  console.log("\n[15] MFA is never forced (legacy policy keys are inert)");
+  await setSetting(OWNER_MFA_REQUIRED_SETTING, "1");
+  await setSetting("mfa_required_for_moderators", "1");
   check(
-    "15b status.required defaults true for owner",
-    (await getMfaStatus("owner", OWNER)).required === true
-  );
-  await setSetting(OWNER_MFA_REQUIRED_SETTING, "0");
-  check(
-    "15c with policy off, owner status.required is false (can manage own 2FA)",
-    (await getMfaStatus("owner", OWNER)).required === false
+    "15a non-enrolled owner is not MFA-required even with the legacy key on",
+    (await loginMfaDecision("owner", "e2e.mfa.fresh@example.com")).required === false
   );
   check(
-    "15d enrolled owner still must pass a step at sign-in while enrolled",
+    "15b non-enrolled admin/moderator are not MFA-required either",
+    (await loginMfaDecision("admin", "e2e.mfa.fresh.admin@example.com")).required === false &&
+      (await loginMfaDecision("moderator", "e2e.mfa.fresh.mod@example.com")).required === false
+  );
+  check(
+    "15c enrolled owner still must pass a step at sign-in",
     (await loginMfaDecision("owner", OWNER)).required === true
   );
   const ownerDisableOptional = await disableMfa("owner", OWNER, currentTotp(ownerSecret));
-  check("15e owner may disable once the requirement is off", ownerDisableOptional.ok === true);
-  check("15f owner no longer requires MFA after disable", (await loginMfaDecision("owner", OWNER)).required === false);
+  check("15d owner may disable at any time", ownerDisableOptional.ok === true);
+  check(
+    "15e owner no longer requires MFA after disable",
+    (await loginMfaDecision("owner", OWNER)).required === false
+  );
 
-  // Restore: re-enroll the owner and turn the requirement back on so the
-  // mandatory guarantee is intact and the setting matches the shipped default.
+  // Restore: re-enroll the owner and leave the legacy keys at their shipped
+  // defaults so later sections see a clean state (the keys stay inert either
+  // way — this only keeps the DB tidy).
   const reenroll = await startMfaEnrollment("owner", OWNER);
   if (reenroll.ok) {
     check(
-      "15g owner re-enrollment confirmed",
+      "15f owner re-enrollment confirmed",
       (await confirmMfaEnrollment("owner", OWNER, currentTotp(reenroll.setup.secret))).ok === true
     );
+    ownerSecret = reenroll.setup.secret;
   } else {
-    check("15g owner re-enrollment confirmed", false, reenroll.error);
+    check("15f owner re-enrollment confirmed", false, reenroll.error);
   }
   await setSetting(OWNER_MFA_REQUIRED_SETTING, "1");
-  check("15h owner policy restored to required", (await getSetting(OWNER_MFA_REQUIRED_SETTING)) === "1");
-  check("15i owner required again after restore", (await loginMfaDecision("owner", OWNER)).required === true);
+  await setSetting("mfa_required_for_moderators", "0");
+  check(
+    "15g legacy keys restored to shipped defaults and still inert",
+    (await getSetting(OWNER_MFA_REQUIRED_SETTING)) === "1" &&
+      (await getSetting("mfa_required_for_moderators")) === "0" &&
+      (await loginMfaDecision("owner", OWNER)).required === true
+  );
 
   // [16] Delegated-admin (moderator) password changes require owner approval.
   console.log("\n[16] Delegated-admin password changes require owner approval");

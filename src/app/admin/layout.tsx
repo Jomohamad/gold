@@ -24,6 +24,7 @@ import {
   Store,
   MessagesSquare,
   Lightbulb,
+  Mail,
   KeyRound,
   BarChart3,
   ScrollText,
@@ -46,6 +47,7 @@ import { BrandLogo } from "@/components/layout/BrandLogo";
 import { Input } from "@/components/ui/input";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useAdminLogin, useAdminMfaLogin, useGoldPrices } from "@/hooks/use-gold";
+import { useAdminBadges } from "@/hooks/use-admin-insights";
 import { useLanguage } from "@/contexts/language-context";
 import { getTranslation } from "@/lib/translations";
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget";
@@ -105,6 +107,7 @@ const NAV_GROUPS: { labelKey: string; items: AdminNavItem[] }[] = [
     items: [
       { href: "/admin/community", labelKey: "admin.nav.community", icon: MessagesSquare, permission: "community" },
       { href: "/admin/suggestions", labelKey: "admin.nav.suggestions", icon: Lightbulb, permission: "suggestions" },
+      { href: "/admin/contact", labelKey: "admin.nav.contact", icon: Mail, permission: "contact" },
     ],
   },
   {
@@ -161,7 +164,7 @@ export default function AdminLayout({
 
   if (authenticated === null) {
     return (
-      <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-screen flex-col items-center justify-center gap-5 bg-background">
+      <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex min-h-dvh flex-col items-center justify-center gap-5 bg-background">
         <BrandLogo className="h-14 p-2" priority />
         <div className="size-8 animate-spin rounded-full border-2 border-border border-t-[var(--apple-pricing-blue)]" />
       </div>
@@ -223,7 +226,7 @@ function AdminShell({
   }, [pathname, router]);
 
   return (
-    <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex h-screen overflow-hidden bg-background">
+    <div dir={lang === "ar" ? "rtl" : "ltr"} className="flex h-dvh overflow-hidden bg-background">
       <Sidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
@@ -303,12 +306,6 @@ function AccessDenied() {
 
 interface AdminLoginStepData {
   challengeId: string;
-  mfaEnrolled: boolean;
-  secret?: string;
-  otpauthUri?: string;
-  recoveryCodes?: string[];
-  email?: string;
-  role?: string;
 }
 
 function LoginForm({ onSuccess }: { onSuccess: () => void }) {
@@ -347,15 +344,7 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
         onSuccess: (data) => {
           if (data.mfaRequired) {
             setMfaStep("code");
-            setMfaData({
-              challengeId: data.challengeId,
-              mfaEnrolled: Boolean(data.mfaEnrolled),
-              secret: data.secret,
-              otpauthUri: data.otpauthUri,
-              recoveryCodes: data.recoveryCodes,
-              email: data.email,
-              role: data.role,
-            });
+            setMfaData({ challengeId: data.challengeId });
           } else {
             onSuccess();
           }
@@ -469,32 +458,6 @@ function LoginForm({ onSuccess }: { onSuccess: () => void }) {
               </form>
             ) : (
               <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-                {mfaData && !mfaData.mfaEnrolled && (
-                  <div className="flex flex-col gap-2 rounded-lg border border-border p-3 text-xs">
-                    <p className="text-foreground">{t("admin.mfa.enrollTitle")}</p>
-                    <p className="text-muted-foreground">{t("admin.mfa.enrollHint")}</p>
-                    <p className="mt-1 text-muted-foreground">{t("admin.mfa.manualSetup")}</p>
-                    <div className="break-all rounded bg-muted/60 p-2 font-mono text-[0.7rem] text-foreground">
-                      {mfaData.secret}
-                    </div>
-                    <div className="break-all rounded bg-muted/60 p-2 font-mono text-[0.7rem] text-muted-foreground">
-                      {mfaData.otpauthUri}
-                    </div>
-                    {mfaData.recoveryCodes && mfaData.recoveryCodes.length > 0 && (
-                      <>
-                        <p className="mt-1 font-medium text-foreground">{t("admin.mfa.recoveryLabel")}</p>
-                        <div className="grid grid-cols-2 gap-1 font-mono text-[0.7rem] text-foreground">
-                          {mfaData.recoveryCodes.map((rc) => (
-                            <span key={rc} className="rounded bg-muted/60 p-1">
-                              {rc.slice(0, 4)}-{rc.slice(4, 8)}-{rc.slice(8)}
-                            </span>
-                          ))}
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )}
-
                 <div className="flex flex-col gap-1.5">
                   <label className="text-[12px] font-medium text-muted-foreground">{t("admin.mfa.code")}</label>
                   <Input
@@ -565,10 +528,47 @@ function Sidebar({
   const { lang: sidebarLang, t } = useLanguage();
   const { data: priceData } = useGoldPrices();
   const { isOwner, hasPermission } = useAdminAccess();
+  const { data: badges } = useAdminBadges();
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [activeIndex, setActiveIndex] = useState(0);
   const searchRef = useRef<HTMLInputElement>(null);
+
+  /** Sidebar href → badge key (only sections the admin may read return counts). */
+  const badgeCount = (href: string) => {
+    switch (href) {
+      case "/admin/security/access-log":
+        return badges?.accessLog ?? 0;
+      case "/admin/community":
+        return badges?.community ?? 0;
+      case "/admin/suggestions":
+        return badges?.suggestions ?? 0;
+      case "/admin/contact":
+        return badges?.contact ?? 0;
+      default:
+        return 0;
+    }
+  };
+
+  /** Red count pill; a compact dot when the sidebar is collapsed. */
+  const renderBadge = (count: number, isCollapsed: boolean) => {
+    if (count <= 0) return null;
+    if (isCollapsed) {
+      return (
+        <span
+          className="pointer-events-none absolute end-1.5 top-1.5 flex min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold leading-4 text-white"
+          aria-hidden="true"
+        >
+          {count > 9 ? "9+" : count}
+        </span>
+      );
+    }
+    return (
+      <span className="ms-auto shrink-0 rounded-full bg-destructive px-1.5 py-0.5 text-[10px] font-semibold leading-4 text-white">
+        {count > 99 ? "99+" : count}
+      </span>
+    );
+  };
 
   const navGroups = useMemo(
     () =>
@@ -672,34 +672,33 @@ function Sidebar({
     <div className="flex h-full flex-col border-s border-border bg-[var(--apple-paper-frost)]">
       <div
         className={cn(
-          "flex h-16 shrink-0 items-center border-b border-border",
+          "relative flex h-16 shrink-0 items-center border-b border-border",
           isCollapsed ? "justify-center px-2" : "justify-between px-4"
         )}
       >
-        <div className="flex items-center gap-2 overflow-hidden">
+        {/* Collapsed: the full logo must stay whole and centered, so nothing
+            else may sit beside it in the flow (the old inline arrow squeezed
+            the logo against overflow-hidden and clipped it). */}
+        <div className={cn("flex items-center gap-2", !isCollapsed && "overflow-hidden")}>
           <BrandLogo
-            className={cn("h-7 p-0.5", isCollapsed && "h-6")}
+            className="h-7 p-0.5"
             alt={isCollapsed ? t("admin.brand") : ""}
           />
           {!isCollapsed && <span className="text-[15px] font-semibold text-foreground">{t("admin.brand")}</span>}
         </div>
         <div className="flex items-center gap-1">
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            className="hidden sm:inline-flex"
-            onClick={onToggleCollapse}
-            aria-label={isCollapsed ? t("admin.sidebar.expand") : t("admin.sidebar.collapse")}
-            title={isCollapsed ? t("admin.sidebar.expand") : t("admin.sidebar.collapse")}
-          >
-            {sidebarLang === "ar" ? (
-              isCollapsed ? <ChevronLeft className="size-4" /> : <ChevronRight className="size-4" />
-            ) : isCollapsed ? (
-              <ChevronRight className="size-4" />
-            ) : (
-              <ChevronLeft className="size-4" />
-            )}
-          </Button>
+          {!isCollapsed && (
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className="hidden sm:inline-flex"
+              onClick={onToggleCollapse}
+              aria-label={t("admin.sidebar.collapse")}
+              title={t("admin.sidebar.collapse")}
+            >
+              {sidebarLang === "ar" ? <ChevronRight className="size-4" /> : <ChevronLeft className="size-4" />}
+            </Button>
+          )}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -710,6 +709,22 @@ function Sidebar({
             <X className="size-4" />
           </Button>
         </div>
+        {/* Collapsed: the arrow is hidden until the pointer (or keyboard
+            focus) reaches the sidebar, where it fades in as a floating tab on
+            the sidebar edge. It stays clickable even while invisible so touch
+            devices can still expand. */}
+        {isCollapsed && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            className="absolute end-0 top-1/2 hidden -translate-y-1/2 border border-border bg-[var(--apple-paper-frost)] opacity-0 shadow-sm transition-opacity duration-150 focus-visible:opacity-100 group-hover:opacity-100 sm:inline-flex ltr:translate-x-1/2 rtl:-translate-x-1/2"
+            onClick={onToggleCollapse}
+            aria-label={t("admin.sidebar.expand")}
+            title={t("admin.sidebar.expand")}
+          >
+            {sidebarLang === "ar" ? <ChevronLeft className="size-4" /> : <ChevronRight className="size-4" />}
+          </Button>
+        )}
       </div>
 
       {!isCollapsed && (
@@ -764,6 +779,7 @@ function Sidebar({
                   >
                     <Icon className="size-[18px] shrink-0" />
                     <span className="truncate">{t(m.item.labelKey)}</span>
+                    {renderBadge(badgeCount(m.item.href), false)}
                   </Link>
                 );
               })}
@@ -784,10 +800,11 @@ function Sidebar({
                       onClick={onClose}
                       title={label}
                       aria-label={label}
-                      className={navLinkClasses(active, true)}
+                      className={cn(navLinkClasses(active, true), "relative")}
                     >
                       <Icon className="size-[18px] shrink-0" />
                       <span className="sr-only">{label}</span>
+                      {renderBadge(badgeCount(item.href), true)}
                     </Link>
                   );
                 })}
@@ -833,6 +850,7 @@ function Sidebar({
                           >
                             <Icon className="size-[18px] shrink-0" />
                             <span className="truncate">{t(item.labelKey)}</span>
+                            {renderBadge(badgeCount(item.href), false)}
                           </Link>
                         );
                       })}
@@ -864,10 +882,11 @@ function Sidebar({
 
   return (
     <>
-      {/* Desktop sidebar */}
+      {/* Desktop sidebar (the `group` anchors the collapsed hover-reveal
+          expand control in the header) */}
       <aside
         className={cn(
-          "hidden shrink-0 border-s border-border transition-[width] duration-200 sm:block",
+          "group hidden shrink-0 border-s border-border transition-[width] duration-200 sm:block",
           collapsed ? "w-16" : "w-64"
         )}
       >

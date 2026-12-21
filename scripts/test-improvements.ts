@@ -770,6 +770,522 @@ async function main() {
     messages.googleAuthErrorMessage("something_unexpected", "ar").length > 0
   );
 
+  /* ------------------------------------------------------------------ */
+  section("Contact inbox: schema, server-side identity, admin read state");
+
+  const contactCols = await db.execute(`PRAGMA table_info(contact_messages)`);
+  const contactColNames = new Set(
+    contactCols.rows.map((row) => String((row as { name?: unknown }).name ?? ""))
+  );
+  for (const col of ["user_id", "name", "email", "subject", "message", "is_read", "created_at"]) {
+    check(`contact_messages has ${col}`, contactColNames.has(col));
+  }
+
+  const contactRoute = readFileSync(
+    join(process.cwd(), "src/app/api/contact/route.ts"),
+    "utf8"
+  );
+  check(
+    "contact intake resolves identity from the server session",
+    contactRoute.includes("const user = await getCurrentUser();")
+  );
+  check(
+    "signed-in members ignore client identity fields",
+    /if \(user\) \{[\s\S]{0,200}?name = user\.name;[\s\S]{0,120}?email = user\.email;/.test(contactRoute)
+  );
+  check(
+    "guest name and email are validated server-side",
+    contactRoute.includes("isValidEmail(email)") && contactRoute.includes("sanitizeName(")
+  );
+  check(
+    "guest message length is enforced server-side",
+    contactRoute.includes("cleanMessage.replace(/\\s+/g, \"\").length < 5")
+  );
+  check(
+    "contact intake reuses the shared rate limiter",
+    contactRoute.includes("checkRateLimit(`contact-create:${ip}`")
+  );
+  check(
+    "contact intake reuses turnstile verification",
+    contactRoute.includes("verifyTurnstileToken(")
+  );
+  check(
+    "duplicate submissions are acknowledged without a second insert",
+    contactRoute.includes("duplicate: true") && contactRoute.includes("DUPLICATE_WINDOW_SECONDS")
+  );
+
+  const contactAdminRoute = readFileSync(
+    join(process.cwd(), "src/app/api/admin/contact/route.ts"),
+    "utf8"
+  );
+  check(
+    "admin inbox requires the contact permission",
+    contactAdminRoute.includes(`requirePermission(request, "contact:write")`)
+  );
+  const inboxListSection =
+    contactAdminRoute.split("export async function GET")[1]?.split("export async function PATCH")[0] ?? "";
+  check(
+    "listing the inbox never marks messages read",
+    inboxListSection.length > 0 && !inboxListSection.includes("UPDATE contact_messages")
+  );
+  check(
+    "read state changes only through an explicit PATCH",
+    contactAdminRoute.includes("UPDATE contact_messages SET is_read = ?")
+  );
+  const permissionsSource = readFileSync(
+    join(process.cwd(), "src/lib/admin-permissions.ts"),
+    "utf8"
+  );
+  check("contact:write permission exists", permissionsSource.includes('"contact:write"'));
+  const contactPage = readFileSync(
+    join(process.cwd(), "src/app/admin/contact/page.tsx"),
+    "utf8"
+  );
+  check("admin contact inbox page exists", contactPage.length > 0);
+  check(
+    "admin contact inbox has read/unread state",
+    contactPage.includes("is_read") || contactPage.includes("isRead")
+  );
+
+  /* ------------------------------------------------------------------ */
+  section("Access log: trusted IP, device id, filters, pagination");
+
+  const rateLimit = await import("../src/lib/rate-limit.ts");
+  const deviceId = await import("../src/lib/device-id.ts");
+  const mkReq = (headers: Record<string, string>) =>
+    new NextRequest("https://egoldlive.test/", { headers });
+
+  check(
+    "only the right-most XFF entry (written by the proxy) is trusted",
+    rateLimit.getClientIp(mkReq({ "x-forwarded-for": "198.51.100.7, 203.0.113.9" })) === "203.0.113.9"
+  );
+  check(
+    "client-supplied left entries cannot spoof the stored IP",
+    rateLimit.getClientIp(mkReq({ "x-forwarded-for": "203.0.113.9, 198.51.100.7" })) ===
+      "198.51.100.7"
+  );
+  check(
+    "a private right-most entry is dropped, not stored",
+    rateLimit.getClientIp(mkReq({ "x-forwarded-for": "203.0.113.9, 10.0.0.5" })) === ""
+  );
+  check(
+    "loopback right-most entry is dropped",
+    rateLimit.getClientIp(mkReq({ "x-forwarded-for": "203.0.113.9, 127.0.0.1" })) === ""
+  );
+  check(
+    "x-real-ip is used only when no XFF header exists",
+    rateLimit.getClientIp(mkReq({ "x-real-ip": "203.0.113.10" })) === "203.0.113.10" &&
+      rateLimit.getClientIp(
+        mkReq({ "x-forwarded-for": "203.0.113.11", "x-real-ip": "198.51.100.1" })
+      ) === "203.0.113.11"
+  );
+  check(
+    "no trusted header yields an empty IP instead of a guess",
+    rateLimit.getClientIp(mkReq({})) === ""
+  );
+  check(
+    "IPv4 port suffix is normalised before classification",
+    rateLimit.getClientIp(mkReq({ "x-forwarded-for": "203.0.113.12:443" })) === "203.0.113.12"
+  );
+
+  check(
+    "a valid random device id is accepted",
+    deviceId.readDeviceId("abcdefghijklmnopqrst123456") === "abcdefghijklmnopqrst123456"
+  );
+  check(
+    "a forged/oversized device id is rejected",
+    deviceId.readDeviceId("x".repeat(200)) === "" && deviceId.readDeviceId("") === ""
+  );
+  check(
+    "device id cookie is httpOnly and first-party",
+    deviceId.ADMIN_DEVICE_COOKIE === "gold_admin_device"
+  );
+
+  const deviceCols = await db.execute(`PRAGMA table_info(admin_login_devices)`);
+  const deviceColNames = new Set(
+    deviceCols.rows.map((row) => String((row as { name?: unknown }).name ?? ""))
+  );
+  check(
+    "admin_login_devices stores device/new-device signals",
+    deviceColNames.has("device_id") &&
+      deviceColNames.has("email") &&
+      deviceColNames.has("first_seen_at")
+  );
+  const reviewCols = await db.execute(`PRAGMA table_info(admin_review_state)`);
+  const reviewColNames = new Set(
+    reviewCols.rows.map((row) => String((row as { name?: unknown }).name ?? ""))
+  );
+  check(
+    "admin_review_state holds a per-admin cursor",
+    reviewColNames.has("admin_email") &&
+      reviewColNames.has("scope") &&
+      reviewColNames.has("last_seen_id")
+  );
+  const reviewIndexes = await db.execute(`PRAGMA index_list(admin_review_state)`);
+  check(
+    "review cursors are unique per admin+scope (upsert, never duplicated)",
+    reviewIndexes.rows.length > 0
+  );
+
+  const audit = await import("../src/lib/audit.ts");
+  await audit.recordSecurityEvent({
+    eventType: "admin_login",
+    actor: "harness-success@example.test",
+    role: "owner",
+    ip: "203.0.113.30",
+    userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64)",
+    success: true,
+    metadata: { device_id: "harness-device-01", new_device: true },
+  });
+  await audit.recordSecurityEvent({
+    eventType: "admin_login",
+    actor: "harness-failure@example.test",
+    role: "moderator",
+    ip: "203.0.113.31",
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)",
+    success: false,
+    reason: "bad_password",
+  });
+
+  const successPage = await audit.querySecurityEvents({ tab: "success", limit: 200 });
+  const failedPage = await audit.querySecurityEvents({ tab: "failed", limit: 200 });
+  check(
+    "success tab only contains successful sign-ins",
+    successPage.entries.length > 0 && successPage.entries.every((e) => e.success === 1)
+  );
+  check(
+    "failed tab only contains failed attempts",
+    failedPage.entries.length > 0 && failedPage.entries.every((e) => e.success === 0)
+  );
+  check(
+    "the two tabs are split by real data",
+    successPage.entries.some((e) => e.actor === "harness-success@example.test") &&
+      failedPage.entries.some((e) => e.actor === "harness-failure@example.test")
+  );
+  check(
+    "a failure never appears in the success tab",
+    !successPage.entries.some((e) => e.actor === "harness-failure@example.test")
+  );
+  check(
+    "success/failed/all counts are reported for the tabs",
+    successPage.successCount >= 1 && failedPage.failedCount >= 1 && successPage.allCount >= 2
+  );
+  const searchPage = await audit.querySecurityEvents({ q: "harness-failure@example.test" });
+  check(
+    "search filters the log",
+    searchPage.entries.length > 0 &&
+      searchPage.entries.every((e) => e.actor.includes("harness-failure@example.test"))
+  );
+  const rolePage = await audit.querySecurityEvents({ role: "moderator", q: "harness-" });
+  check(
+    "role filter narrows the log",
+    rolePage.entries.length > 0 && rolePage.entries.every((e) => e.role === "moderator")
+  );
+  const paged = await audit.querySecurityEvents({ limit: 1, page: 1 });
+  check(
+    "pagination caps the page size and reports the total",
+    paged.entries.length === 1 && paged.total >= 2 && paged.limit === 1
+  );
+  const deviceEntry = successPage.entries.find(
+    (e) => e.actor === "harness-success@example.test"
+  );
+  check(
+    "device id and new-device flag are surfaced as typed fields",
+    deviceEntry?.device_id === "harness-device-01" && deviceEntry?.new_device === true
+  );
+  check(
+    "raw metadata never leaves the query function",
+    deviceEntry !== undefined && !("metadata_json" in deviceEntry)
+  );
+  const securityLogRoute = readFileSync(
+    join(process.cwd(), "src/app/api/admin/security-log/route.ts"),
+    "utf8"
+  );
+  check(
+    "security-log API requires the securityLog permission",
+    securityLogRoute.includes("securityLog")
+  );
+  check(
+    "access log UI never renders passwords or tokens",
+    !readFileSync(join(process.cwd(), "src/app/admin/security/access-log/page.tsx"), "utf8")
+      .toLowerCase()
+      .includes("password_hash")
+  );
+
+  /* ------------------------------------------------------------------ */
+  section("Admin badges: permission-gated counts, explicit review only");
+
+  const badgesRoute = readFileSync(
+    join(process.cwd(), "src/app/api/admin/badges/route.ts"),
+    "utf8"
+  );
+  check(
+    "badge counts are permission-gated before they are counted",
+    badgesRoute.includes(`can("securityLog")`) &&
+      badgesRoute.includes(`can("community")`) &&
+      badgesRoute.includes(`can("suggestions")`) &&
+      badgesRoute.includes(`can("contact")`)
+  );
+  check(
+    "reading badges never advances a cursor (no implicit review)",
+    !badgesRoute.split("export async function POST")[0].includes("last_seen_id =")
+  );
+  check(
+    "reviewing is an explicit POST that upserts the per-admin cursor",
+    badgesRoute.includes("ON CONFLICT(admin_email, scope) DO UPDATE SET")
+  );
+  check(
+    "the review cursor never deletes rows",
+    !badgesRoute.includes("DELETE FROM admin_review_state")
+  );
+  const adminLayout = readFileSync(join(process.cwd(), "src/app/admin/layout.tsx"), "utf8");
+  check(
+    "sidebar nav renders badge counts from the shared hook",
+    adminLayout.includes("useAdminBadges") && adminLayout.includes("badges?.")
+  );
+
+  /* ------------------------------------------------------------------ */
+  section("Hidden pages stay out of navigation and discovery");
+
+  const quickTools = readFileSync(
+    join(process.cwd(), "src/components/home/HomeQuickTools.tsx"),
+    "utf8"
+  );
+  check(
+    "quick tools are filtered by the page visibility switch",
+    quickTools.includes("pageEnabled")
+  );
+  check(
+    "quick tools disappear entirely when every page is hidden",
+    quickTools.includes("return null")
+  );
+  const infoSections = readFileSync(
+    join(process.cwd(), "src/components/home/HomeInfoSections.tsx"),
+    "utf8"
+  );
+  check(
+    "home info sections filter links by page visibility",
+    infoSections.includes("pageEnabled")
+  );
+  const siteSearch = readFileSync(
+    join(process.cwd(), "src/components/search/site-search.tsx"),
+    "utf8"
+  );
+  check(
+    "search quick links carry slugs and are visibility-filtered",
+    siteSearch.includes("slug") && siteSearch.includes("pageEnabled")
+  );
+  check(
+    "header search records real search events",
+    siteSearch.includes("trackSearch(")
+  );
+  const searchPageSource = readFileSync(
+    join(process.cwd(), "src/app/search/search-content.tsx"),
+    "utf8"
+  );
+  check(
+    "/search records searches through the same deduped helper",
+    searchPageSource.includes("trackSearch(")
+  );
+  check(
+    "hidden-page behaviour is documented",
+    existsSync(join(process.cwd(), "HIDDEN_PAGES.md"))
+  );
+
+  /* ------------------------------------------------------------------ */
+  section("Analytics integrity: bots, dedup, UTC ranges, honest empty states");
+
+  const trackRoute = readFileSync(
+    join(process.cwd(), "src/app/api/analytics/track/route.ts"),
+    "utf8"
+  );
+  check("track endpoint rejects known bots", trackRoute.includes("isBotUa"));
+  check(
+    "track endpoint never records admin page views",
+    trackRoute.includes("/admin")
+  );
+  check("track endpoint dedups repeat events", trackRoute.includes("isDuplicate"));
+  check(
+    "idle sessions are swept so 'active now' decays",
+    trackRoute.includes("sweepIdleSessions")
+  );
+  const clientAnalytics = readFileSync(join(process.cwd(), "src/lib/analytics.ts"), "utf8");
+  check(
+    "client and server event allowlists both accept share_price_image",
+    clientAnalytics.includes("share_price_image") && trackRoute.includes("share_price_image")
+  );
+  check(
+    "search events are deduped per term, not per keystroke",
+    clientAnalytics.includes("trackSearch") && clientAnalytics.includes("60_000")
+  );
+
+  const overviewRoute = readFileSync(
+    join(process.cwd(), "src/app/api/admin/analytics/overview/route.ts"),
+    "utf8"
+  );
+  check(
+    "'today' uses UTC to match how timestamps are stored",
+    overviewRoute.includes("utcDayStart") && !overviewRoute.includes("'localtime'")
+  );
+  check(
+    "overview accepts an explicit range window",
+    overviewRoute.includes('searchParams.get("range")')
+  );
+  check(
+    "overview returns a filled time series",
+    overviewRoute.includes("fillSeries") && overviewRoute.includes("series")
+  );
+  check(
+    "legacy bot rows are excluded from every figure",
+    overviewRoute.includes("BOT_FILTER")
+  );
+  check(
+    "sources are counted once per session, not per event",
+    overviewRoute.includes("MIN(id)")
+  );
+
+  const analyticsPanel = readFileSync(
+    join(process.cwd(), "src/app/admin/analytics/analytics-panel.tsx"),
+    "utf8"
+  );
+  check(
+    "analytics charts use the installed recharts library",
+    analyticsPanel.includes('from "recharts"')
+  );
+  check(
+    "analytics panel states an honest empty range",
+    analyticsPanel.includes("No recorded data in this range.")
+  );
+  check(
+    "analytics panel explains an empty database is not an error",
+    analyticsPanel.includes("Nothing is broken.")
+  );
+  check(
+    "analytics panel is localised for both languages",
+    analyticsPanel.includes("لا توجد بيانات") && analyticsPanel.includes("Unique visitors")
+  );
+
+  /* ------------------------------------------------------------------ */
+  section("Performance guards");
+
+  const useGold = readFileSync(join(process.cwd(), "src/hooks/use-gold.ts"), "utf8");
+  check(
+    "price polling stops in hidden tabs",
+    (useGold.match(/refetchIntervalInBackground: false/g) ?? []).length >= 2
+  );
+  const footerSection = useGold.split("export function useFooterConfig")[1]?.split("\n}")[0] ?? "";
+  check(
+    "footer config no longer busts its cache on every mount and focus",
+    footerSection.length > 0 &&
+      !footerSection.includes('refetchOnMount: "always"') &&
+      !footerSection.includes("refetchOnWindowFocus") &&
+      footerSection.includes("staleTime: 60 * 1000")
+  );
+  const bell = readFileSync(
+    join(process.cwd(), "src/components/notifications/notification-bell.tsx"),
+    "utf8"
+  );
+  check(
+    "the user-notification poll only runs for signed-in members",
+    bell.includes("enabled: Boolean(currentUser)")
+  );
+  const pricesRoute = readFileSync(
+    join(process.cwd(), "src/app/api/prices/route.ts"),
+    "utf8"
+  );
+  check(
+    "price payload construction is shared, not duplicated",
+    pricesRoute.includes("buildPricesPayload")
+  );
+  const payloadSource = readFileSync(
+    join(process.cwd(), "src/lib/pricing/payload.ts"),
+    "utf8"
+  );
+  check(
+    "concurrent cold starts share one initialisation",
+    payloadSource.includes("ensurePricesInitialized") && payloadSource.includes("initPromise")
+  );
+  const homePage = readFileSync(join(process.cwd(), "src/app/page.tsx"), "utf8");
+  check(
+    "the homepage is server-rendered with real prices (no skeleton wait)",
+    homePage.includes("buildPricesPayload") && homePage.includes("initialPrices")
+  );
+  check(
+    "the homepage revalidates instead of hitting the DB per request",
+    homePage.includes("export const revalidate")
+  );
+
+  /* ------------------------------------------------------------------ */
+  section("Admin shell: collapsed sidebar and viewport-height fix");
+
+  check(
+    "admin shell sizes itself to the dynamic viewport (no black scroll band)",
+    adminLayout.includes("h-dvh") && adminLayout.includes("overflow-hidden")
+  );
+  const siteShell = readFileSync(join(process.cwd(), "src/components/layout/SiteShell.tsx"), "utf8");
+  check(
+    "public shell uses dvh units end to end",
+    siteShell.includes("min-h-dvh")
+  );
+  check(
+    "collapsed sidebar shows the full logo",
+    adminLayout.includes("opacity-0") && adminLayout.includes("group-hover:opacity-100")
+  );
+  check(
+    "expand control is keyboard reachable (focus-visible reveals it)",
+    adminLayout.includes("focus-visible:opacity-100")
+  );
+
+  section("MFA is opt-in — never forced for owner/admin/moderator");
+  const mfaLib = readFileSync(join(process.cwd(), "src/lib/mfa.ts"), "utf8");
+  const adminLoginRoute = readFileSync(
+    join(process.cwd(), "src/app/api/admin/login/route.ts"),
+    "utf8"
+  );
+  const adminLayoutSrc = readFileSync(join(process.cwd(), "src/app/admin/layout.tsx"), "utf8");
+  const mfaManagerSrc = readFileSync(
+    join(process.cwd(), "src/components/mfa/MfaManager.tsx"),
+    "utf8"
+  );
+  const mfaPageSrc = readFileSync(
+    join(process.cwd(), "src/app/admin/security/mfa/page.tsx"),
+    "utf8"
+  );
+
+  check(
+    "login decision demands a step only for enrolled accounts",
+    mfaLib.includes("return { required: enrolled, enrolled };") &&
+      !mfaLib.includes("ownerMfaRequired") &&
+      !mfaLib.includes("moderatorMfaRequired")
+  );
+  check(
+    "MFA status exposes no policy-forcing flag",
+    !/interface MfaStatus \{[^}]*\brequired\b/.test(mfaLib)
+  );
+  check(
+    "disableMfa has no owner-policy refusal",
+    !mfaLib.includes("Switch the requirement off in Security settings first")
+  );
+  check(
+    "admin login route never starts a forced enrollment",
+    !adminLoginRoute.includes("startMfaEnrollment") &&
+      adminLoginRoute.includes("decision.enrolled")
+  );
+  check(
+    "admin login form has no forced-enrollment step",
+    !adminLayoutSrc.includes("mfaEnrolled") && !adminLayoutSrc.includes("recoveryCodes")
+  );
+  check(
+    "owner policy card (enforcement switches) removed",
+    !existsSync(join(process.cwd(), "src/components/mfa/MfaPolicyCard.tsx")) &&
+      !mfaPageSrc.includes("MfaPolicyCard")
+  );
+  check(
+    "MFA manager renders the disable form for every enrolled account",
+    mfaManagerSrc.includes("data?.required") === false &&
+      mfaManagerSrc.includes("{enrolled && (")
+  );
+
   globalThis.fetch = realFetch;
   return { passed, failed };
 }

@@ -5,6 +5,8 @@ export const POST_CONTENT_MAX = 30_000;
 export const AUTHOR_NAME_MAX = 60;
 export const REPORT_REASON_MAX = 500;
 export const SUGGESTION_CONTENT_MAX = 10_000;
+export const CONTACT_MESSAGE_MAX = 10_000;
+export const CONTACT_SUBJECT_MAX = 200;
 
 export const COMMUNITY_IMAGE_MAX_BYTES = 1_000_000;
 

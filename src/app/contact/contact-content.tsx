@@ -7,9 +7,10 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { TurnstileWidget } from "@/components/turnstile/TurnstileWidget"
 import { useLanguage } from "@/contexts/language-context"
-import { SUGGESTION_CONTENT_MAX, AUTHOR_NAME_MAX } from "@/lib/community"
+import { CONTACT_MESSAGE_MAX, CONTACT_SUBJECT_MAX, AUTHOR_NAME_MAX } from "@/lib/community"
 import { CONTACT_PAGE } from "@/lib/page-content"
 import { usePageContent, type PageFieldValue } from "@/hooks/use-page-content"
+import { useCurrentUser } from "@/hooks/use-user"
 import api from "@/lib/api"
 import toast from "react-hot-toast"
 
@@ -36,11 +37,17 @@ export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) 
   const { get } = usePageContent(CONTACT_PAGE, fields)
   const [submitted, setSubmitted] = useState(false)
   const [name, setName] = useState("")
+  const [guestEmail, setGuestEmail] = useState("")
   const [subject, setSubject] = useState("")
   const [message, setMessage] = useState("")
   const [turnstileToken, setTurnstileToken] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const turnstileConfigured = Boolean(process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY)
+
+  // Signed-in members send with their server-side session identity; the API
+  // ignores any identity fields they could tamper with, and guests must fill
+  // in their own name and email.
+  const { data: user } = useCurrentUser()
 
   // The contact details are managed from Admin → Pages, so the handles, email
   // address and descriptive text can all be updated without a code change.
@@ -80,8 +87,16 @@ export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
 
-    if (!name.trim()) {
+    if (!user && !name.trim()) {
       toast.error(lang === "ar" ? "الاسم مطلوب" : "Name is required")
+      return
+    }
+    if (!user && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guestEmail.trim())) {
+      toast.error(
+        lang === "ar"
+          ? "يرجى إدخال بريد إلكتروني صالح"
+          : "Please enter a valid email address",
+      )
       return
     }
     if (message.trim().length < 5) {
@@ -101,14 +116,13 @@ export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) 
 
     setSubmitting(true)
     try {
-      const subjectLine = subject.trim()
-      const body = subjectLine
-        ? `${subjectLine}\n\n${message.trim()}`
-        : message.trim()
-
-      await api.post("/suggestions", {
-        content: body.slice(0, SUGGESTION_CONTENT_MAX),
-        author_name: name.trim().slice(0, AUTHOR_NAME_MAX),
+      // For signed-in members the server takes name/email from the session and
+      // ignores what is sent here; guests provide their own verified fields.
+      await api.post("/contact", {
+        name: name.trim().slice(0, AUTHOR_NAME_MAX),
+        email: guestEmail.trim(),
+        subject: subject.trim().slice(0, CONTACT_SUBJECT_MAX),
+        message: message.trim().slice(0, CONTACT_MESSAGE_MAX),
         turnstileToken,
       })
       setSubmitted(true)
@@ -220,18 +234,42 @@ export function ContactContent({ fields }: { fields: PageFieldValue[] | null }) 
               </div>
             ) : (
               <form onSubmit={handleSubmit} className="space-y-5">
-                <div className="space-y-1.5">
-                  <label className="text-sm font-medium text-foreground">
-                    {get("name", lang)}
-                  </label>
-                  <Input
-                    required
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder={get("namePlaceholder", lang)}
-                    className="h-10 bg-background"
-                  />
-                </div>
+                {user ? (
+                  <div className="rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-sm text-muted-foreground">
+                    {lang === "ar"
+                      ? `سيتم الإرسال باسمك وبريدك المسجلين: ${user.name} (${user.email})`
+                      : `Sending as your registered account: ${user.name} (${user.email})`}
+                  </div>
+                ) : (
+                  <>
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium text-foreground">
+                        {get("name", lang)}
+                      </label>
+                      <Input
+                        required
+                        value={name}
+                        onChange={(e) => setName(e.target.value)}
+                        placeholder={get("namePlaceholder", lang)}
+                        className="h-10 bg-background"
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <label className="text-sm font-medium text-foreground">
+                        {lang === "ar" ? "البريد الإلكتروني" : "Email"}
+                      </label>
+                      <Input
+                        required
+                        type="email"
+                        value={guestEmail}
+                        onChange={(e) => setGuestEmail(e.target.value)}
+                        placeholder={lang === "ar" ? "you@example.com" : "you@example.com"}
+                        className="h-10 bg-background"
+                        dir="ltr"
+                      />
+                    </div>
+                  </>
+                )}
                 <div className="space-y-1.5">
                   <label className="text-sm font-medium text-foreground">
                     {get("subject", lang)}

@@ -477,11 +477,13 @@ async function main() {
     await db.execute("UPDATE users SET is_active = 1 WHERE id = ?", [userB.id]);
 
     // -----------------------------------------------------------------------
-    // 10. MFA enforcement and recovery codes
+    // 10. MFA is opt-in (never forced) and recovery codes
     // -----------------------------------------------------------------------
-    section("10. MFA enforcement and recovery codes");
-    const ownerMfaBefore = await mfa.getMfaStatus("owner", OWNER);
-    check("10a owner MFA is required by default", ownerMfaBefore.required === true);
+    section("10. MFA is opt-in (never forced) and recovery codes");
+    check(
+      "10a a fresh owner is never forced into MFA",
+      (await mfa.loginMfaDecision("owner", OWNER)).required === false
+    );
     const enrollment = await mfa.startMfaEnrollment("owner", OWNER);
     if (!enrollment.ok) throw new Error("owner MFA enrollment failed");
     const secret = enrollment.setup.secret;
@@ -520,16 +522,15 @@ async function main() {
       "10h owner login now requires the second step",
       (await mfa.loginMfaDecision("owner", OWNER)).required === true
     );
-    const refusedDisable = await mfa.disableMfa("owner", OWNER, liveCode);
-    check("10i MFA cannot be disabled while the owner requirement is on", refusedDisable.ok === false);
     const recoveryOk = await mfa.verifyMfaCode("owner", OWNER, enrollment.setup.recoveryCodes[0]);
     const recoveryReplay = await mfa.verifyMfaCode("owner", OWNER, enrollment.setup.recoveryCodes[0]);
-    check("10j a recovery code works exactly once", recoveryOk === true && recoveryReplay === false);
-    await setSetting(mfa.OWNER_MFA_REQUIRED_SETTING, "0");
+    check("10i a recovery code works exactly once", recoveryOk === true && recoveryReplay === false);
     const disabled = await mfa.disableMfa("owner", OWNER, mfa.currentTotp(secret));
-    check("10k the owner may disable MFA after the policy is switched off", disabled.ok === true);
-    await setSetting(mfa.OWNER_MFA_REQUIRED_SETTING, "1");
-    check("10l owner MFA policy restored", (await mfa.getMfaStatus("owner", OWNER)).required === true);
+    check("10j the owner may disable MFA at any time (never forced)", disabled.ok === true);
+    check(
+      "10k owner login no longer requires the second step",
+      (await mfa.loginMfaDecision("owner", OWNER)).required === false
+    );
 
     // -----------------------------------------------------------------------
     // 11. Private resource visibility

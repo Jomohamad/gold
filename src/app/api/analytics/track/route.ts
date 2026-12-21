@@ -17,6 +17,8 @@ const ALLOWED_EVENTS = new Set([
   "news_open",
   "ad_click",
   "session_start",
+  // Kept in sync with the client allowlist in src/lib/analytics.ts.
+  "share_price_image",
 ]);
 
 const ALLOWED_META_KEYS = new Set([
@@ -33,6 +35,8 @@ const ALLOWED_META_KEYS = new Set([
   "browser",
   "os",
   "referrer",
+  "action",
+  "target",
 ]);
 
 function sanitizeString(value: unknown, max: number): string {
@@ -96,13 +100,68 @@ function classifyReferer(referer: string): string {
     if (host === "www.google.com" || host === "google.com" || host === "www.google.eg") return "google";
     if (host === "www.bing.com" || host === "bing.com") return "bing";
     if (host.endsWith("facebook.com") || host === "facebook.com") return "facebook";
-    if (host === "t.me" || host.endsWith("t.me")) return "telegram";
+    if (host === "t.me" || host.endsWith(".t.me") || host.endsWith("t.me")) return "telegram";
     if (host === "whatsapp.com" || host === "wa.me" || host.endsWith("whatsapp.com")) return "whatsapp";
-    if (host === "instagram.com" || host.endsWith("instagram.com")) return "instagram";
-    if (host.includes("gold")) return "internal";
+    if (host === "instagram.com" || host.endsWith(".instagram.com")) return "instagram";
+    // Only this site's own hosts are "internal". The previous `host.includes("gold")`
+    // rule also swallowed unrelated third parties (goldprice.org, kitco.com…).
+    if (host === "egoldlive.com" || host.endsWith(".egoldlive.com")) return "internal";
+    if (host === "localhost" || host === "127.0.0.1" || host.endsWith(".local")) return "internal";
     return "other";
   } catch {
     return "other";
+  }
+}
+
+/** True for crawler/preview user agents: their hits never become rows. */
+function isBotUa(ua: string): boolean {
+  if (!ua) return false;
+  return (
+    /bot|crawler|spider|slurp|crawling|bingpreview|preview|headless|lighthouse|pagespeed|monitoring|uptime|scanner|curl\/|wget|python-requests|go-http-client|okhttp|axios|node-fetch/i.test(
+      ua
+    ) || classifyDevice(ua) === "bot"
+  );
+}
+
+/**
+ * Server-side double-fire guard: an identical (session, event, path) repeated
+ * within a short window is dropped. React StrictMode, a remounting layout or a
+ * retried beacon can otherwise record the same page view twice.
+ *
+ * Per-process like the rate limiter; a restart simply resets the window, which
+ * only ever means one extra duplicate at worst.
+ */
+const recentInserts = new Map<string, number>();
+const DEDUP_WINDOW_MS = 2000;
+
+function isDuplicate(sessionKey: string, name: string, path: string): boolean {
+  const key = `${sessionKey}|${name}|${path}`;
+  const now = Date.now();
+  const last = recentInserts.get(key);
+  if (last !== undefined && now - last < DEDUP_WINDOW_MS) return true;
+  if (recentInserts.size > 500) {
+    for (const [k, at] of recentInserts) {
+      if (now - at >= DEDUP_WINDOW_MS) recentInserts.delete(k);
+    }
+    if (recentInserts.size > 500) recentInserts.clear();
+  }
+  recentInserts.set(key, now);
+  return false;
+}
+
+/** Marks sessions idle for >5 minutes as ended, at most once a minute. */
+let lastSweepAt = 0;
+async function sweepIdleSessions(db: ReturnType<typeof getDb>): Promise<void> {
+  const now = Date.now();
+  if (now - lastSweepAt < 60_000) return;
+  lastSweepAt = now;
+  try {
+    await db.execute(
+      `UPDATE analytics_sessions SET is_active = 0, ended_at = COALESCE(ended_at, datetime('now'))
+        WHERE is_active = 1 AND last_seen_at < datetime('now', '-5 minutes')`
+    );
+  } catch (error) {
+    console.error("analytics session sweep failed:", error);
   }
 }
 
@@ -152,14 +211,31 @@ export async function POST(request: NextRequest) {
   const ua = request.headers.get("user-agent") || "";
   const referer = request.headers.get("referer") || "";
 
-  const meta = sanitizeMeta({
-    ...(typeof payload.meta === "object" && !Array.isArray(payload.meta)
+  // Crawlers and the team's own admin navigation are excluded before anything
+  // is written: no session row and no event row, so bots can never inflate
+  // visitors, page views or the device breakdown. Answered with 204 (like the
+  // analytics-disabled switch) so a retry storm has nothing to latch onto.
+  if (isBotUa(ua)) return new NextResponse(null, { status: 204 });
+  if (path.startsWith("/admin")) return new NextResponse(null, { status: 204 });
+
+  // Identical repeats inside the dedup window are acknowledged but not stored.
+  if (isDuplicate(sessionKey, name, path)) {
+    return NextResponse.json({ ok: true, deduped: true });
+  }
+
+  const payloadMeta =
+    typeof payload.meta === "object" && !Array.isArray(payload.meta)
       ? (payload.meta as Record<string, unknown>)
-      : {}),
+      : {};
+  const meta = sanitizeMeta({
+    ...payloadMeta,
     device: classifyDevice(ua),
     browser: classifyBrowser(ua),
     os: classifyOs(ua),
-    referrer: classifyReferer(referer),
+    // `document.referrer` (sent by the client) carries the real external
+    // source; the Referer header of this fetch points at our own page as soon
+    // as the visitor navigates internally.
+    referrer: classifyReferer(String(payloadMeta.referrer ?? "") || referer),
   });
   const metaJson = JSON.stringify(meta);
 
@@ -172,7 +248,7 @@ export async function POST(request: NextRequest) {
         `INSERT INTO analytics_sessions (session_key, anon_id, started_at, last_seen_at, page_views, is_active)
          VALUES (?, ?, datetime('now'), datetime('now'), 1, 1)
          ON CONFLICT(session_key) DO UPDATE SET
-           anon_id = excluded.anon_id,
+           anon_id = CASE WHEN excluded.anon_id = '' THEN analytics_sessions.anon_id ELSE excluded.anon_id END,
            last_seen_at = datetime('now'),
            is_active = 1,
            page_views = analytics_sessions.page_views + 1`,
@@ -183,12 +259,16 @@ export async function POST(request: NextRequest) {
         `INSERT INTO analytics_sessions (session_key, anon_id, started_at, last_seen_at, page_views, is_active)
          VALUES (?, ?, datetime('now'), datetime('now'), 0, 1)
          ON CONFLICT(session_key) DO UPDATE SET
-           anon_id = excluded.anon_id,
+           anon_id = CASE WHEN excluded.anon_id = '' THEN analytics_sessions.anon_id ELSE excluded.anon_id END,
            last_seen_at = datetime('now'),
            is_active = 1`,
         [sessionKey, anonId]
       );
     }
+
+    // Close out sessions that stopped reporting, so `is_active` reflects real
+    // activity instead of staying 1 forever and `ended_at` is never dead data.
+    await sweepIdleSessions(db);
 
     await db.execute(
       `INSERT INTO analytics_events (session_key, anon_id, name, path, meta_json)

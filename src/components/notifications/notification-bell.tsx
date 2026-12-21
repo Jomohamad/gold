@@ -7,6 +7,7 @@ import { Popover } from "@base-ui/react/popover";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { useLanguage } from "@/contexts/language-context";
+import { useCurrentUser } from "@/hooks/use-user";
 import { parseTimestamp } from "@/lib/daily-report-core";
 import { navigateToPublicHref } from "@/lib/url-obfuscation-client";
 import { cn } from "@/lib/utils";
@@ -119,7 +120,11 @@ export function NotificationBell() {
     },
     enabled: true,
     refetchInterval: 60000,
+    // A hidden tab has no bell to update; returning to it refetches at once.
+    refetchIntervalInBackground: false,
   });
+
+  const { data: currentUser } = useCurrentUser();
 
   const userQuery = useQuery<{ items: UserNotification[]; unread: number }>({
     queryKey: ["notifications", "user", lang],
@@ -127,6 +132,11 @@ export function NotificationBell() {
       const res = await api.get("/user/notifications", { params: { lang } });
       return res.data;
     },
+    // Guests receive an empty list from this endpoint, so polling it every
+    // minute on every public page was pure waste. The Navbar already resolves
+    // the member session (60s stale), so this adds no extra request for the
+    // signed-in case either.
+    enabled: Boolean(currentUser),
     refetchInterval: 60000,
     retry: false,
   });

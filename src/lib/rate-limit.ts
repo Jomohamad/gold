@@ -35,9 +35,81 @@ export function checkRateLimit(
   return bucket.count <= max;
 }
 
-/** Returns the first IP from x-forwarded-for or an empty string. */
+/** Strips brackets, a trailing IPv4 port and an IPv6 zone id, and lowercases. */
+function normalizeCandidate(raw: string): string {
+  let value = raw.trim();
+  if (!value) return "";
+  if (value.startsWith("[")) {
+    const end = value.indexOf("]");
+    value = end > 0 ? value.slice(1, end) : value;
+  } else if (/^\d{1,3}(?:\.\d{1,3}){3}:\d+$/.test(value)) {
+    value = value.slice(0, value.lastIndexOf(":"));
+  }
+  const zone = value.indexOf("%");
+  if (zone > 0) value = value.slice(0, zone);
+  return value.toLowerCase();
+}
+
+/** True for an IPv4 address that is routable on the public internet. */
+function isPublicIpv4(ip: string): boolean {
+  const parts = ip.split(".");
+  if (parts.length !== 4) return false;
+  const nums = parts.map(Number);
+  if (nums.some((n) => !Number.isInteger(n) || n < 0 || n > 255)) return false;
+  const [a, b] = nums;
+  if (a === 0 || a === 10 || a === 127) return false; // "this network", private, loopback
+  if (a === 169 && b === 254) return false; // link-local
+  if (a === 172 && b >= 16 && b <= 31) return false; // private
+  if (a === 192 && b === 168) return false; // private
+  if (a === 192 && b === 0 && nums[2] === 0) return false; // IETF protocol assignments
+  if (a === 100 && b >= 64 && b <= 127) return false; // carrier-grade NAT
+  if (a === 198 && (b === 18 || b === 19)) return false; // benchmarking
+  if (a >= 224) return false; // multicast, reserved, broadcast
+  return true;
+}
+
+/** True for a public (non-internal) IPv4 or IPv6 address. */
+function isPublicIp(candidate: string): boolean {
+  const ip = normalizeCandidate(candidate);
+  if (!ip) return false;
+  if (ip.includes(":")) {
+    const mapped = ip.match(/^(?:::ffff:|::)(\d{1,3}(?:\.\d{1,3}){3})$/);
+    if (mapped) return isPublicIpv4(mapped[1]);
+    if (ip === "::" || ip === "::1") return false;
+    const head = ip.split(":")[0];
+    if (/^f[cd]/.test(head)) return false; // unique local fc00::/7
+    if (/^fe[89ab]/.test(head)) return false; // link-local fe80::/10
+    if (head.startsWith("ff")) return false; // multicast
+    return true;
+  }
+  return isPublicIpv4(ip);
+}
+
+/**
+ * Resolves the caller's public IP from trusted proxy headers only.
+ *
+ * Proxies append the address they observed to the right of `X-Forwarded-For`,
+ * so the right-most entry is the only value written by the trusted layer —
+ * every entry to its left was supplied by the client and is ignored. When the
+ * proxy exposes only `x-real-ip` it is used as a fallback. Private, loopback
+ * and link-local results are dropped rather than recorded: they are this
+ * server's own address, not a public caller. Returns "" when no trusted header
+ * yields a public address (e.g. a direct local connection), so the log never
+ * stores a spoofable or meaningless value.
+ */
 export function getClientIp(request: NextRequest): string {
-  return request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "";
+  const forwarded = request.headers.get("x-forwarded-for");
+  if (forwarded) {
+    const entries = forwarded.split(",");
+    const candidate = normalizeCandidate(entries[entries.length - 1]);
+    return isPublicIp(candidate) ? candidate : "";
+  }
+  const realIp = request.headers.get("x-real-ip");
+  if (realIp) {
+    const candidate = normalizeCandidate(realIp);
+    return isPublicIp(candidate) ? candidate : "";
+  }
+  return "";
 }
 
 /**

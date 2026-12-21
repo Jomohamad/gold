@@ -13,7 +13,6 @@ import toast from "react-hot-toast";
 interface MfaStatus {
   enrolled: boolean;
   pending: boolean;
-  required: boolean;
 }
 
 interface MfaSetup {
@@ -27,11 +26,13 @@ function errorText(error: unknown, fallback: string): string {
 }
 
 /**
- * Optional/required two-factor management for the signed-in account.
+ * Two-factor management for the signed-in account.
  *
  * `variant` selects the API surface: "admin" for owner/moderator accounts and
- * "account" for public members. The endpoints are the only difference — all
- * enforcement is server-side.
+ * "account" for public members. 2FA is opt-in everywhere: it can be enabled
+ * with the current password + a live code and disabled the same way — no role
+ * (not even the owner) is ever forced into enrolling. All checks are
+ * server-side; this component only renders the state.
  */
 export function MfaManager({ variant }: { variant: "admin" | "account" }) {
   const { t } = useLanguage();
@@ -51,7 +52,6 @@ export function MfaManager({ variant }: { variant: "admin" | "account" }) {
   const [setup, setSetup] = useState<MfaSetup | null>(null);
 
   const enrolled = statusQuery.data?.enrolled ?? false;
-  const required = statusQuery.data?.required ?? false;
 
   const resetForm = () => {
     setCurrentPassword("");
@@ -136,9 +136,6 @@ export function MfaManager({ variant }: { variant: "admin" | "account" }) {
         <p className="text-xs text-muted-foreground">
           {enrolled ? t("admin.mfa.status.on") : t("admin.mfa.status.off")}
         </p>
-        {required && variant === "admin" && (
-          <p className="text-xs text-amber-600 dark:text-amber-400">{t("admin.mfa.ownerMandatory")}</p>
-        )}
 
         {!enrolled && !setup && (
           <div className="flex flex-col gap-3">
@@ -219,7 +216,7 @@ export function MfaManager({ variant }: { variant: "admin" | "account" }) {
           </div>
         )}
 
-        {enrolled && !required && (
+        {enrolled && (
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
               <label className="text-xs font-medium text-muted-foreground">

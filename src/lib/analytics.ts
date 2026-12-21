@@ -28,6 +28,9 @@ const ALLOWED_EVENTS = new Set([
   "news_open",
   "ad_click",
   "session_start",
+  // Kept in sync with the server allowlist; this event used to be sent but was
+  // silently dropped because it was missing from both lists.
+  "share_price_image",
 ]);
 
 const ALLOWED_META_KEYS = [
@@ -40,6 +43,12 @@ const ALLOWED_META_KEYS = [
   "has_results",
   "id",
   "category",
+  "action",
+  "target",
+  // The document referrer of the first load, sent so the server can classify
+  // the real external source (the Referer header of a fetch always points at
+  // our own page after the first navigation).
+  "referrer",
 ];
 
 export interface AnalyticsEventInput {
@@ -116,6 +125,47 @@ function getSession(): { session: StoredSession; isNew: boolean } {
 /** Only the first event of a new session reports `isNew`, so callers can fire session_start. */
 let lastReportedSessionKey: string | null = null;
 
+/** Double-fire guard for page views of the same route. */
+let lastPageView: { path: string; at: number } = { path: "", at: 0 };
+
+/**
+ * Records a search, counting one occurrence per unique term per minute.
+ *
+ * Both search surfaces (the dedicated page and the header dropdown) re-query on
+ * every debounce while the visitor types; without this guard a single search
+ * would be counted once per keystroke pause.
+ */
+const recentSearches = new Map<string, number>();
+
+export function trackSearch(query: string, source: "search_page" | "header_search", hasResults: boolean, path: string): void {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return;
+  // Deduped per term (not per source): a search started in the header dropdown
+  // and finished on /search page must stay ONE event, not two.
+  const key = trimmed.toLowerCase();
+  const now = Date.now();
+  const last = recentSearches.get(key) ?? 0;
+  if (now - last < 60_000) return;
+  // Bounded so a long browsing session cannot grow the map without limit.
+  if (recentSearches.size > 50) {
+    for (const [k, at] of recentSearches) {
+      if (now - at >= 60_000) recentSearches.delete(k);
+    }
+    if (recentSearches.size > 50) recentSearches.clear();
+  }
+  recentSearches.set(key, now);
+  trackEvent({
+    name: "search_performed",
+    path,
+    meta: {
+      query: trimmed,
+      query_length: trimmed.length,
+      has_results: hasResults,
+      source,
+    },
+  });
+}
+
 /**
  * The existing pseudonymous device id, or an empty string when storage is
  * unavailable. Reused by the forum view counter so the site keeps exactly one
@@ -153,6 +203,21 @@ export function trackEvent(input: AnalyticsEventInput): void {
     } else if (typeof value === "boolean") {
       meta[key] = value;
     }
+  }
+
+  // The Referer header the server sees always points at our own page after the
+  // first navigation, so the real external source comes from document.referrer
+  // (constant for the lifetime of the document). The server classifies it.
+  if (!("referrer" in meta) && typeof document !== "undefined" && document.referrer) {
+    meta.referrer = document.referrer.slice(0, 200);
+  }
+
+  // Client-side double-fire guard: React StrictMode and rapid remounts can run
+  // the page-view effect twice for the same route within a few milliseconds.
+  if (name === "page_view") {
+    const now = Date.now();
+    if (lastPageView.path === path && now - lastPageView.at < 1000) return;
+    lastPageView = { path, at: now };
   }
 
   let session: StoredSession;
