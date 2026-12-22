@@ -3,14 +3,6 @@
     {
       "path": "/api/cron/daily-report",
       "schedule": "5 0 * * *"
-    },
-    {
-      "path": "/api/cron/collect-prices",
-      "schedule": "50 23 * * *"
-    },
-    {
-      "path": "/api/cron/automation",
-      "schedule": "*/15 * * * *"
     }
   ]
 }

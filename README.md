@@ -153,3 +153,24 @@ same variable protects both jobs.
 - Pass `?date=YYYY-MM-DD` to regenerate a specific day, or `?force=1` to
   rewrite the article body. With no date the job uses the previous Cairo day.
 - If no metric has any sample, no article is created.
+
+### Scheduled price collection
+
+Vercel Hobby only allows daily cron jobs, so `vercel.json` schedules just the
+daily report above. The price collector runs through a free external scheduler
+instead (e.g. [cron-job.org](https://cron-job.org/)), keeping the original
+daily cadence:
+
+| Setting  | Value |
+| -------- | ----- |
+| URL      | `https://egoldlive.com/api/cron/collect-prices` |
+| Method   | `GET` |
+| Header   | `Authorization: Bearer <CRON_SECRET>` (or `x-cron-secret: <CRON_SECRET>`) |
+| Body     | none |
+| Schedule | `50 23 * * *` — daily 23:50 UTC (unchanged from the previous Vercel cron) |
+
+The route compares the secret in constant time and never logs it: production
+returns **503** when `CRON_SECRET` is unset and **401** on a mismatch. Duplicate
+or overlapping calls are harmless — the collector enforces provider cadence,
+ETag validators, per-day/per-minute limits and a database lease, so a repeated
+request skips instead of re-fetching.
